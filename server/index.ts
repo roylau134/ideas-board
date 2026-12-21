@@ -5,6 +5,7 @@ import { WebSocketServer } from 'ws';
 import { store } from './store.js';
 import { cancelScheduledCard, runAgentForCard, scheduleCardIfEligible } from './agent.js';
 import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
+import { normalizePrUrl } from '../src/pr.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');
@@ -66,7 +67,21 @@ const server = http.createServer(async (req, res) => {
       const id = cardMatch[1];
       if (req.method === 'PATCH') {
         const body = await readBody(req);
-        const card = store.updateCard(id, body);
+        const patch: Record<string, unknown> = { ...body };
+        if ('prUrl' in patch) {
+          if (patch.prUrl === null || patch.prUrl === '') {
+            patch.prUrl = undefined;
+          } else if (typeof patch.prUrl === 'string') {
+            const normalized = normalizePrUrl(patch.prUrl);
+            if (!normalized) {
+              return sendJson(res, 400, { error: 'prUrl must be a valid http(s) URL' });
+            }
+            patch.prUrl = normalized;
+          } else {
+            return sendJson(res, 400, { error: 'prUrl must be a string or null' });
+          }
+        }
+        const card = store.updateCard(id, patch);
         if (!card) return sendJson(res, 404, { error: 'Card not found' });
         if (body.column) scheduleCardIfEligible(card.id);
         return sendJson(res, 200, card);

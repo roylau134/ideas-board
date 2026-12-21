@@ -1,5 +1,16 @@
 import { useEffect, useState } from 'react';
-import { FolderGit2, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import {
+  ExternalLink,
+  FolderGit2,
+  GitPullRequest,
+  MessageSquare,
+  Play,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { formatPrLabel, normalizePrUrl } from './pr';
 import { BoardState, Card, COLUMNS, ColumnId, DEFAULT_NEW_CARD_COLUMN, RepoConfig } from './types';
 
 export default function App() {
@@ -88,27 +99,44 @@ export default function App() {
                 <span className="column-count">{cards.length}</span>
               </div>
               <div className="column-body">
-                {cards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="card"
-                    draggable
-                    onDragStart={() => setDraggedCardId(card.id)}
-                    onClick={() => setSelectedCardId(card.id)}
-                  >
-                    <div className="card-title">{card.title}</div>
-                    <div className="card-meta">
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <MessageSquare size={12} /> {card.comments.length}
-                      </span>
-                      {card.agentStatus !== 'idle' && (
-                        <span className={`status-pill status-${card.agentStatus}`}>
-                          {card.agentStatus}
-                        </span>
+                {cards.map((card) => {
+                  const safePrUrl = normalizePrUrl(card.prUrl);
+                  return (
+                    <div
+                      key={card.id}
+                      className="card"
+                      draggable
+                      onDragStart={() => setDraggedCardId(card.id)}
+                      onClick={() => setSelectedCardId(card.id)}
+                    >
+                      <div className="card-title">{card.title}</div>
+                      {safePrUrl && (
+                        <a
+                          className="card-pr-link"
+                          href={safePrUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={safePrUrl}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <GitPullRequest size={12} />
+                          <span>{formatPrLabel(safePrUrl)}</span>
+                          <ExternalLink size={11} />
+                        </a>
                       )}
+                      <div className="card-meta">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <MessageSquare size={12} /> {card.comments.length}
+                        </span>
+                        {card.agentStatus !== 'idle' && (
+                          <span className={`status-pill status-${card.agentStatus}`}>
+                            {card.agentStatus}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
@@ -270,13 +298,43 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
 
 function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
+  const [prDraft, setPrDraft] = useState(card.prUrl ?? '');
+  const [prError, setPrError] = useState<string | null>(null);
+  const safePrUrl = normalizePrUrl(card.prUrl);
 
-  async function updateField(patch: Partial<Card>) {
-    await fetch(`/api/cards/${card.id}`, {
+  useEffect(() => {
+    setPrDraft(card.prUrl ?? '');
+    setPrError(null);
+  }, [card.id, card.prUrl]);
+
+  async function updateField(patch: Partial<Omit<Card, 'prUrl'>> & { prUrl?: string | null }) {
+    const res = await fetch(`/api/cards/${card.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
+    return res;
+  }
+
+  async function savePrUrl(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = prDraft.trim();
+    if (!trimmed) {
+      const res = await updateField({ prUrl: null });
+      if (res.ok) setPrError(null);
+      return;
+    }
+    const normalized = normalizePrUrl(trimmed);
+    if (!normalized) {
+      setPrError('Enter a valid http(s) PR URL.');
+      return;
+    }
+    const res = await updateField({ prUrl: normalized });
+    if (res.ok) {
+      setPrError(null);
+    } else {
+      setPrError('Failed to save PR URL.');
+    }
   }
 
   async function addComment(e: React.FormEvent) {
@@ -318,6 +376,47 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
             </select>
+          </div>
+
+          <div className="field">
+            <label>Pinned Pull Request</label>
+            {safePrUrl && (
+              <a
+                className="pr-banner"
+                href={safePrUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span className="pr-banner-main">
+                  <GitPullRequest size={15} />
+                  <strong>{formatPrLabel(safePrUrl)}</strong>
+                  <span className="pr-banner-url">{safePrUrl}</span>
+                </span>
+                <ExternalLink size={14} />
+              </a>
+            )}
+            <form onSubmit={savePrUrl} className="pr-edit-row">
+              <input
+                className="input"
+                placeholder="https://github.com/owner/repo/pull/123"
+                value={prDraft}
+                onChange={(e) => {
+                  setPrDraft(e.target.value);
+                  if (prError) setPrError(null);
+                }}
+              />
+              <button type="submit" className="btn">Pin PR</button>
+              {safePrUrl && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void updateField({ prUrl: null })}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+            {prError && <span className="field-error">{prError}</span>}
           </div>
 
           {card.description && (

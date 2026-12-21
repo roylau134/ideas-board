@@ -1,12 +1,16 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import type { Card } from '../src/types.js';
+import { extractPrUrl } from '../src/pr.js';
+import { getGitSnapshot, resolvePullRequest } from './pr.js';
 import { store } from './store.js';
 
 const pendingTimers = new Map<string, NodeJS.Timeout>();
 const runningCards = new Set<string>();
+const MAX_AGENT_OUTPUT_CHARS = 65536;
+const PR_SCAN_OVERLAP_CHARS = 512;
 
-function buildPrompt(card: Card, repoPrompt: string): string {
+export function buildPrompt(card: Card, repoPrompt: string): string {
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
     .join('\n');
@@ -15,10 +19,11 @@ function buildPrompt(card: Card, repoPrompt: string): string {
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
     `Task Title: ${card.title}`,
     card.description ? `Task Description:\n${card.description}` : '',
+    card.prUrl ? `PR URL: ${card.prUrl}` : '',
     commentsText ? `Comment History:\n${commentsText}` : '',
     card.column === 'request_ai_update'
-      ? 'Instruction: Apply the requested updates to the existing PR/branch and stop once the PR is updated and ready for review.'
-      : 'Instruction: Implement this task on a branch, prepare/open a PR, and stop once the PR is ready for review.',
+      ? `Instruction: Apply the requested updates to the existing PR/branch${card.prUrl ? ` (${card.prUrl})` : ''}, push the updates, output the PR URL on its own line as \`PR_URL: <url>\`, and stop once the PR is updated and ready for review.`
+      : 'Instruction: Implement this task on a new branch, commit and push your changes, open a PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -108,8 +113,12 @@ export async function runAgentForCard(cardId: string): Promise<void> {
   const prompt = buildPrompt(card, config.repoPrompt);
   const [cmd, ...baseArgs] = config.agentCommand.trim().split(/\s+/);
   const args = [...baseArgs, prompt];
+  const startSnapshot = await getGitSnapshot(repoPath);
 
   let logBuffer = progressComment?.text ?? '';
+  let agentOutput = '';
+  let scanTail = '';
+  let detectedPrUrl: string | undefined;
 
   await new Promise<void>((resolve) => {
     const child = spawn(cmd, args, {
@@ -119,7 +128,20 @@ export async function runAgentForCard(cardId: string): Promise<void> {
     });
 
     const appendLog = (chunk: Buffer) => {
-      logBuffer += chunk.toString('utf8');
+      const text = chunk.toString('utf8');
+
+      const matchedUrl = extractPrUrl(scanTail + text);
+      if (matchedUrl) {
+        detectedPrUrl = matchedUrl;
+      }
+      scanTail = (scanTail + text).slice(-PR_SCAN_OVERLAP_CHARS);
+
+      agentOutput += text;
+      if (agentOutput.length > MAX_AGENT_OUTPUT_CHARS) {
+        agentOutput = agentOutput.slice(-MAX_AGENT_OUTPUT_CHARS);
+      }
+
+      logBuffer += text;
       if (logBuffer.length > 8000) {
         logBuffer = '...(truncated)\n' + logBuffer.slice(-7500);
       }
@@ -143,23 +165,51 @@ export async function runAgentForCard(cardId: string): Promise<void> {
     });
 
     child.on('close', (code) => {
-      runningCards.delete(cardId);
-      if (code === 0) {
-        store.updateCard(cardId, { column: 'pr_review', agentStatus: 'idle' });
-        store.addComment(
-          cardId,
-          'agent',
-          `✅ Agent finished (exit 0). Moved to **PR Review** for your review.`,
-        );
-      } else {
-        store.updateCard(cardId, { agentStatus: 'error' });
-        store.addComment(
-          cardId,
-          'agent',
-          `⚠️ Agent exited with code ${code}. Review the output above and retry.`,
-        );
-      }
-      resolve();
+      void (async () => {
+        try {
+          if (code === 0) {
+            const latestCard = store.getCard(cardId) ?? card;
+            const resolution = await resolvePullRequest({
+              repoPath,
+              card: latestCard,
+              agentOutput,
+              detectedPrUrl,
+              startSnapshot,
+            });
+            runningCards.delete(cardId);
+            if (resolution.status === 'ready') {
+              store.updateCard(cardId, {
+                column: 'pr_review',
+                agentStatus: 'idle',
+                ...(resolution.prUrl ? { prUrl: resolution.prUrl } : {}),
+              });
+              store.addComment(cardId, 'agent', resolution.message);
+            } else {
+              store.updateCard(cardId, { agentStatus: 'error' });
+              store.addComment(cardId, 'agent', resolution.message);
+            }
+          } else {
+            runningCards.delete(cardId);
+            store.updateCard(cardId, { agentStatus: 'error' });
+            store.addComment(
+              cardId,
+              'agent',
+              `⚠️ Agent exited with code ${code}. Review the output above and retry.`,
+            );
+          }
+        } catch (err) {
+          runningCards.delete(cardId);
+          const message = err instanceof Error ? err.message : String(err);
+          store.updateCard(cardId, { agentStatus: 'error' });
+          store.addComment(
+            cardId,
+            'agent',
+            `⚠️ Failed to verify or create PR: ${message}`,
+          );
+        } finally {
+          resolve();
+        }
+      })();
     });
   });
 }

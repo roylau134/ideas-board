@@ -160,4 +160,40 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     const state = (await stateRes.json()) as BoardState;
     assert.equal(state.cards.find((c) => c.id === created.id), undefined);
   });
+
+  it('pins, validates, and clears prUrl via PATCH /api/cards/:id', async () => {
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'PR link card', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string; prUrl?: string };
+    assert.equal(created.prUrl, undefined);
+
+    const badRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: 'javascript:alert(1)' }),
+    });
+    assert.equal(badRes.status, 400);
+
+    const pinRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: ' https://github.com/roylau134/ideas-board/pull/42 ' }),
+    });
+    assert.equal(pinRes.status, 200);
+    const pinned = (await pinRes.json()) as { prUrl?: string };
+    assert.equal(pinned.prUrl, 'https://github.com/roylau134/ideas-board/pull/42');
+
+    const clearRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: null }),
+    });
+    assert.equal(clearRes.status, 200);
+    const cleared = (await clearRes.json()) as { prUrl?: string };
+    assert.equal(cleared.prUrl, undefined);
+  });
 });

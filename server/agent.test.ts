@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,7 +11,8 @@ const dataFile = path.join(tempDir, 'state.json');
 process.env.IDEAS_BOARD_DATA_FILE = dataFile;
 
 const { store } = await import('./store.js');
-const { cancelScheduledCard, scheduleCardIfEligible } = await import('./agent.js');
+const { buildPrompt, cancelScheduledCard, runAgentForCard, scheduleCardIfEligible } =
+  await import('./agent.js');
 
 const createdCardIds: string[] = [];
 
@@ -38,7 +40,6 @@ describe('triage auto-move to TODO and agent pickup', () => {
     for (const id of createdCardIds.splice(0)) {
       cancelScheduledCard(id);
     }
-    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
   it('defaults new cards to triage', () => {
@@ -194,4 +195,180 @@ describe('triage auto-move to TODO and agent pickup', () => {
       mock.timers.reset();
     }
   });
+});
+
+describe('PR creation and link pinning in agent runner', () => {
+  beforeEach(() => {
+    for (const id of createdCardIds.splice(0)) {
+      cancelScheduledCard(id);
+      store.deleteCard(id);
+    }
+    store.updateConfig({
+      repoPath: tempDir,
+      repoPrompt: '',
+      agentCommand: 'node -e process.exit(0)',
+      autoPickDelaySec: 5,
+    });
+  });
+
+  it('includes PR_URL instructions and existing prUrl in buildPrompt', () => {
+    const todoCard = createTestCard('todo');
+    const createPrompt = buildPrompt(todoCard, 'Run tests');
+    assert.match(createPrompt, /gh pr create/);
+    assert.match(createPrompt, /PR_URL: <url>/);
+
+    const updateCard = store.updateCard(todoCard.id, {
+      column: 'request_ai_update',
+      prUrl: 'https://github.com/org/repo/pull/42',
+    })!;
+    const updatePrompt = buildPrompt(updateCard, 'Run tests');
+    assert.match(updatePrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/42/);
+    assert.match(updatePrompt, /existing PR\/branch/);
+  });
+
+  it('captures PR URL from stdout even when output is truncated after 8000 chars', async () => {
+    const scriptPath = path.join(tempDir, 'emit-long-pr.cjs');
+    fs.writeFileSync(
+      scriptPath,
+      [
+        "console.log('PR_URL: https://github.com/roylau134/ideas-board/pull/101');",
+        "console.log('x'.repeat(10000));",
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({
+      repoPath: tempDir,
+      agentCommand: `node ${scriptPath}`,
+    });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.agentStatus, 'idle');
+    assert.equal(updated?.prUrl, 'https://github.com/roylau134/ideas-board/pull/101');
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /https:\/\/github\.com\/roylau134\/ideas-board\/pull\/101/,
+    );
+  });
+
+  it('captures PR URL split across multiple stdout chunks', async () => {
+    const scriptPath = path.join(tempDir, 'emit-split-pr.cjs');
+    fs.writeFileSync(
+      scriptPath,
+      [
+        "process.stdout.write('Opened https://github.com/roylau134/ideas-');",
+        "setTimeout(() => { process.stdout.write('board/pull/202\\n'); }, 20);",
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({
+      repoPath: tempDir,
+      agentCommand: `node ${scriptPath}`,
+    });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.prUrl, 'https://github.com/roylau134/ideas-board/pull/202');
+  });
+
+  it('marks error instead of moving to pr_review on headless permission denial', async () => {
+    const scriptPath = path.join(tempDir, 'emit-denied.cjs');
+    fs.writeFileSync(
+      scriptPath,
+      "console.log('jetski: no output produced — a tool required the \"command\" permission that headless mode cannot prompt for, so it was auto-denied.');\n",
+      'utf8',
+    );
+    store.updateConfig({
+      repoPath: tempDir,
+      agentCommand: `node ${scriptPath}`,
+    });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'in_progress');
+    assert.equal(updated?.agentStatus, 'error');
+    assert.equal(updated?.prUrl, undefined);
+    assert.match(updated?.comments.at(-1)?.text ?? '', /headless mode/);
+  });
+
+  it('pushes branch and creates PR automatically in a git repo when agent forgets to open PR', async () => {
+    const bareRemote = path.join(tempDir, 'origin.git');
+    const repoDir = path.join(tempDir, 'repo');
+    const fakeBinDir = path.join(tempDir, 'bin');
+    fs.mkdirSync(repoDir, { recursive: true });
+    fs.mkdirSync(fakeBinDir, { recursive: true });
+
+    execFileSync('git', ['init', '--bare', '-b', 'main', bareRemote]);
+    execFileSync('git', ['init', '-b', 'main', repoDir]);
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: repoDir });
+    execFileSync('git', ['remote', 'add', 'origin', bareRemote], { cwd: repoDir });
+    fs.writeFileSync(path.join(repoDir, 'README.md'), '# init\n', 'utf8');
+    execFileSync('git', ['add', 'README.md'], { cwd: repoDir });
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: repoDir });
+    execFileSync('git', ['push', '-u', 'origin', 'main'], { cwd: repoDir });
+    execFileSync('git', ['remote', 'set-head', 'origin', 'main'], { cwd: repoDir });
+
+    const fakeGh = path.join(fakeBinDir, 'gh');
+    fs.writeFileSync(
+      fakeGh,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "pr" ] && [ "$2" = "view" ]; then exit 1; fi',
+        'if [ "$1" = "pr" ] && [ "$2" = "create" ]; then echo "https://github.com/roylau134/ideas-board/pull/303"; exit 0; fi',
+        'exit 1',
+      ].join('\n'),
+      'utf8',
+    );
+    fs.chmodSync(fakeGh, 0o755);
+
+    const agentScript = path.join(tempDir, 'make-branch-commit.cjs');
+    fs.writeFileSync(
+      agentScript,
+      [
+        "const { execFileSync } = require('node:child_process');",
+        "const fs = require('node:fs');",
+        "execFileSync('git', ['checkout', '-b', 'feat/agent-change']);",
+        "fs.writeFileSync('feature.txt', 'hello\\n', 'utf8');",
+        "execFileSync('git', ['add', 'feature.txt']);",
+        "execFileSync('git', ['commit', '-m', 'add feature']);",
+      ].join('\n'),
+      'utf8',
+    );
+
+    const originalPath = process.env.PATH ?? '';
+    process.env.PATH = `${fakeBinDir}${path.delimiter}${originalPath}`;
+    try {
+      store.updateConfig({
+        repoPath: repoDir,
+        agentCommand: `node ${agentScript}`,
+      });
+
+      const card = createTestCard('todo');
+      await runAgentForCard(card.id);
+
+      const updated = store.getCard(card.id);
+      assert.equal(updated?.column, 'pr_review');
+      assert.equal(updated?.agentStatus, 'idle');
+      assert.equal(updated?.prUrl, 'https://github.com/roylau134/ideas-board/pull/303');
+      assert.match(updated?.comments.at(-1)?.text ?? '', /Automatically opened PR/);
+    } finally {
+      process.env.PATH = originalPath;
+    }
+  });
+});
+
+after(() => {
+  for (const id of createdCardIds.splice(0)) {
+    cancelScheduledCard(id);
+  }
+  fs.rmSync(tempDir, { recursive: true, force: true });
 });
