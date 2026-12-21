@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../src/types.js';
+import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
 
-const DATA_FILE = path.join(process.cwd(), '.ideas-board.json');
+const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
 
 const DEFAULT_STATE: BoardState = {
   config: {
@@ -72,7 +73,7 @@ class Store {
       id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       title: input.title.trim(),
       description: (input.description ?? '').trim(),
-      column: input.column ?? 'triage',
+      column: input.column ?? DEFAULT_NEW_CARD_COLUMN,
       agentStatus: 'idle',
       comments: [],
       createdAt: now,
