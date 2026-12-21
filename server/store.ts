@@ -1,0 +1,133 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../src/types.js';
+
+const DATA_FILE = path.join(process.cwd(), '.ideas-board.json');
+
+const DEFAULT_STATE: BoardState = {
+  config: {
+    repoPath: '',
+    repoPrompt: '',
+    agentCommand: 'agy',
+    autoPickDelaySec: 5,
+  },
+  cards: [],
+};
+
+type Listener = (state: BoardState) => void;
+
+class Store {
+  private state: BoardState;
+  private listeners = new Set<Listener>();
+
+  constructor() {
+    this.state = this.load();
+  }
+
+  private load(): BoardState {
+    try {
+      if (fs.existsSync(DATA_FILE)) {
+        const raw = fs.readFileSync(DATA_FILE, 'utf8');
+        const parsed = JSON.parse(raw) as Partial<BoardState>;
+        return {
+          config: { ...DEFAULT_STATE.config, ...(parsed.config ?? {}) },
+          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+        };
+      }
+    } catch (err) {
+      console.error('Failed to load .ideas-board.json, using default state:', err);
+    }
+    return structuredClone(DEFAULT_STATE);
+  }
+
+  private save() {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(this.state, null, 2), 'utf8');
+    for (const listener of this.listeners) {
+      listener(this.state);
+    }
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  getState(): BoardState {
+    return this.state;
+  }
+
+  updateConfig(patch: Partial<RepoConfig>): RepoConfig {
+    this.state.config = { ...this.state.config, ...patch };
+    this.save();
+    return this.state.config;
+  }
+
+  getCard(id: string): Card | undefined {
+    return this.state.cards.find((c) => c.id === id);
+  }
+
+  createCard(input: { title: string; description?: string; column?: ColumnId }): Card {
+    const now = new Date().toISOString();
+    const card: Card = {
+      id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      title: input.title.trim(),
+      description: (input.description ?? '').trim(),
+      column: input.column ?? 'triage',
+      agentStatus: 'idle',
+      comments: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.cards.unshift(card);
+    this.save();
+    return card;
+  }
+
+  updateCard(
+    id: string,
+    patch: Partial<Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus'>>,
+  ): Card | undefined {
+    const card = this.getCard(id);
+    if (!card) return undefined;
+    Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+    this.save();
+    return card;
+  }
+
+  deleteCard(id: string): boolean {
+    const before = this.state.cards.length;
+    this.state.cards = this.state.cards.filter((c) => c.id !== id);
+    if (this.state.cards.length !== before) {
+      this.save();
+      return true;
+    }
+    return false;
+  }
+
+  addComment(cardId: string, author: 'user' | 'agent', text: string): Comment | undefined {
+    const card = this.getCard(cardId);
+    if (!card) return undefined;
+    const comment: Comment = {
+      id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      author,
+      text,
+      createdAt: new Date().toISOString(),
+    };
+    card.comments.push(comment);
+    card.updatedAt = new Date().toISOString();
+    this.save();
+    return comment;
+  }
+
+  updateComment(cardId: string, commentId: string, text: string): void {
+    const card = this.getCard(cardId);
+    if (!card) return;
+    const comment = card.comments.find((c) => c.id === commentId);
+    if (!comment) return;
+    comment.text = text;
+    card.updatedAt = new Date().toISOString();
+    this.save();
+  }
+}
+
+export const store = new Store();
