@@ -24,17 +24,33 @@ function buildPrompt(card: Card, repoPrompt: string): string {
     .join('\n\n');
 }
 
-export function scheduleCardIfEligible(cardId: string): void {
-  const card = store.getCard(cardId);
-  if (!card) return;
-
+export function cancelScheduledCard(cardId: string): void {
   const existing = pendingTimers.get(cardId);
   if (existing) {
     clearTimeout(existing);
     pendingTimers.delete(cardId);
   }
+}
 
-  if (card.column !== 'todo' && card.column !== 'request_ai_update') {
+export function scheduleCardIfEligible(
+  cardId: string,
+  options?: { promoteFromTriage?: boolean },
+): void {
+  const card = store.getCard(cardId);
+  if (!card) return;
+
+  cancelScheduledCard(cardId);
+
+  const shouldPromoteFromTriage = Boolean(options?.promoteFromTriage && card.column === 'triage');
+  const isEligible =
+    card.column === 'todo' ||
+    card.column === 'request_ai_update' ||
+    shouldPromoteFromTriage;
+
+  if (!isEligible) {
+    if (card.agentStatus === 'queued') {
+      store.updateCard(cardId, { agentStatus: 'idle' });
+    }
     return;
   }
 
@@ -48,6 +64,11 @@ export function scheduleCardIfEligible(cardId: string): void {
 
   const timer = setTimeout(() => {
     pendingTimers.delete(cardId);
+    const latest = store.getCard(cardId);
+    if (!latest) return;
+    if (latest.column === 'triage') {
+      store.updateCard(cardId, { column: 'todo' });
+    }
     void runAgentForCard(cardId);
   }, delayMs);
 
@@ -56,6 +77,8 @@ export function scheduleCardIfEligible(cardId: string): void {
 
 export async function runAgentForCard(cardId: string): Promise<void> {
   if (runningCards.has(cardId)) return;
+
+  cancelScheduledCard(cardId);
 
   const card = store.getCard(cardId);
   if (!card) return;

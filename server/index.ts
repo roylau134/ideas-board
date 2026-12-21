@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { store } from './store.js';
-import { runAgentForCard, scheduleCardIfEligible } from './agent.js';
+import { cancelScheduledCard, runAgentForCard, scheduleCardIfEligible } from './agent.js';
+import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');
@@ -54,9 +55,9 @@ const server = http.createServer(async (req, res) => {
       const card = store.createCard({
         title: body.title,
         description: typeof body.description === 'string' ? body.description : '',
-        column: typeof body.column === 'string' ? (body.column as never) : 'triage',
+        column: typeof body.column === 'string' ? (body.column as never) : DEFAULT_NEW_CARD_COLUMN,
       });
-      scheduleCardIfEligible(card.id);
+      scheduleCardIfEligible(card.id, { promoteFromTriage: true });
       return sendJson(res, 201, card);
     }
 
@@ -71,6 +72,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, card);
       }
       if (req.method === 'DELETE') {
+        cancelScheduledCard(id);
         const ok = store.deleteCard(id);
         return sendJson(res, ok ? 200 : 404, { ok });
       }

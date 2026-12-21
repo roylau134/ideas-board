@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FolderGit2, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
-import { BoardState, Card, COLUMNS, ColumnId, RepoConfig } from './types';
+import { BoardState, Card, COLUMNS, ColumnId, DEFAULT_NEW_CARD_COLUMN, RepoConfig } from './types';
 
 export default function App() {
   const [state, setState] = useState<BoardState>({
@@ -139,7 +139,7 @@ export default function App() {
 function NewCardModal({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [column, setColumn] = useState<ColumnId>('todo');
+  const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -249,7 +249,7 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
             />
           </div>
           <div className="field">
-            <label>Auto-Pickup Delay (seconds after moving to TODO / Request AI Update)</label>
+            <label>Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)</label>
             <input
               className="input"
               type="number"
