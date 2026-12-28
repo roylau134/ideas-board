@@ -4,9 +4,13 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { store } from './store.js';
 import {
+  isAutoPickupPaused,
   isCardRunning,
+  pauseAutoPickup,
+  resumeAutoPickup,
   runAgentForCard,
   scheduleCardIfEligible,
+  setAutoPickupPaused,
   stopAgentForCard,
 } from './agent.js';
 import { createSyncScheduler, parseGithubPrUrl, syncTracker } from './pr-sync.js';
@@ -72,8 +76,26 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/config' && req.method === 'PUT') {
       const body = await readBody(req);
+      const prevPaused = isAutoPickupPaused();
       const config = store.updateConfig(body);
+      const nextPaused = Boolean(config.autoPickupPaused);
+      if (nextPaused && !prevPaused) {
+        pauseAutoPickup();
+      } else if (!nextPaused && prevPaused) {
+        resumeAutoPickup();
+      }
       return sendJson(res, 200, config);
+    }
+
+    if (pathname === '/api/pickup' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body.paused !== undefined && typeof body.paused !== 'boolean') {
+        return sendJson(res, 400, { error: 'paused must be a boolean' });
+      }
+      const nextPaused =
+        typeof body.paused === 'boolean' ? body.paused : !isAutoPickupPaused();
+      const result = setAutoPickupPaused(nextPaused);
+      return sendJson(res, 200, { ok: true, ...result });
     }
 
     if (pathname === '/api/cards' && req.method === 'POST') {

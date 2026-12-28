@@ -14,10 +14,14 @@ const {
   buildPrompt,
   cancelScheduledCard,
   isAgentRunning,
+  isAutoPickupPaused,
   isCardRunning,
+  pauseAutoPickup,
   resolveAgentTaskMode,
+  resumeAutoPickup,
   runAgentForCard,
   scheduleCardIfEligible,
+  setAutoPickupPaused,
   stopAgentForCard,
 } = await import('./agent.js');
 
@@ -43,6 +47,7 @@ describe('triage auto-move to TODO and agent pickup', () => {
       repoPrompt: '',
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 5,
+      autoPickupPaused: false,
     });
   });
 
@@ -497,6 +502,7 @@ describe('card progress tracking and heartbeats', () => {
       repoPrompt: '',
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 5,
+      autoPickupPaused: false,
     });
   });
 
@@ -597,6 +603,151 @@ describe('card progress tracking and heartbeats', () => {
     assert.equal(failedState?.agentStatus, 'error');
     assert.equal(failedState?.agentProgress?.phase, 'error');
     assert.match(failedState?.agentProgress?.currentActivity ?? '', /Exited with code 3/);
+  });
+});
+
+describe('auto-pickup pause and resume', () => {
+  beforeEach(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+      store.deleteCard(id);
+    }
+    store.updateConfig({
+      repoPath: tempDir,
+      repoPrompt: '',
+      agentCommand: 'node -e process.exit(0)',
+      autoPickDelaySec: 5,
+      autoPickupPaused: false,
+    });
+  });
+
+  after(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+    }
+    setAutoPickupPaused(false);
+  });
+
+  it('prevents scheduling triage, todo, and request_ai_update cards while paused', () => {
+    const result = setAutoPickupPaused(true);
+    assert.equal(result.autoPickupPaused, true);
+    assert.equal(isAutoPickupPaused(), true);
+
+    const triageCard = createTestCard('triage');
+    const todoCard = createTestCard('todo');
+    const updateCard = createTestCard('request_ai_update');
+
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      scheduleCardIfEligible(triageCard.id, { promoteFromTriage: true });
+      scheduleCardIfEligible(todoCard.id);
+      scheduleCardIfEligible(updateCard.id);
+
+      assert.equal(store.getCard(triageCard.id)?.agentStatus, 'idle');
+      assert.equal(store.getCard(todoCard.id)?.agentStatus, 'idle');
+      assert.equal(store.getCard(updateCard.id)?.agentStatus, 'idle');
+
+      mock.timers.tick(15000);
+      assert.equal(store.getCard(triageCard.id)?.column, 'triage');
+      assert.equal(store.getCard(todoCard.id)?.column, 'todo');
+      assert.equal(store.getCard(updateCard.id)?.column, 'request_ai_update');
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it('cancels queued cards on pause without interrupting already-running agents', async () => {
+    const slowScript = path.join(tempDir, 'slow-pause-test.mjs');
+    fs.writeFileSync(slowScript, 'setTimeout(() => process.exit(0), 200);\n', 'utf8');
+    store.updateConfig({ agentCommand: `node ${slowScript}`, autoPickDelaySec: 10 });
+
+    const runningCard = createTestCard('todo');
+    const queuedTodoCard = createTestCard('todo');
+    const queuedTriageCard = createTestCard('triage');
+
+    const runPromise = runAgentForCard(runningCard.id);
+    await waitFor(() => isAgentRunning(runningCard.id), 3000, 'running agent to start');
+
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      scheduleCardIfEligible(queuedTodoCard.id);
+      scheduleCardIfEligible(queuedTriageCard.id, { promoteFromTriage: true });
+      assert.equal(store.getCard(queuedTodoCard.id)?.agentStatus, 'queued');
+      assert.equal(store.getCard(queuedTriageCard.id)?.agentStatus, 'queued');
+
+      const pauseResult = setAutoPickupPaused(true);
+      assert.equal(pauseResult.autoPickupPaused, true);
+      assert.ok(pauseResult.cancelledCardIds.includes(queuedTodoCard.id));
+      assert.ok(pauseResult.cancelledCardIds.includes(queuedTriageCard.id));
+      assert.equal(store.getCard(queuedTodoCard.id)?.agentStatus, 'idle');
+      assert.equal(store.getCard(queuedTriageCard.id)?.agentStatus, 'idle');
+
+      // Already-running agent must stay running
+      assert.equal(isAgentRunning(runningCard.id), true);
+      assert.equal(store.getCard(runningCard.id)?.agentStatus, 'running');
+
+      mock.timers.tick(15000);
+      assert.equal(store.getCard(queuedTodoCard.id)?.column, 'todo');
+      assert.equal(store.getCard(queuedTriageCard.id)?.column, 'triage');
+    } finally {
+      mock.timers.reset();
+    }
+
+    await runPromise;
+    assert.equal(store.getCard(runningCard.id)?.column, 'pr_review');
+    assert.equal(store.getCard(runningCard.id)?.agentStatus, 'idle');
+  });
+
+  it('still allows manual runAgentForCard while auto-pickup is paused', async () => {
+    setAutoPickupPaused(true);
+    const card = createTestCard('todo');
+
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.agentStatus, 'idle');
+  });
+
+  it('schedules waiting idle todo and request_ai_update cards on resume, leaving triage and error cards untouched', () => {
+    setAutoPickupPaused(true);
+
+    const todoIdle = createTestCard('todo');
+    const updateIdle = createTestCard('request_ai_update');
+    const todoError = createTestCard('todo');
+    store.updateCard(todoError.id, { agentStatus: 'error' });
+    const triageIdle = createTestCard('triage');
+    const doneIdle = createTestCard('done');
+
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const resumeResult = setAutoPickupPaused(false);
+      assert.equal(resumeResult.autoPickupPaused, false);
+      assert.deepEqual(
+        new Set(resumeResult.scheduledCardIds),
+        new Set([todoIdle.id, updateIdle.id]),
+      );
+
+      assert.equal(store.getCard(todoIdle.id)?.agentStatus, 'queued');
+      assert.equal(store.getCard(updateIdle.id)?.agentStatus, 'queued');
+      assert.equal(store.getCard(todoError.id)?.agentStatus, 'error');
+      assert.equal(store.getCard(triageIdle.id)?.agentStatus, 'idle');
+      assert.equal(store.getCard(doneIdle.id)?.agentStatus, 'idle');
+
+      // Calling setAutoPickupPaused(false) again when already unpaused is a no-op
+      cancelScheduledCard(todoIdle.id);
+      store.updateCard(todoIdle.id, { agentStatus: 'idle' });
+      const repeatResume = setAutoPickupPaused(false);
+      assert.deepEqual(repeatResume.scheduledCardIds, []);
+      assert.equal(store.getCard(todoIdle.id)?.agentStatus, 'idle');
+
+      // Cleanup remaining timer
+      pauseAutoPickup();
+      assert.equal(resumeAutoPickup().length, 2);
+      pauseAutoPickup();
+    } finally {
+      mock.timers.reset();
+    }
   });
 });
 
