@@ -8,6 +8,7 @@ import {
   runAgentForCard,
   scheduleCardIfEligible,
   stopAgentForCard,
+  validateAgentRepoPath,
 } from './agent.js';
 import { createSyncScheduler, parseGithubPrUrl, syncTracker } from './pr-sync.js';
 import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
@@ -144,8 +145,20 @@ const server = http.createServer(async (req, res) => {
 
     const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
     if (runMatch && req.method === 'POST') {
-      void runAgentForCard(runMatch[1]);
-      return sendJson(res, 202, { ok: true });
+      const id = runMatch[1];
+      if (!store.getCard(id)) {
+        return sendJson(res, 404, { error: 'Card not found' });
+      }
+      if (isCardRunning(id)) {
+        return sendJson(res, 409, { error: 'Agent is already running for this card' });
+      }
+      void runAgentForCard(id);
+      if (!isCardRunning(id)) {
+        const error =
+          validateAgentRepoPath(store.getState().config.repoPath) ?? 'Failed to start agent';
+        return sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
+      }
+      return sendJson(res, 202, { ok: true, card: store.getCard(id) });
     }
 
     const stopMatch = pathname.match(/^\/api\/cards\/([^/]+)\/stop$/);
@@ -176,7 +189,17 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 409, { error: 'Agent is already running for this card' });
       }
       void runAgentForCard(id, { mode: 'resolve_conflict' });
-      return sendJson(res, 202, { ok: true, mode: 'resolve_conflict' });
+      if (!isCardRunning(id)) {
+        const error =
+          validateAgentRepoPath(store.getState().config.repoPath) ??
+          'Failed to start conflict resolution';
+        return sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
+      }
+      return sendJson(res, 202, {
+        ok: true,
+        mode: 'resolve_conflict',
+        card: store.getCard(id),
+      });
     }
 
     // Serve static frontend from dist/

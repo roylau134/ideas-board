@@ -195,6 +195,14 @@ function resolveHeartbeatIntervalMs(explicit?: number): number {
   return DEFAULT_HEARTBEAT_INTERVAL_MS;
 }
 
+export function validateAgentRepoPath(repoPath: string): string | null {
+  const trimmed = repoPath.trim();
+  if (!trimmed || !fs.existsSync(trimmed)) {
+    return `Cannot run agent: invalid or missing local repo path "${trimmed || '(empty)'}".`;
+  }
+  return null;
+}
+
 export async function runAgentForCard(
   cardId: string,
   options?: { mode?: AgentTaskMode; heartbeatIntervalMs?: number },
@@ -208,13 +216,10 @@ export async function runAgentForCard(
 
   const { config } = store.getState();
   const repoPath = config.repoPath.trim();
-  if (!repoPath || !fs.existsSync(repoPath)) {
+  const repoPathError = validateAgentRepoPath(repoPath);
+  if (repoPathError) {
     store.updateCard(cardId, { agentStatus: 'error' });
-    store.addComment(
-      cardId,
-      'agent',
-      `❌ Cannot run agent: invalid or missing local repo path "${repoPath || '(empty)'}".`,
-    );
+    store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
     return;
   }
 
