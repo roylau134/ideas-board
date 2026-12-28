@@ -1,5 +1,5 @@
 import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
-import type { Card } from '../../shared/types';
+import { isTerminalColumn, type Card } from '../../shared/types';
 import { getPrStatusBadge, type CardSyncFeedback } from '../pr-status';
 
 interface CardPrSectionProps {
@@ -43,7 +43,7 @@ export function CardPrSection({
             {savingPrUrl ? 'Saving...' : 'Save'}
           </button>
         )}
-        {card.column !== 'done' && (
+        {!isTerminalColumn(card.column) && (
           <button
             type="button"
             className="btn"
@@ -56,7 +56,7 @@ export function CardPrSection({
           </button>
         )}
       </form>
-      {(card.prUrl || prStatusBadge) && (
+      {(card.prUrl || (prStatusBadge && card.column !== 'cancelled')) && (
         <div className="pr-link-row">
           {card.prUrl && (
             <a className="pr-link" href={card.prUrl} target="_blank" rel="noreferrer">
@@ -64,7 +64,7 @@ export function CardPrSection({
               {card.prUrl}
             </a>
           )}
-          {prStatusBadge && (
+          {prStatusBadge && card.column !== 'cancelled' && (
             <span
               className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
               title={prStatusBadge.title}

@@ -145,6 +145,24 @@
   width: 100%;
 }
 
+.status-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cancelled-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+
 .textarea {
   min-height: 90px;
   resize: vertical;

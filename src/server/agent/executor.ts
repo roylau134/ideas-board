@@ -77,7 +77,7 @@ export async function runAgentForCard(
   cancelScheduledCard(cardId);
 
   const card = store.getCard(cardId);
-  if (!card) return;
+  if (!card || card.column === 'cancelled') return;
 
   const { config } = store.getState();
   const repoPath = config.repoPath.trim();

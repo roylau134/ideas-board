@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { DEFAULT_NEW_CARD_COLUMN } from '../../shared/types.js';
+import { DEFAULT_NEW_CARD_COLUMN, isTerminalColumn } from '../../shared/types.js';
 import {
   isAutoPickupPaused,
   isCardRunning,
@@ -64,16 +64,21 @@ async function handleCardMutationRoutes(
       }
       if (body.column === 'done') {
         stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
+      } else if (body.column === 'cancelled') {
+        stopAgentForCard(card.id, {
+          reason: 'Agent stopped because card was moved to Cancelled.',
+        });
       } else if (body.column) {
         scheduleCardIfEligible(card.id);
       }
+      const latestCard = store.getCard(id) ?? card;
       if (
-        (prUrlUpdated || (body.column === 'pr_review' && Boolean(card.prUrl))) &&
-        card.column !== 'done'
+        (prUrlUpdated || (body.column === 'pr_review' && Boolean(latestCard.prUrl))) &&
+        !isTerminalColumn(latestCard.column)
       ) {
-        triggerCardSyncIfEnabled(ctx, card.id);
+        triggerCardSyncIfEnabled(ctx, latestCard.id);
       }
-      sendJson(res, 200, card);
+      sendJson(res, 200, latestCard);
       return true;
     }
 
@@ -101,7 +106,7 @@ async function handleCardMutationRoutes(
     const explicitPrUrl = extractExplicitPrUrl(trimmedText);
     if (explicitPrUrl) {
       const updated = store.updateCard(commentMatch[1], { prUrl: explicitPrUrl });
-      if (updated && updated.column !== 'done') {
+      if (updated && !isTerminalColumn(updated.column)) {
         triggerCardSyncIfEnabled(ctx, updated.id);
       }
     }
@@ -143,6 +148,14 @@ function handleAgentActionRoutes(
       sendJson(res, 404, { error: 'Card not found' });
       return true;
     }
+    if (existing.column === 'cancelled') {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
+        card: existing,
+      });
+      return true;
+    }
     if (isCardRunning(id)) {
       sendJson(res, 409, {
         error: 'Agent is already running for this card',
@@ -182,6 +195,14 @@ function handleAgentActionRoutes(
     const existing = store.getCard(id);
     if (!existing) {
       sendJson(res, 404, { error: 'Card not found' });
+      return true;
+    }
+    if (existing.column === 'cancelled') {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Cannot resolve conflicts on a cancelled card. Move it out of Cancelled first.',
+        card: existing,
+      });
       return true;
     }
     if (isCardRunning(id)) {

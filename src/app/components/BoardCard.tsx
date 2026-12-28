@@ -60,7 +60,7 @@ export function BoardCard({
 
   return (
     <div
-      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''}`}
+      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''} ${card.column === 'cancelled' ? 'card-cancelled' : ''}`}
       draggable
       onDragStart={onDragStart}
       onClick={onSelect}
@@ -106,7 +106,7 @@ export function BoardCard({
               <ExternalLink size={10} /> PR #{prNumber}
             </a>
           )}
-          {prStatusBadge && (
+          {prStatusBadge && card.column !== 'cancelled' && (
             <span
               className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
               title={prStatusBadge.title}

@@ -1,4 +1,4 @@
-import type { CardPrStatus } from '../../shared/types.js';
+import { isTerminalColumn, type CardPrStatus } from '../../shared/types.js';
 import { store as defaultStore } from '../store.js';
 import {
   detectLocalGithubRepo,
@@ -67,7 +67,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
   const untrackedWithBranches: Array<{ cardId: string; branches: string[] }> = [];
 
   for (const card of candidateCards) {
-    if (card.column === 'done') continue;
+    if (isTerminalColumn(card.column)) continue;
     const url = extractPrUrl(card, defaultRepo);
     if (!url) {
       if (card.column === 'pr_review' || card.column === 'request_ai_update') {
@@ -157,7 +157,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
         const [owner, repo] = ownerRepo.split('/');
         const canonicalUrl = `https://github.com/${owner}/${repo}/pull/${matchedPr.number}`;
         const latest = targetStore.getCard(cardId);
-        if (!latest || latest.column === 'done') continue;
+        if (!latest || isTerminalColumn(latest.column)) continue;
 
         targetStore.updateCard(cardId, { prUrl: canonicalUrl });
         result.updatedPrUrlCardIds.push(cardId);
@@ -180,7 +180,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
       if (!info) continue;
 
       const latest = targetStore.getCard(cardId);
-      if (!latest || latest.column === 'done') continue;
+      if (!latest || isTerminalColumn(latest.column)) continue;
 
       const nextPrStatus: CardPrStatus = {
         number: pr.number,

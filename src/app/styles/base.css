@@ -108,6 +108,19 @@ select {
   color: #ffffff;
 }
 
+.btn-muted {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.btn-muted:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: var(--text);
+}
+
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;

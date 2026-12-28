@@ -324,6 +324,7 @@ describe('auto-pickup pause and resume', () => {
     store.updateCard(todoError.id, { agentStatus: 'error' });
     const triageIdle = createTestCard('triage');
     const doneIdle = createTestCard('done');
+    const cancelledIdle = createTestCard('cancelled');
 
     mock.timers.enable({ apis: ['setTimeout'] });
     try {
@@ -339,6 +340,7 @@ describe('auto-pickup pause and resume', () => {
       assert.equal(store.getCard(todoError.id)?.agentStatus, 'error');
       assert.equal(store.getCard(triageIdle.id)?.agentStatus, 'idle');
       assert.equal(store.getCard(doneIdle.id)?.agentStatus, 'idle');
+      assert.equal(store.getCard(cancelledIdle.id)?.agentStatus, 'idle');
 
       cancelScheduledCard(todoIdle.id);
       store.updateCard(todoIdle.id, { agentStatus: 'idle' });

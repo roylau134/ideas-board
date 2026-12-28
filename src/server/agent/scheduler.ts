@@ -1,4 +1,4 @@
-import type { RepoConfig } from '../../shared/types.js';
+import { isTerminalColumn, type RepoConfig } from '../../shared/types.js';
 import { store } from '../store.js';
 import { runAgentForCard } from './executor.js';
 import { cancelScheduledCard, pendingTimers, runningCards } from './state.js';
@@ -117,7 +117,7 @@ export function scheduleCardIfEligible(
   const timer = setTimeout(() => {
     pendingTimers.delete(cardId);
     const latest = store.getCard(cardId);
-    if (!latest) return;
+    if (!latest || isTerminalColumn(latest.column)) return;
     if (store.getState().config.autoPickupPaused) {
       if (latest.agentStatus === 'queued') {
         store.updateCard(cardId, { agentStatus: 'idle' });

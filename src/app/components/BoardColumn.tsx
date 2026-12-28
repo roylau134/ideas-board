@@ -1,4 +1,4 @@
-import { Pause, Play, RefreshCw } from 'lucide-react';
+import { Ban, Pause, Play, RefreshCw } from 'lucide-react';
 import type { Card, ColumnId, SyncStatus } from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
 import { isCardMissingPrLink } from '../pr-status';
@@ -42,16 +42,20 @@ export function BoardColumn({
   const untrackedCount =
     column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
   const isTodoPaused = column.id === 'todo' && pickupDisplay.paused;
+  const isCancelledCol = column.id === 'cancelled';
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   return (
     <section
-      className={`column ${isTodoPaused ? 'column-pickup-paused' : ''}`}
+      className={`column ${isTodoPaused ? 'column-pickup-paused' : ''} ${isCancelledCol ? 'column-cancelled' : ''}`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={() => onDropCard(column.id)}
     >
       <div className="column-header" title={column.description}>
-        <span className="column-title">{column.title}</span>
+        <span className="column-title">
+          {isCancelledCol && <Ban size={13} className="column-title-icon" aria-hidden="true" />}
+          {column.title}
+        </span>
         <span className="column-header-meta">
           {column.id === 'todo' && (
             <button

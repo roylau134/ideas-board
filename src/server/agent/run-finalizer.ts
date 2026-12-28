@@ -1,4 +1,5 @@
 import { formatDuration } from '../../shared/progress.js';
+import { isTerminalColumn } from '../../shared/types.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
 import { readJsonSafe, removeRunDirSafe } from './run-files.js';
@@ -97,8 +98,9 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
+      const nextColumn = isTerminalColumn(latestCard.column) ? latestCard.column : 'pr_review';
       store.updateCard(cardId, {
-        column: 'pr_review',
+        column: nextColumn,
         agentStatus: 'idle',
         ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
       });

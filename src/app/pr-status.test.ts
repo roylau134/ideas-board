@@ -50,6 +50,7 @@ describe('PR status and sync feedback helpers', () => {
     );
     assert.equal(isCardMissingPrLink({ column: 'todo' }), false);
     assert.equal(isCardMissingPrLink({ column: 'done' }), false);
+    assert.equal(isCardMissingPrLink({ column: 'cancelled' }), false);
   });
 
   it('builds PR status badges for all lifecycle, conflict, and review states', () => {
@@ -164,6 +165,18 @@ describe('PR status and sync feedback helpers', () => {
     assert.equal(
       hasPrConflict({
         column: 'done',
+        prStatus: {
+          number: 10,
+          state: 'open',
+          mergeable: 'conflicting',
+          checkedAt: '2026-12-28T02:30:00.000Z',
+        },
+      }),
+      false,
+    );
+    assert.equal(
+      hasPrConflict({
+        column: 'cancelled',
         prStatus: {
           number: 10,
           state: 'open',

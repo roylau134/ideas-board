@@ -1,4 +1,10 @@
-import type { Card, CardPrStatus, SyncError, SyncStatus } from '../shared/types.js';
+import {
+  isTerminalColumn,
+  type Card,
+  type CardPrStatus,
+  type SyncError,
+  type SyncStatus,
+} from '../shared/types.js';
 
 export type PrStatusBadgeTone =
   | 'merged'
@@ -49,7 +55,7 @@ export function isPrConflicting(prStatus?: CardPrStatus): boolean {
 }
 
 export function hasPrConflict(card: Pick<Card, 'column' | 'prStatus'>): boolean {
-  return card.column !== 'done' && isPrConflicting(card.prStatus);
+  return !isTerminalColumn(card.column) && isPrConflicting(card.prStatus);
 }
 
 export function getPrStatusBadge(prStatus?: CardPrStatus): PrStatusBadge | null {

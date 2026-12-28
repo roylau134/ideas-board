@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { Ban, RefreshCw, X } from 'lucide-react';
 import { getAgentProgressSummary } from '../../shared/progress';
-import { COLUMNS, type Card, type ColumnId, type SyncStatus } from '../../shared/types';
+import {
+  COLUMNS,
+  isTerminalColumn,
+  type Card,
+  type ColumnId,
+  type SyncStatus,
+} from '../../shared/types';
 import {
   formatCardSyncFeedback,
   hasPrConflict,
@@ -287,17 +293,39 @@ export function CardModal({
         <div className="modal-body">
           <div className="field">
             <label>Status Column</label>
-            <select
-              className="select"
-              value={card.column}
-              onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
-            >
-              {COLUMNS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
+            <div className="status-select-row">
+              <select
+                className="select"
+                value={card.column}
+                onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
+              >
+                {COLUMNS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              {!isTerminalColumn(card.column) && (
+                <button
+                  type="button"
+                  className="btn btn-muted"
+                  onClick={() => void updateField({ column: 'cancelled' })}
+                  title="Mark this card as Cancelled so it will not move forward"
+                >
+                  <Ban size={14} />
+                  Cancel Card
+                </button>
+              )}
+            </div>
+            {card.column === 'cancelled' && (
+              <div className="cancelled-notice" role="status">
+                <Ban size={14} />
+                <span>
+                  This card is <strong>Cancelled</strong> and will not move forward. Change its status
+                  column above to reopen it.
+                </span>
+              </div>
+            )}
           </div>
 
           <CardPrSection
@@ -338,6 +366,7 @@ export function CardModal({
         </div>
 
         <CardModalFooter
+          column={card.column}
           agentStatus={card.agentStatus}
           cardHasConflict={cardHasConflict}
           resolvingNow={resolvingNow}

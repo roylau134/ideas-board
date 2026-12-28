@@ -14,6 +14,7 @@ import type {
 } from '../resolve-conflict';
 
 interface CardModalFooterProps {
+  column: Card['column'];
   agentStatus: Card['agentStatus'];
   cardHasConflict: boolean;
   resolvingNow: boolean;
@@ -30,6 +31,7 @@ interface CardModalFooterProps {
 }
 
 export function CardModalFooter({
+  column,
   agentStatus,
   cardHasConflict,
   resolvingNow,
@@ -113,8 +115,17 @@ export function CardModalFooter({
             type="button"
             className="btn btn-primary"
             onClick={onRunNow}
+            title={
+              column === 'cancelled'
+                ? 'Move card out of Cancelled to run the agent'
+                : undefined
+            }
             disabled={
-              agentStatus === 'running' || resolving || awaitingResolvePickup || startingRun
+              column === 'cancelled' ||
+              agentStatus === 'running' ||
+              resolving ||
+              awaitingResolvePickup ||
+              startingRun
             }
           >
             {startingRun || (agentStatus === 'running' && !resolvingNow) ? (

@@ -1,8 +1,9 @@
-import type {
-  Card,
-  PrLifecycleState,
-  PrMergeability,
-  PrReviewDecision,
+import {
+  isTerminalColumn,
+  type Card,
+  type PrLifecycleState,
+  type PrMergeability,
+  type PrReviewDecision,
 } from '../../shared/types.js';
 import type { ParsedGithubPr, RemotePrInfo } from './types.js';
 
@@ -145,7 +146,7 @@ export function countPrTracking(
   let untrackedPrReviewCards = 0;
 
   for (const card of cards) {
-    if (card.column === 'done') continue;
+    if (isTerminalColumn(card.column)) continue;
     const url = extractPrUrl(card, defaultRepo);
     if (url) {
       trackedPrCards += 1;
