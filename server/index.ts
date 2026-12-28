@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { store } from './store.js';
-import { cancelScheduledCard, runAgentForCard, scheduleCardIfEligible } from './agent.js';
+import {
+  cancelScheduledCard,
+  isCardRunning,
+  runAgentForCard,
+  scheduleCardIfEligible,
+} from './agent.js';
 import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
@@ -93,6 +98,19 @@ const server = http.createServer(async (req, res) => {
     if (runMatch && req.method === 'POST') {
       void runAgentForCard(runMatch[1]);
       return sendJson(res, 202, { ok: true });
+    }
+
+    const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
+    if (resolveConflictMatch && req.method === 'POST') {
+      const id = resolveConflictMatch[1];
+      if (!store.getCard(id)) {
+        return sendJson(res, 404, { error: 'Card not found' });
+      }
+      if (isCardRunning(id)) {
+        return sendJson(res, 409, { error: 'Agent is already running for this card' });
+      }
+      void runAgentForCard(id, { mode: 'resolve_conflict' });
+      return sendJson(res, 202, { ok: true, mode: 'resolve_conflict' });
     }
 
     // Serve static frontend from dist/
