@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FolderGit2, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { connectBoardSocket, mergeInitialBoardState, upsertCard } from './boardState';
 import { BoardState, Card, COLUMNS, ColumnId, DEFAULT_NEW_CARD_COLUMN, RepoConfig } from './types';
 
 export default function App() {
@@ -14,22 +15,37 @@ export default function App() {
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
   useEffect(() => {
+    let disposed = false;
+    let receivedLiveState = false;
+
     fetch('/api/state')
-      .then((r) => r.json())
-      .then((data: BoardState) => setState(data))
+      .then((r) => {
+        if (!r.ok) {
+          throw new Error(`Failed to load board state (${r.status})`);
+        }
+        return r.json() as Promise<BoardState>;
+      })
+      .then((data) => {
+        if (disposed || receivedLiveState) return;
+        setState((prev) => mergeInitialBoardState(prev, data));
+      })
       .catch(console.error);
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data) as { type: string; data: BoardState };
-      if (msg.type === 'state') {
-        setState(msg.data);
-      }
+    const disposeSocket = connectBoardSocket({
+      url: `${protocol}//${window.location.host}/ws`,
+      onStatusChange: setConnected,
+      onState: (data) => {
+        if (disposed) return;
+        receivedLiveState = true;
+        setState(data);
+      },
+    });
+
+    return () => {
+      disposed = true;
+      disposeSocket();
     };
-    return () => ws.close();
   }, []);
 
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
@@ -116,7 +132,10 @@ export default function App() {
       </main>
 
       {showNewCard && (
-        <NewCardModal onClose={() => setShowNewCard(false)} />
+        <NewCardModal
+          onClose={() => setShowNewCard(false)}
+          onCreated={(card) => setState((prev) => upsertCard(prev, card))}
+        />
       )}
 
       {showSettings && (
@@ -136,20 +155,42 @@ export default function App() {
   );
 }
 
-function NewCardModal({ onClose }: { onClose: () => void }) {
+function NewCardModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (card: Card) => void;
+}) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
-    await fetch('/api/cards', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, description, column }),
-    });
-    onClose();
+    if (!title.trim() || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description, column }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? `Failed to create card (${res.status})`);
+      }
+      const created = (await res.json()) as Card;
+      onCreated(created);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create card');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -191,10 +232,15 @@ function NewCardModal({ onClose }: { onClose: () => void }) {
               ))}
             </select>
           </div>
+          {error && (
+            <div style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{error}</div>
+          )}
         </div>
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-primary">Create Card</button>
+          <button type="button" className="btn" onClick={onClose} disabled={submitting}>Cancel</button>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting ? 'Creating...' : 'Create Card'}
+          </button>
         </div>
       </form>
     </div>

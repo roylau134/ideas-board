@@ -160,4 +160,61 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     const state = (await stateRes.json()) as BoardState;
     assert.equal(state.cards.find((c) => c.id === created.id), undefined);
   });
+
+  it('returns the full created card payload and sends it to newly reconnected WebSocket clients', async () => {
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: '',
+        autoPickDelaySec: 5,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Immediate visibility card',
+        description: 'Should be returned in POST response',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as {
+      id: string;
+      title: string;
+      description: string;
+      column: string;
+      agentStatus: string;
+      comments: unknown[];
+      createdAt: string;
+      updatedAt: string;
+    };
+    assert.ok(created.id);
+    assert.equal(created.title, 'Immediate visibility card');
+    assert.equal(created.description, 'Should be returned in POST response');
+    assert.equal(created.column, 'triage');
+    assert.equal(created.agentStatus, 'idle');
+    assert.deepEqual(created.comments, []);
+    assert.ok(created.createdAt);
+    assert.ok(created.updatedAt);
+
+    // A client that reconnects after card creation receives it in the initial WS snapshot.
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const snapshot = await new Promise<BoardState>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timed out waiting for WS state')), 3000);
+      ws.once('message', (raw) => {
+        clearTimeout(timeout);
+        const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+        resolve(msg.data);
+      });
+      ws.once('error', (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      });
+    });
+    ws.close();
+
+    assert.ok(snapshot.cards.some((c) => c.id === created.id));
+  });
 });
