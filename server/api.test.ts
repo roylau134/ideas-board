@@ -665,4 +665,56 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(cfgResumeRes.status, 200);
     assert.equal(((await cfgResumeRes.json()) as { autoPickupPaused: boolean }).autoPickupPaused, false);
   });
+
+  it('captures explicit PR_URL from comments and exposes POST /api/cards/:id/sync', async () => {
+    const missingSyncRes = await fetch(`${baseUrl}/api/cards/missing-card/sync`, { method: 'POST' });
+    assert.equal(missingSyncRes.status, 404);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'PR comment capture card', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    const commentRes = await fetch(`${baseUrl}/api/cards/${created.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Linked manually\nPR_URL: https://github.com/acme/repo/pull/91/files' }),
+    });
+    assert.equal(commentRes.status, 201);
+
+    const stateAfterComment = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+    const cardAfterComment = stateAfterComment.cards.find((c) => c.id === created.id);
+    assert.equal(cardAfterComment?.prUrl, 'https://github.com/acme/repo/pull/91');
+
+    // Sync a card without a PR URL so no external gh call is required.
+    const noPrRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'No PR card', column: 'pr_review' }),
+    });
+    const noPrCard = (await noPrRes.json()) as { id: string };
+
+    const cardSyncRes = await fetch(`${baseUrl}/api/cards/${noPrCard.id}/sync`, { method: 'POST' });
+    assert.equal(cardSyncRes.status, 200);
+    const cardSyncBody = (await cardSyncRes.json()) as {
+      ok: boolean;
+      checkedRepos: number;
+      mergedCardIds: string[];
+      closedCardIds: string[];
+      card: { id: string; column: string };
+      syncStatus: SyncStatus;
+    };
+    assert.equal(cardSyncBody.ok, true);
+    assert.equal(cardSyncBody.checkedRepos, 0);
+    assert.deepEqual(cardSyncBody.mergedCardIds, []);
+    assert.deepEqual(cardSyncBody.closedCardIds, []);
+    assert.equal(cardSyncBody.card.id, noPrCard.id);
+    assert.equal(cardSyncBody.syncStatus.status, 'ok');
+
+    await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
+    await fetch(`${baseUrl}/api/cards/${noPrCard.id}`, { method: 'DELETE' });
+  });
 });

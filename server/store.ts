@@ -96,12 +96,24 @@ class Store {
   updateCard(
     id: string,
     patch: Partial<
-      Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus' | 'agentProgress'>
+      Pick<
+        Card,
+        'title' | 'description' | 'column' | 'prUrl' | 'prStatus' | 'agentStatus' | 'agentProgress'
+      >
     >,
   ): Card | undefined {
     const card = this.getCard(id);
     if (!card) return undefined;
     Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+    if ('prUrl' in patch && !patch.prUrl) {
+      delete card.prUrl;
+      if (!('prStatus' in patch)) {
+        delete card.prStatus;
+      }
+    }
+    if ('prStatus' in patch && !patch.prStatus) {
+      delete card.prStatus;
+    }
     this.save();
     return card;
   }

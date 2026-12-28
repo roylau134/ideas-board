@@ -1,6 +1,6 @@
 # System Diagram
 
-This document visualizes the `ideas-board` architecture, the auto-refresh and PR merge sync state lifecycle, the live card progress & stuck-detection pipeline, and how each test suite maps to the system.
+This document visualizes the `ideas-board` architecture, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, and how each test suite maps to the system.
 
 > Keep this diagram updated whenever adding or modifying tests and system behavior.
 
@@ -9,8 +9,8 @@ This document visualizes the `ideas-board` architecture, the auto-refresh and PR
 ```mermaid
 flowchart TD
     subgraph UI["Frontend (React + Vite)"]
-        App["src/App.tsx\nBoard, Header Refresh & Pickup Controls, Live Card Progress, Card Modal"]
-        RefreshHelper["src/refreshState.ts\ncomputeRefreshDisplayState()\nextractPrNumber() / isCardMissingPrLink()"]
+        App["src/App.tsx\nBoard, Header Refresh & Pickup Controls, PR Status Badges,\nPR Review Sync Button, Live Card Progress, Card Modal"]
+        RefreshHelper["src/refreshState.ts\ncomputeRefreshDisplayState() / getPrStatusBadge()\nformatSyncNotice() / extractPrNumber() / isCardMissingPrLink()"]
         PickupHelper["src/pickupState.ts\ncountPickupCards() / computePickupDisplayState()"]
         ProgressHelper["src/progress.ts\ngetAgentProgressSummary()\ngetAgentProgressHealth() / formatDuration()"]
         DateHelper["src/date.ts\nformatLogTimestamp()"]
@@ -21,32 +21,35 @@ flowchart TD
     end
 
     subgraph Server["Local Node Server (server/index.ts)"]
-        HTTP["HTTP API\n/api/state, /api/config, /api/pickup, /api/cards, /api/sync, /api/sync/status"]
+        HTTP["HTTP API\n/api/state, /api/config, /api/pickup, /api/cards,\n/api/cards/:id/comments, /api/cards/:id/sync, /api/sync, /api/sync/status"]
         WS["WebSocket Server (/ws)\nstate & sync broadcasts"]
-        Store["server/store.ts\n.ideas-board.json persistence (incl. autoPickupPaused)"]
-        Agent["server/agent.ts\nScheduler, Pause/Resume Queue & CLI Runner"]
-        AgentProgress["server/agent-progress.ts\nbuildAgentInvocation()\nAgentProgressTracker & stream-json parser"]
-        PrSync["server/pr-sync.ts\nSyncStateTracker & createSyncScheduler"]
+        Store["server/store.ts\n.ideas-board.json persistence (prUrl, prStatus, autoPickupPaused)"]
+        Agent["server/agent.ts\nScheduler, Pause/Resume Queue & CLI Runner\nLive PR_URL capture & permission-denial guard"]
+        AgentProgress["server/agent-progress.ts\nbuildAgentInvocation()\nAgentProgressTracker, stream-json parser & PR signal scanner"]
+        PrSync["server/pr-sync.ts\nSyncStateTracker & createSyncScheduler\nPR discovery (URL, PR #N, branch), gh status sync & local git fallback"]
 
         HTTP --> Store
         HTTP --> Agent
         HTTP --> PrSync
         Agent --> AgentProgress
-        AgentProgress -->|agentProgress + rolling logs| Store
+        Agent -->|ready-for-review trigger| PrSync
+        AgentProgress -->|agentProgress + rolling logs + detected PR_URL| Store
         Store -->|state updates| WS
         PrSync -->|sync status events| WS
-        PrSync -->|auto-move merged PRs| Store
+        PrSync -->|auto-move merged->Done, closed->Triage, persist prStatus| Store
         PrSync -->|stop agent on merge| Agent
     end
 
     subgraph External["External Tools"]
-        GH["GitHub CLI (gh pr list --state merged)"]
+        GH["GitHub CLI (gh pr list --state all / gh pr view)"]
+        Git["Local Git (origin remote detection & merged PR log fallback)"]
         AgentCLI["Local Agent CLI (e.g. agy --output-format stream-json -p / claude -p)"]
     end
 
     App <-->|REST + 5s poll| HTTP
     App <-->|Live state & sync events| WS
     PrSync --> GH
+    PrSync --> Git
     Agent --> AgentCLI
 ```
 
@@ -73,9 +76,9 @@ sequenceDiagram
         alt Live stdout / stderr output
             CLI-->>Runner: data chunk (NDJSON events or plain text)
             Runner->>Tracker: onChunk(source, chunk)
-            Note over Tracker: Parses init, tool_use, tool_result,<br/>thinking, assistant, result, error
-            Runner->>Store: updateCardProgress(commentText, agentProgress)
-            Store-->>UI: WS { type: "state" } (phase, currentActivity, recentSteps, logs)
+            Note over Tracker: Parses init, tool_use, tool_result, thinking,<br/>assistant, result, error + scans PR_URL & permission denial
+            Runner->>Store: updateCardProgress + live prUrl persistence
+            Store-->>UI: WS { type: "state" } (phase, currentActivity, recentSteps, prUrl)
         else Heartbeat interval (default 15s)
             Runner->>Tracker: onHeartbeat(now)
             Note over Tracker: Updates lastHeartbeatAt and live footer<br/>(Active / Quiet / Possibly stuck)
@@ -85,8 +88,17 @@ sequenceDiagram
     end
 
     CLI-->>Runner: close(exitCode) or error
-    Runner->>Tracker: finalize(completed / stopped / error)
-    Runner->>Store: updateCardProgress + move column / final comment
+    alt Headless permission denial with no PR
+        Runner->>Tracker: finalize(error)
+        Runner->>Store: Keep in in_progress with agentStatus: error
+    else Exit code 0
+        Runner->>Tracker: finalize(completed)
+        Runner->>Store: Move to pr_review + persist prUrl + final comment
+        Runner->>API: Trigger immediate targeted PR status sync
+    else Stopped / Error
+        Runner->>Tracker: finalize(stopped / error)
+        Runner->>Store: Persist agentStatus + preserved prUrl
+    end
     Store-->>UI: WS { type: "state" } (final status & elapsed duration)
 ```
 
@@ -105,9 +117,9 @@ stateDiagram-v2
     Active --> Stopped: User kills agent / card moved to Done
     Quiet --> Stopped: User kills agent / card moved to Done
     PossiblyStuck --> Stopped: User kills agent / card moved to Done
-    Active --> Error: Non-zero exit or spawn error
-    Quiet --> Error: Non-zero exit or spawn error
-    PossiblyStuck --> Error: Non-zero exit or spawn error
+    Active --> Error: Non-zero exit, spawn error, or headless permission denial
+    Quiet --> Error: Non-zero exit, spawn error, or headless permission denial
+    PossiblyStuck --> Error: Non-zero exit, spawn error, or headless permission denial
 ```
 
 ## LLM Auto-Pickup State Machine
@@ -120,21 +132,21 @@ stateDiagram-v2
     paused --> active: POST /api/pickup { paused: false }\nor PUT /api/config { autoPickupPaused: false }\n(schedules idle TODO & Request AI Update cards)
 ```
 
-## Auto-Refresh & PR Sync State Machine
+## Auto-Refresh & PR Card Status Auto-Move State Machine
 
 ```mermaid
 stateDiagram-v2
     [*] --> disabled: IDEAS_BOARD_SYNC_INTERVAL_MS <= 0
     [*] --> idle: Scheduler enabled (default 5s)
-    disabled --> syncing: POST /api/sync
-    idle --> syncing: Initial / 5s tick or POST /api/sync
+    disabled --> syncing: POST /api/sync or POST /api/cards/:id/sync
+    idle --> syncing: Initial / 5s tick, card -> pr_review, PATCH prUrl, PR_URL comment, or manual sync
     syncing --> ok: All repos checked (0 errors)
-    syncing --> error: Repo gh lookup error
-    ok --> syncing: Next 5s tick / PATCH prUrl / POST /api/sync
+    syncing --> error: Repo gh lookup error (local git fallback still moves merged PRs)
+    ok --> syncing: Next 5s tick / card update / manual sync
     error --> syncing: Retry tick or Retry Sync button
 ```
 
-## Live Refresh & PR Review Tracking Flow
+## PR Review Card Auto-Move Flow
 
 ```mermaid
 sequenceDiagram
@@ -143,28 +155,36 @@ sequenceDiagram
     participant Tracker as SyncStateTracker (server/pr-sync.ts)
     participant Store as Store (server/store.ts)
     participant GH as GitHub CLI (gh)
+    participant Git as Local Git (config.repoPath)
 
-    Note over UI: 5s countdown + progress bar ticks every 250ms
+    Note over UI: 5s countdown + PR Review "Sync" button + Card Modal "Check Status" button
     Tracker->>API: emit SyncStatus { status: "syncing", inFlight: true }
     API-->>UI: WS { type: "sync", data: SyncStatus }
-    Note over UI: Header pill switches to spinning "Syncing PRs..."
 
-    Tracker->>Store: Inspect non-Done cards (extractPrUrl / countPrTracking)
-    Tracker->>GH: gh pr list --repo owner/repo --state merged --json number
-    alt Merged PR found
-        Tracker->>Store: Move card to Done & add agent comment
-        Store-->>API: state changed
-        API-->>UI: WS { type: "state", data: BoardState + SyncStatus }
-        Note over UI: Shows "Auto-synced: moved N merged PR(s) to Done"
-    else gh error
-        Tracker->>API: emit SyncStatus { status: "error", errors: [...] }
-        API-->>UI: WS { type: "sync", data: SyncStatus }
-        Note over UI: Shows "PR Sync Error" pill + Retry Sync alert banner
-    else No changes
-        Tracker->>API: emit SyncStatus { status: "ok", nextSyncAt, untrackedPrReviewCards }
-        API-->>UI: WS { type: "sync", data: SyncStatus }
-        Note over UI: Shows green pulsing "Auto 5s · next 5s · HH:MM:SS"
+    Tracker->>Git: Detect default owner/repo from origin remote
+    Tracker->>Store: Resolve prUrl (card.prUrl, PR_URL:, agent URL, PR #N) & branch hints
+    Tracker->>GH: gh pr list --repo owner/repo --state all --json ... (+ gh pr view for older PRs)
+    alt gh error with matching local repo
+        Tracker->>Git: git log fallback for merged PR numbers (#N / Merge pull request #N)
     end
+
+    Note over Tracker: Match untracked PR Review cards by exact headRefName branch
+    alt PR state == merged
+        Tracker->>Store: Move card to Done, persist prStatus(merged), stop agent & comment
+        Store-->>API: state changed
+        API-->>UI: WS { type: "state" } -> "Auto-synced: moved N merged PR(s) to Done"
+    else PR state == closed (unmerged, first time for this PR)
+        Tracker->>Store: Move card from PR Review/Request AI Update to Triage, persist prStatus(closed) & comment
+        Store-->>API: state changed
+        API-->>UI: WS { type: "state" } -> "Auto-synced: moved N closed PR(s) to Triage"
+    else PR state == open or draft
+        Tracker->>Store: Update card.prStatus (open/draft/conflicting/approved/changes_requested) if changed
+        Store-->>API: state changed
+        API-->>UI: Render live PR status badge on card & modal
+    end
+
+    Tracker->>API: emit SyncStatus { status: "ok" | "error", nextSyncAt, counts }
+    API-->>UI: WS { type: "sync", data: SyncStatus }
 ```
 
 ## Test Coverage Map
@@ -172,9 +192,9 @@ sequenceDiagram
 | Test Suite | Covered Components & Flows |
 | --- | --- |
 | `server/progress.test.ts` | `src/progress.ts` & `server/agent-progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
-| `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, and missing PR link detection on `PR Review` cards |
+| `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, missing PR link detection, `getPrStatusBadge` tones/labels, and `formatSyncNotice` / tooltip reporting for merged & closed PR auto-moves |
 | `server/pickup-state.test.ts` | `src/pickupState.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
-| `server/pr-sync.test.ts` | `server/pr-sync.ts` — GitHub PR URL parsing & extraction, `countPrTracking`, merged PR auto-move, `SyncStateTracker` state transitions & concurrency deduplication, `createSyncScheduler` lifecycle |
-| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict |
-| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
+| `server/pr-sync.test.ts` | `server/pr-sync.ts` — GitHub PR URL & remote URL parsing, git log merged-PR extraction, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage` (without fighting manual moves), live `prStatus` persistence, local git fallback on `gh` failure, single-card sync (`cardId`), `SyncStateTracker`, and `createSyncScheduler` |
+| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict |
+| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |

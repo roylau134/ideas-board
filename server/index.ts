@@ -11,9 +11,15 @@ import {
   runAgentForCard,
   scheduleCardIfEligible,
   setAutoPickupPaused,
+  setOnCardReadyForReview,
   stopAgentForCard,
 } from './agent.js';
-import { createSyncScheduler, parseGithubPrUrl, syncTracker } from './pr-sync.js';
+import {
+  createSyncScheduler,
+  extractExplicitPrUrl,
+  parseGithubPrUrl,
+  syncTracker,
+} from './pr-sync.js';
 import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
@@ -60,6 +66,12 @@ const syncIntervalMs =
   process.env.IDEAS_BOARD_SYNC_INTERVAL_MS !== undefined
     ? Number(process.env.IDEAS_BOARD_SYNC_INTERVAL_MS)
     : AUTO_REFRESH_INTERVAL_MS;
+
+setOnCardReadyForReview((cardId) => {
+  if (Number.isFinite(syncIntervalMs) && syncIntervalMs > 0) {
+    void syncTracker.runSync({ ...syncOptions, cardId });
+  }
+});
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`);
@@ -137,12 +149,12 @@ const server = http.createServer(async (req, res) => {
           scheduleCardIfEligible(card.id);
         }
         if (
-          prUrlUpdated &&
+          (prUrlUpdated || (body.column === 'pr_review' && Boolean(card.prUrl))) &&
           card.column !== 'done' &&
           Number.isFinite(syncIntervalMs) &&
           syncIntervalMs > 0
         ) {
-          void syncTracker.runSync(syncOptions);
+          void syncTracker.runSync({ ...syncOptions, cardId: card.id });
         }
         return sendJson(res, 200, card);
       }
@@ -159,9 +171,38 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.text !== 'string' || !body.text.trim()) {
         return sendJson(res, 400, { error: 'text is required' });
       }
-      const comment = store.addComment(commentMatch[1], 'user', body.text.trim());
+      const trimmedText = body.text.trim();
+      const comment = store.addComment(commentMatch[1], 'user', trimmedText);
       if (!comment) return sendJson(res, 404, { error: 'Card not found' });
+      const explicitPrUrl = extractExplicitPrUrl(trimmedText);
+      if (explicitPrUrl) {
+        const updated = store.updateCard(commentMatch[1], { prUrl: explicitPrUrl });
+        if (
+          updated &&
+          updated.column !== 'done' &&
+          Number.isFinite(syncIntervalMs) &&
+          syncIntervalMs > 0
+        ) {
+          void syncTracker.runSync({ ...syncOptions, cardId: updated.id });
+        }
+      }
       return sendJson(res, 201, comment);
+    }
+
+    const cardSyncMatch = pathname.match(/^\/api\/cards\/([^/]+)\/sync$/);
+    if (cardSyncMatch && req.method === 'POST') {
+      const id = cardSyncMatch[1];
+      if (!store.getCard(id)) {
+        return sendJson(res, 404, { error: 'Card not found' });
+      }
+      const result = await syncTracker.runSync({ ...syncOptions, cardId: id });
+      return sendJson(res, 200, {
+        ok: true,
+        ...result,
+        card: store.getCard(id),
+        syncStatus: syncTracker.getStatus(store),
+        state: getBoardStatePayload(),
+      });
     }
 
     const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);

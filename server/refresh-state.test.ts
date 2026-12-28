@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import {
   computeRefreshDisplayState,
   extractPrNumber,
+  formatSyncNotice,
+  getPrStatusBadge,
   isCardMissingPrLink,
 } from '../src/refreshState.js';
 import type { SyncStatus } from '../src/types.js';
@@ -230,5 +232,85 @@ describe('auto-refresh visual state helpers', () => {
     });
     assert.equal(farFuture.countdownSec, 5);
     assert.equal(farFuture.progressPct, 0);
+  });
+
+  it('builds PR status badges for all lifecycle, conflict, and review states', () => {
+    assert.equal(getPrStatusBadge(undefined), null);
+    assert.equal(
+      getPrStatusBadge({ number: 1, state: 'merged', checkedAt: '2026-12-28T02:30:00.000Z' })
+        ?.tone,
+      'merged',
+    );
+    assert.equal(
+      getPrStatusBadge({ number: 2, state: 'closed', checkedAt: '2026-12-28T02:30:00.000Z' })
+        ?.tone,
+      'closed',
+    );
+    assert.equal(
+      getPrStatusBadge({
+        number: 3,
+        state: 'open',
+        mergeable: 'conflicting',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.label,
+      'Conflicts',
+    );
+    assert.equal(
+      getPrStatusBadge({
+        number: 4,
+        state: 'open',
+        reviewDecision: 'changes_requested',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.tone,
+      'changes',
+    );
+    assert.equal(
+      getPrStatusBadge({
+        number: 5,
+        state: 'open',
+        reviewDecision: 'approved',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.tone,
+      'approved',
+    );
+    assert.equal(
+      getPrStatusBadge({ number: 6, state: 'draft', checkedAt: '2026-12-28T02:30:00.000Z' })?.tone,
+      'draft',
+    );
+    assert.equal(
+      getPrStatusBadge({ number: 7, state: 'open', checkedAt: '2026-12-28T02:30:00.000Z' })?.tone,
+      'open',
+    );
+  });
+
+  it('formats auto-sync notices and tooltips for both merged and closed PR moves', () => {
+    assert.equal(formatSyncNotice(null), null);
+    assert.equal(formatSyncNotice(makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 0 })), null);
+    assert.equal(
+      formatSyncNotice(makeSyncStatus({ lastMergedCount: 2, lastClosedCount: 0 })),
+      'Auto-synced: moved 2 merged PRs to Done.',
+    );
+    assert.equal(
+      formatSyncNotice(makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 1 })),
+      'Auto-synced: moved 1 closed PR to Triage.',
+    );
+    assert.equal(
+      formatSyncNotice(makeSyncStatus({ lastMergedCount: 1, lastClosedCount: 2 })),
+      'Auto-synced: moved 1 merged PR to Done and moved 2 closed PRs to Triage.',
+    );
+
+    const display = computeRefreshDisplayState({
+      connected: true,
+      autoRefreshEnabled: true,
+      isRefreshing: false,
+      lastUpdatedAt: new Date(baseNow),
+      nextRefreshAt: baseNow + 3000,
+      nowMs: baseNow,
+      intervalMs: 5000,
+      syncStatus: makeSyncStatus({ lastMergedCount: 1, lastClosedCount: 2 }),
+      lastFetchError: null,
+      locale,
+    });
+    assert.match(display.tooltip, /Last sync moved 2 closed PR\(s\) to Triage/);
   });
 });

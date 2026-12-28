@@ -25,6 +25,8 @@ import { formatBytes, getAgentProgressSummary } from './progress';
 import {
   computeRefreshDisplayState,
   extractPrNumber,
+  formatSyncNotice,
+  getPrStatusBadge,
   isCardMissingPrLink,
 } from './refreshState';
 import {
@@ -86,13 +88,16 @@ export default function App() {
   const applySyncStatus = useCallback((next: SyncStatus | undefined) => {
     if (!next) return;
     setSyncStatus(next);
-    if (next.lastMergedCount > 0 && next.lastCompletedAt) {
-      const key = `${next.lastCompletedAt}:${next.lastMergedCardIds.join(',')}`;
+    const notice = formatSyncNotice(next);
+    if (notice && next.lastCompletedAt) {
+      const movedIds = [
+        ...(next.lastMergedCardIds ?? []),
+        ...(next.lastClosedCardIds ?? []),
+      ].join(',');
+      const key = `${next.lastCompletedAt}:${movedIds}`;
       if (lastMergedNoticeKeyRef.current !== key) {
         lastMergedNoticeKeyRef.current = key;
-        setRecentSyncNotice(
-          `Auto-synced: moved ${next.lastMergedCount} merged PR${next.lastMergedCount === 1 ? '' : 's'} to Done.`,
-        );
+        setRecentSyncNotice(notice);
       }
     }
   }, []);
@@ -517,6 +522,18 @@ export default function App() {
                       {pickupDisplay.todoColumnLabel}
                     </button>
                   )}
+                  {col.id === 'pr_review' && cards.length > 0 && (
+                    <button
+                      type="button"
+                      className="column-sync-btn"
+                      onClick={() => void syncNow()}
+                      disabled={syncing || syncStatus?.inFlight}
+                      title="Check PR status and auto-move merged/closed cards"
+                    >
+                      <RefreshCw size={11} className={syncing || syncStatus?.inFlight ? 'spin' : ''} />
+                      Sync
+                    </button>
+                  )}
                   {untrackedCount > 0 && (
                     <span
                       className="column-warning-pill"
@@ -532,6 +549,7 @@ export default function App() {
                 {cards.map((card) => {
                   const prNumber = extractPrNumber(card.prUrl);
                   const missingPrLink = isCardMissingPrLink(card);
+                  const prStatusBadge = getPrStatusBadge(card.prStatus);
                   const runningSummary =
                     card.agentStatus === 'running' && card.agentProgress
                       ? getAgentProgressSummary(card.agentProgress, card.agentStatus, nowMs)
@@ -587,6 +605,14 @@ export default function App() {
                             >
                               <ExternalLink size={10} /> PR #{prNumber}
                             </a>
+                          )}
+                          {prStatusBadge && (
+                            <span
+                              className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
+                              title={prStatusBadge.title}
+                            >
+                              {prStatusBadge.label}
+                            </span>
                           )}
                           {missingPrLink && (
                             <span
@@ -795,6 +821,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
+  const [checkingPrStatus, setCheckingPrStatus] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -848,6 +875,22 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
     }
   }
 
+  async function checkPrStatusNow() {
+    setActionError(null);
+    setCheckingPrStatus(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/sync`, { method: 'POST' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to check PR status (${res.status}).`);
+      }
+    } catch {
+      setActionError('Failed to check PR status.');
+    } finally {
+      setCheckingPrStatus(false);
+    }
+  }
+
   async function addComment(e: React.FormEvent) {
     e.preventDefault();
     if (!commentText.trim()) return;
@@ -891,6 +934,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   }
 
   const prUrlDirty = prUrlDraft.trim() !== (card.prUrl ?? '').trim();
+  const prStatusBadge = getPrStatusBadge(card.prStatus);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -914,7 +958,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
           </div>
 
           <div className="field">
-            <label>Pull Request URL (tracked by auto-refresh for merge → Done)</label>
+            <label>Pull Request URL (tracked by auto-refresh for merged → Done &amp; closed → Triage)</label>
             <form onSubmit={savePrUrl} className="pr-input-row">
               <input
                 className="input"
@@ -927,17 +971,41 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                   {savingPrUrl ? 'Saving...' : 'Save'}
                 </button>
               )}
+              {card.column !== 'done' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void checkPrStatusNow()}
+                  disabled={checkingPrStatus}
+                  title="Check GitHub PR status and auto-move card if merged or closed"
+                >
+                  <RefreshCw size={13} className={checkingPrStatus ? 'spin' : ''} />
+                  {checkingPrStatus ? 'Checking...' : 'Check Status'}
+                </button>
+              )}
             </form>
-            {card.prUrl && (
-              <a
-                className="pr-link"
-                href={card.prUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink size={14} />
-                {card.prUrl}
-              </a>
+            {(card.prUrl || prStatusBadge) && (
+              <div className="pr-link-row">
+                {card.prUrl && (
+                  <a
+                    className="pr-link"
+                    href={card.prUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={14} />
+                    {card.prUrl}
+                  </a>
+                )}
+                {prStatusBadge && (
+                  <span
+                    className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
+                    title={prStatusBadge.title}
+                  >
+                    {prStatusBadge.label}
+                  </span>
+                )}
+              </div>
             )}
           </div>
 
