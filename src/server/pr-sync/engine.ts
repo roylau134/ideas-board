@@ -1,0 +1,265 @@
+import type { CardPrStatus } from '../../shared/types.js';
+import { store as defaultStore } from '../store.js';
+import {
+  detectLocalGithubRepo,
+  fetchLocalMergedPrNumbers,
+  fetchRepoPrStates,
+} from './github-cli.js';
+import {
+  countPrTracking,
+  extractBranchNames,
+  extractPrUrl,
+  parseGithubPrUrl,
+} from './parsers.js';
+import type { ParsedGithubPr, RemotePrInfo, SyncOptions, SyncResult } from './types.js';
+
+function hasPrStatusChanged(prev: CardPrStatus | undefined, next: CardPrStatus): boolean {
+  if (!prev) return true;
+  return (
+    prev.number !== next.number ||
+    prev.state !== next.state ||
+    prev.mergeable !== next.mergeable ||
+    prev.reviewDecision !== next.reviewDecision ||
+    prev.headRefName !== next.headRefName
+  );
+}
+
+let syncInFlight: Promise<SyncResult> | null = null;
+
+export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
+  const targetStore = options?.store ?? defaultStore;
+  const nowFn = options?.now ?? (() => Date.now());
+  const repoPath = targetStore.getState().config.repoPath?.trim() ?? '';
+  const detectRepo = options?.detectDefaultRepo ?? detectLocalGithubRepo;
+  const defaultRepo = repoPath ? await detectRepo(repoPath) : null;
+
+  const customFetcherProvided = Boolean(options?.fetchPrStates || options?.fetchMerged);
+  const fetchPrStates =
+    options?.fetchPrStates ??
+    (options?.fetchMerged
+      ? async (ownerRepo: string): Promise<Map<number, RemotePrInfo>> => {
+          const merged = await options.fetchMerged!(ownerRepo);
+          const map = new Map<number, RemotePrInfo>();
+          for (const num of merged) {
+            map.set(num, { number: num, state: 'merged' });
+          }
+          return map;
+        }
+      : fetchRepoPrStates);
+
+  const result: SyncResult = {
+    checkedRepos: 0,
+    trackedPrCards: 0,
+    untrackedPrReviewCards: 0,
+    mergedCardIds: [],
+    closedCardIds: [],
+    updatedPrUrlCardIds: [],
+    statusUpdatedCardIds: [],
+    errors: [],
+  };
+
+  const allCards = targetStore.getState().cards;
+  const candidateCards = options?.cardId
+    ? allCards.filter((c) => c.id === options.cardId)
+    : allCards;
+
+  const byRepo = new Map<string, Array<{ cardId: string; pr: ParsedGithubPr }>>();
+  const untrackedWithBranches: Array<{ cardId: string; branches: string[] }> = [];
+
+  for (const card of candidateCards) {
+    if (card.column === 'done') continue;
+    const url = extractPrUrl(card, defaultRepo);
+    if (!url) {
+      if (card.column === 'pr_review' || card.column === 'request_ai_update') {
+        const branches = extractBranchNames(card);
+        if (branches.length > 0 && defaultRepo) {
+          untrackedWithBranches.push({ cardId: card.id, branches });
+        }
+      }
+      continue;
+    }
+    const pr = parseGithubPrUrl(url);
+    if (!pr) continue;
+
+    if (card.prUrl !== pr.canonicalUrl) {
+      targetStore.updateCard(card.id, { prUrl: pr.canonicalUrl });
+      result.updatedPrUrlCardIds.push(card.id);
+    }
+
+    const ownerRepo = `${pr.owner}/${pr.repo}`;
+    const list = byRepo.get(ownerRepo) ?? [];
+    list.push({ cardId: card.id, pr });
+    byRepo.set(ownerRepo, list);
+  }
+
+  // Ensure defaultRepo is queried if we have untracked cards with branch mentions.
+  if (defaultRepo && untrackedWithBranches.length > 0 && !byRepo.has(defaultRepo)) {
+    byRepo.set(defaultRepo, []);
+  }
+
+  for (const [ownerRepo, entries] of byRepo) {
+    result.checkedRepos += 1;
+    let prStates: Map<number, RemotePrInfo>;
+    const trackedNumbers = entries.map((e) => e.pr.number);
+
+    try {
+      prStates = await fetchPrStates(ownerRepo, trackedNumbers);
+    } catch (err) {
+      result.errors.push({
+        repo: ownerRepo,
+        message: err instanceof Error ? err.message : String(err),
+      });
+
+      // Local git fallback when default gh lookup fails and this repo matches local repoPath.
+      const allowLocalFallback =
+        Boolean(options?.fetchLocalMerged) ||
+        (!customFetcherProvided && Boolean(repoPath) && defaultRepo === ownerRepo);
+      if (!allowLocalFallback) {
+        continue;
+      }
+
+      const fetchLocal = options?.fetchLocalMerged ?? fetchLocalMergedPrNumbers;
+      let localMerged: Set<number>;
+      try {
+        localMerged = await fetchLocal(repoPath);
+      } catch {
+        continue;
+      }
+      if (localMerged.size === 0) continue;
+
+      prStates = new Map<number, RemotePrInfo>();
+      for (const num of localMerged) {
+        prStates.set(num, { number: num, state: 'merged' });
+      }
+    }
+
+    // Attempt exact branch-name PR discovery for untracked PR Review / Request AI Update cards.
+    if (defaultRepo === ownerRepo && untrackedWithBranches.length > 0) {
+      const byHeadRef = new Map<string, RemotePrInfo[]>();
+      for (const info of prStates.values()) {
+        if (!info.headRefName) continue;
+        const list = byHeadRef.get(info.headRefName) ?? [];
+        list.push(info);
+        byHeadRef.set(info.headRefName, list);
+      }
+
+      for (const { cardId, branches } of untrackedWithBranches) {
+        let matchedPr: RemotePrInfo | undefined;
+        for (const branch of branches) {
+          const candidates = byHeadRef.get(branch);
+          if (candidates && candidates.length === 1) {
+            matchedPr = candidates[0];
+            break;
+          }
+        }
+        if (!matchedPr) continue;
+
+        const [owner, repo] = ownerRepo.split('/');
+        const canonicalUrl = `https://github.com/${owner}/${repo}/pull/${matchedPr.number}`;
+        const latest = targetStore.getCard(cardId);
+        if (!latest || latest.column === 'done') continue;
+
+        targetStore.updateCard(cardId, { prUrl: canonicalUrl });
+        result.updatedPrUrlCardIds.push(cardId);
+        entries.push({
+          cardId,
+          pr: {
+            owner,
+            repo,
+            number: matchedPr.number,
+            canonicalUrl,
+          },
+        });
+      }
+    }
+
+    const checkedAt = new Date(nowFn()).toISOString();
+
+    for (const { cardId, pr } of entries) {
+      const info = prStates.get(pr.number);
+      if (!info) continue;
+
+      const latest = targetStore.getCard(cardId);
+      if (!latest || latest.column === 'done') continue;
+
+      const nextPrStatus: CardPrStatus = {
+        number: pr.number,
+        state: info.state,
+        ...(info.mergeable ? { mergeable: info.mergeable } : {}),
+        ...(info.reviewDecision ? { reviewDecision: info.reviewDecision } : {}),
+        ...(info.headRefName ? { headRefName: info.headRefName } : {}),
+        checkedAt,
+      };
+
+      if (info.state === 'merged') {
+        options?.onBeforeMarkDone?.(cardId, pr);
+        targetStore.updateCard(cardId, {
+          column: 'done',
+          agentStatus: 'idle',
+          prUrl: pr.canonicalUrl,
+          prStatus: nextPrStatus,
+        });
+        targetStore.addComment(
+          cardId,
+          'agent',
+          `✅ PR #${pr.number} is merged (${pr.canonicalUrl}). Auto-moved to **Done**.`,
+        );
+        result.mergedCardIds.push(cardId);
+        continue;
+      }
+
+      if (info.state === 'closed') {
+        const alreadyAutoMovedForThisClosedPr =
+          latest.prStatus?.state === 'closed' && latest.prStatus?.number === pr.number;
+        const shouldAutoMoveClosed =
+          !alreadyAutoMovedForThisClosedPr &&
+          (latest.column === 'pr_review' || latest.column === 'request_ai_update');
+
+        if (shouldAutoMoveClosed) {
+          targetStore.updateCard(cardId, {
+            column: 'triage',
+            agentStatus: 'idle',
+            prUrl: pr.canonicalUrl,
+            prStatus: nextPrStatus,
+          });
+          targetStore.addComment(
+            cardId,
+            'agent',
+            `🔒 PR #${pr.number} was closed without merging (${pr.canonicalUrl}). Auto-moved to **Triage**.`,
+          );
+          result.closedCardIds.push(cardId);
+        } else if (hasPrStatusChanged(latest.prStatus, nextPrStatus)) {
+          targetStore.updateCard(cardId, { prStatus: nextPrStatus });
+          result.statusUpdatedCardIds.push(cardId);
+        }
+        continue;
+      }
+
+      // Open or draft PR: keep card in its column and persist live PR status metadata when changed.
+      if (hasPrStatusChanged(latest.prStatus, nextPrStatus)) {
+        targetStore.updateCard(cardId, { prStatus: nextPrStatus });
+        result.statusUpdatedCardIds.push(cardId);
+      }
+    }
+  }
+
+  const afterCounts = countPrTracking(targetStore.getState().cards, defaultRepo);
+  result.trackedPrCards = afterCounts.trackedPrCards;
+  result.untrackedPrReviewCards = afterCounts.untrackedPrReviewCards;
+
+  return result;
+}
+
+export function syncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
+  if (options?.cardId) {
+    return runSyncMergedPrs(options);
+  }
+  if (syncInFlight) return syncInFlight;
+  const run = runSyncMergedPrs(options).finally(() => {
+    if (syncInFlight === run) {
+      syncInFlight = null;
+    }
+  });
+  syncInFlight = run;
+  return run;
+}

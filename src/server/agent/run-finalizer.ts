@@ -1,0 +1,142 @@
+import { formatDuration } from '../../shared/progress.js';
+import type { AgentProgressTracker } from '../agent-progress/tracker.js';
+import { store } from '../store.js';
+import { readJsonSafe, removeRunDirSafe } from './run-files.js';
+import { notifyCardReadyForReview, stoppedCards } from './state.js';
+import type { AgentRunSpec, ExitMeta, StopSpec } from './types.js';
+
+export interface FinalizeRunParams {
+  spec: AgentRunSpec;
+  runDir: string;
+  stopFile: string;
+  startedAtMs: number;
+  tracker: AgentProgressTracker;
+  exitMeta: ExitMeta;
+  cleanupFinished: () => void;
+}
+
+export function finalizeAgentRun(params: FinalizeRunParams): void {
+  const { spec, runDir, stopFile, startedAtMs, tracker, exitMeta, cleanupFinished } = params;
+  const { cardId, mode } = spec;
+
+  const diskStop = readJsonSafe<StopSpec>(stopFile);
+  const stopReason = stoppedCards.get(cardId) ?? diskStop?.reason;
+  stoppedCards.delete(cardId);
+
+  cleanupFinished();
+
+  const latestCard = store.getCard(cardId);
+  if (!latestCard) {
+    removeRunDirSafe(runDir);
+    return;
+  }
+
+  const finishedAtMs = Date.parse(exitMeta.finishedAt) || Date.now();
+  const finishedDate = new Date(finishedAtMs);
+  const elapsedLabel = formatDuration(Math.max(0, finishedAtMs - startedAtMs));
+
+  if (stopReason) {
+    tracker.finalize('stopped', `${stopReason} (${elapsedLabel})`, finishedDate);
+    const resolvedPrUrl =
+      tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
+    store.updateCardProgress(
+      cardId,
+      spec.progressCommentId,
+      tracker.getCommentText(),
+      tracker.getSnapshot(),
+    );
+    store.updateCard(cardId, {
+      agentStatus: 'idle',
+      ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+    });
+    store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
+  } else if (exitMeta.spawnError) {
+    const failSummary = `Failed to launch ${spec.cmd}: ${exitMeta.spawnError}`;
+    tracker.finalize('error', failSummary, finishedDate);
+    store.updateCardProgress(
+      cardId,
+      spec.progressCommentId,
+      tracker.getCommentText(),
+      tracker.getSnapshot(),
+    );
+    store.updateCard(cardId, { agentStatus: 'error' });
+    store.addComment(
+      cardId,
+      'agent',
+      `❌ Failed to launch \`${spec.cmd}\`: ${exitMeta.spawnError}. Check your Agent CLI Command in Repo Settings.`,
+    );
+  } else if (exitMeta.code === 0) {
+    tracker.flush(finishedDate);
+    const detectedExplicit = tracker.getDetectedExplicitPrUrl();
+    const detectedAny = tracker.getDetectedPrUrl();
+    const resolvedPrUrl = detectedExplicit ?? latestCard.prUrl ?? detectedAny;
+
+    if (tracker.hasHeadlessPermissionDenial() && !detectedAny) {
+      tracker.finalize(
+        'error',
+        `Blocked by headless tool permission denial (${elapsedLabel})`,
+        finishedDate,
+      );
+      store.updateCardProgress(
+        cardId,
+        spec.progressCommentId,
+        tracker.getCommentText(),
+        tracker.getSnapshot(),
+      );
+      store.updateCard(cardId, { agentStatus: 'error' });
+      store.addComment(
+        cardId,
+        'agent',
+        `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
+      );
+    } else {
+      tracker.finalize('completed', `Finished cleanly in ${elapsedLabel}`, finishedDate);
+      store.updateCardProgress(
+        cardId,
+        spec.progressCommentId,
+        tracker.getCommentText(),
+        tracker.getSnapshot(),
+      );
+      store.updateCard(cardId, {
+        column: 'pr_review',
+        agentStatus: 'idle',
+        ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+      });
+      const doneMessage =
+        mode === 'resolve_conflict'
+          ? `✅ Merge conflicts resolved (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.${resolvedPrUrl ? ` (${resolvedPrUrl})` : ''}`
+          : resolvedPrUrl
+            ? `✅ Agent finished (exit 0) in ${elapsedLabel}. PR ready for review: ${resolvedPrUrl}`
+            : `✅ Agent finished (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`;
+      store.addComment(cardId, 'agent', doneMessage);
+      notifyCardReadyForReview(cardId);
+    }
+  } else {
+    const exitDesc =
+      exitMeta.code !== null
+        ? `code ${exitMeta.code}`
+        : exitMeta.signal
+          ? `signal ${exitMeta.signal}`
+          : 'unknown status';
+    tracker.finalize('error', `Exited with ${exitDesc} after ${elapsedLabel}`, finishedDate);
+    const resolvedPrUrl =
+      tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
+    store.updateCardProgress(
+      cardId,
+      spec.progressCommentId,
+      tracker.getCommentText(),
+      tracker.getSnapshot(),
+    );
+    store.updateCard(cardId, {
+      agentStatus: 'error',
+      ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+    });
+    store.addComment(
+      cardId,
+      'agent',
+      `⚠️ Agent exited with ${exitDesc} after ${elapsedLabel}. Review the output above and retry.`,
+    );
+  }
+
+  removeRunDirSafe(runDir);
+}

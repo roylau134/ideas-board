@@ -30,10 +30,20 @@ npm run test:all  # Run all unit, API, and browser E2E tests
 
 ```text
 src/
-├── app/       # React frontend (main.tsx, App.tsx, styles, UI state helpers, colocated *.test.ts)
-├── server/    # Node HTTP + WebSocket server (server.ts, store, agent, pr-sync, colocated *.test.ts)
-└── shared/    # Shared domain types and progress helpers (types.ts, progress.ts, progress.test.ts)
-e2e/           # Playwright browser end-to-end specs
+├── app/
+│   ├── api/            # Typed REST API client helpers
+│   ├── components/     # Modular React UI components (header, banners, board, cards, modals)
+│   ├── hooks/          # Custom hooks (useBoardSync)
+│   ├── styles/         # Split CSS stylesheets imported by index.css
+│   └── *.ts / *.tsx    # Entrypoints (main.tsx, App.tsx), UI state helpers & colocated tests
+├── server/
+│   ├── agent/          # Detached agent lifecycle (types, state, run-files, prompt, scheduler, executor, watcher, finalizer, recovery)
+│   ├── agent-progress/ # CLI invocation, ANSI/text utils, stream-json event parser & progress tracker
+│   ├── http/           # HTTP utilities, REST API routes & WebSocket broadcast wiring
+│   ├── pr-sync/        # PR URL/git parsers, gh CLI lookups, sync engine & scheduler/tracker
+│   └── *.ts / *.mjs    # Server composition root, store, detached runner, barrel facades & tests
+└── shared/             # Shared domain types and progress helpers (types.ts, progress.ts, progress.test.ts)
+e2e/                    # Playwright browser end-to-end specs
 ```
 
 ## Architecture

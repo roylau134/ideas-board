@@ -1,0 +1,108 @@
+import { Pause, Play, RefreshCw } from 'lucide-react';
+import type { Card, ColumnId, SyncStatus } from '../../shared/types';
+import type { PickupDisplayState } from '../pickup-state';
+import { isCardMissingPrLink } from '../pr-status';
+import { BoardCard } from './BoardCard';
+
+interface BoardColumnProps {
+  column: { id: ColumnId; title: string; description: string };
+  cards: Card[];
+  nowMs: number;
+  pickupDisplay: PickupDisplayState;
+  togglingPickup: boolean;
+  onTogglePickup: (nextPaused: boolean) => void;
+  syncing: boolean;
+  syncStatus: SyncStatus | null;
+  onSyncNow: () => void;
+  resolvingCardIds: Record<string, boolean>;
+  onDragStartCard: (cardId: string) => void;
+  onDropCard: (columnId: ColumnId) => void;
+  onSelectCard: (cardId: string) => void;
+  onResolveConflictCard: (cardId: string) => void;
+  onStopAgentCard: (cardId: string) => void;
+}
+
+export function BoardColumn({
+  column,
+  cards,
+  nowMs,
+  pickupDisplay,
+  togglingPickup,
+  onTogglePickup,
+  syncing,
+  syncStatus,
+  onSyncNow,
+  resolvingCardIds,
+  onDragStartCard,
+  onDropCard,
+  onSelectCard,
+  onResolveConflictCard,
+  onStopAgentCard,
+}: BoardColumnProps) {
+  const untrackedCount =
+    column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
+  const isTodoPaused = column.id === 'todo' && pickupDisplay.paused;
+  const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
+
+  return (
+    <section
+      className={`column ${isTodoPaused ? 'column-pickup-paused' : ''}`}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={() => onDropCard(column.id)}
+    >
+      <div className="column-header" title={column.description}>
+        <span className="column-title">{column.title}</span>
+        <span className="column-header-meta">
+          {column.id === 'todo' && (
+            <button
+              type="button"
+              className={`column-pickup-btn ${pickupDisplay.paused ? 'paused' : ''}`}
+              onClick={() => onTogglePickup(!pickupDisplay.paused)}
+              disabled={togglingPickup}
+              title={pickupDisplay.todoColumnTitle}
+              aria-pressed={pickupDisplay.paused}
+            >
+              {pickupDisplay.paused ? <Play size={10} /> : <Pause size={10} />}
+              {pickupDisplay.todoColumnLabel}
+            </button>
+          )}
+          {column.id === 'pr_review' && cards.length > 0 && (
+            <button
+              type="button"
+              className="column-sync-btn"
+              onClick={onSyncNow}
+              disabled={isSyncBusy}
+              title="Check PR status and auto-move merged/closed cards"
+            >
+              <RefreshCw size={11} className={isSyncBusy ? 'spin' : ''} />
+              Sync
+            </button>
+          )}
+          {untrackedCount > 0 && (
+            <span
+              className="column-warning-pill"
+              title={`${untrackedCount} card${untrackedCount === 1 ? '' : 's'} missing a GitHub PR URL — link a PR so auto-refresh can move merged cards to Done`}
+            >
+              {untrackedCount} no PR
+            </span>
+          )}
+          <span className="column-count">{cards.length}</span>
+        </span>
+      </div>
+      <div className="column-body">
+        {cards.map((card) => (
+          <BoardCard
+            key={card.id}
+            card={card}
+            nowMs={nowMs}
+            resolvingFromCard={Boolean(resolvingCardIds[card.id])}
+            onDragStart={() => onDragStartCard(card.id)}
+            onSelect={() => onSelectCard(card.id)}
+            onResolveConflict={() => onResolveConflictCard(card.id)}
+            onStopAgent={() => onStopAgentCard(card.id)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
