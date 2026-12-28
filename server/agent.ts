@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import type { Card } from '../src/types.js';
+import { resolveAgentArgs, StreamProgressParser, truncateLog } from './progress.js';
 import { store } from './store.js';
 
 const pendingTimers = new Map<string, NodeJS.Timeout>();
 const runningCards = new Set<string>();
+const FLUSH_INTERVAL_MS = 120;
 
 function buildPrompt(card: Card, repoPrompt: string): string {
   const commentsText = card.comments
@@ -86,7 +88,7 @@ export async function runAgentForCard(cardId: string): Promise<void> {
   const { config } = store.getState();
   const repoPath = config.repoPath.trim();
   if (!repoPath || !fs.existsSync(repoPath)) {
-    store.updateCard(cardId, { agentStatus: 'error' });
+    store.updateCard(cardId, { agentStatus: 'error', agentProgress: undefined });
     store.addComment(
       cardId,
       'agent',
@@ -97,43 +99,90 @@ export async function runAgentForCard(cardId: string): Promise<void> {
 
   runningCards.add(cardId);
   const isUpdate = card.column === 'request_ai_update';
-  store.updateCard(cardId, { column: 'in_progress', agentStatus: 'running' });
-
-  const progressComment = store.addComment(
-    cardId,
-    'agent',
-    `🤖 ${isUpdate ? 'Updating PR' : 'Starting task'} in \`${repoPath}\` using \`${config.agentCommand}\`...\n`,
-  );
-
   const prompt = buildPrompt(card, config.repoPrompt);
-  const [cmd, ...baseArgs] = config.agentCommand.trim().split(/\s+/);
-  const args = [...baseArgs, prompt];
+  const [cmd, ...rawBaseArgs] = config.agentCommand.trim().split(/\s+/);
+  const { args: resolvedBaseArgs, isStreamJson } = resolveAgentArgs(cmd, rawBaseArgs);
+  const args = [...resolvedBaseArgs, prompt];
+  const startedAt = new Date().toISOString();
+  const initialActivity = `Starting ${cmd}...`;
 
-  let logBuffer = progressComment?.text ?? '';
+  store.updateCard(cardId, {
+    column: 'in_progress',
+    agentStatus: 'running',
+    agentProgress: {
+      activity: initialActivity,
+      log: '',
+      startedAt,
+      updatedAt: startedAt,
+    },
+  });
+
+  const headerText = `🤖 ${isUpdate ? 'Updating PR' : 'Starting task'} in \`${repoPath}\` using \`${config.agentCommand}\`...\n`;
+  const progressComment = store.addComment(cardId, 'agent', headerText);
+  const parser = new StreamProgressParser({ isStreamJson, initialActivity });
+
+  let flushTimer: NodeJS.Timeout | null = null;
+  let lastFlushAt = 0;
+
+  const flushProgress = (includeProgress = true) => {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    lastFlushAt = Date.now();
+    const snapshot = parser.getSnapshot();
+    const combinedLog = truncateLog(headerText + snapshot.log);
+    if (progressComment) {
+      store.updateComment(cardId, progressComment.id, combinedLog);
+    }
+    if (includeProgress) {
+      store.updateCard(cardId, {
+        agentProgress: {
+          ...snapshot,
+          startedAt,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+    }
+  };
+
+  const scheduleFlush = () => {
+    if (flushTimer) return;
+    const elapsed = Date.now() - lastFlushAt;
+    if (elapsed >= FLUSH_INTERVAL_MS) {
+      flushProgress(true);
+      return;
+    }
+    flushTimer = setTimeout(() => flushProgress(true), FLUSH_INTERVAL_MS - elapsed);
+  };
 
   await new Promise<void>((resolve) => {
+    let settled = false;
     const child = spawn(cmd, args, {
       cwd: repoPath,
       shell: false,
       env: process.env,
     });
 
-    const appendLog = (chunk: Buffer) => {
-      logBuffer += chunk.toString('utf8');
-      if (logBuffer.length > 8000) {
-        logBuffer = '...(truncated)\n' + logBuffer.slice(-7500);
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (parser.pushStdout(chunk.toString('utf8'))) {
+        scheduleFlush();
       }
-      if (progressComment) {
-        store.updateComment(cardId, progressComment.id, logBuffer);
-      }
-    };
+    });
 
-    child.stdout.on('data', appendLog);
-    child.stderr.on('data', appendLog);
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (parser.pushStderr(chunk.toString('utf8'))) {
+        scheduleFlush();
+      }
+    });
 
     child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      parser.flush();
+      flushProgress(false);
       runningCards.delete(cardId);
-      store.updateCard(cardId, { agentStatus: 'error' });
+      store.updateCard(cardId, { agentStatus: 'error', agentProgress: undefined });
       store.addComment(
         cardId,
         'agent',
@@ -143,16 +192,24 @@ export async function runAgentForCard(cardId: string): Promise<void> {
     });
 
     child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      parser.flush();
+      flushProgress(false);
       runningCards.delete(cardId);
       if (code === 0) {
-        store.updateCard(cardId, { column: 'pr_review', agentStatus: 'idle' });
+        store.updateCard(cardId, {
+          column: 'pr_review',
+          agentStatus: 'idle',
+          agentProgress: undefined,
+        });
         store.addComment(
           cardId,
           'agent',
           `✅ Agent finished (exit 0). Moved to **PR Review** for your review.`,
         );
       } else {
-        store.updateCard(cardId, { agentStatus: 'error' });
+        store.updateCard(cardId, { agentStatus: 'error', agentProgress: undefined });
         store.addComment(
           cardId,
           'agent',

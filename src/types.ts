@@ -30,6 +30,15 @@ export interface Comment {
   createdAt: string;
 }
 
+export interface AgentProgress {
+  activity: string;
+  log: string;
+  startedAt: string;
+  updatedAt: string;
+  model?: string;
+  conversationId?: string;
+}
+
 export interface Card {
   id: string;
   title: string;
@@ -37,6 +46,7 @@ export interface Card {
   column: ColumnId;
   prUrl?: string;
   agentStatus: 'idle' | 'queued' | 'running' | 'error';
+  agentProgress?: AgentProgress;
   comments: Comment[];
   createdAt: string;
   updatedAt: string;

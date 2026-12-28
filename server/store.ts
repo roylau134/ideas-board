@@ -86,11 +86,16 @@ class Store {
 
   updateCard(
     id: string,
-    patch: Partial<Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus'>>,
+    patch: Partial<
+      Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus' | 'agentProgress'>
+    >,
   ): Card | undefined {
     const card = this.getCard(id);
     if (!card) return undefined;
     Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+    if ('agentProgress' in patch && patch.agentProgress === undefined) {
+      delete card.agentProgress;
+    }
     this.save();
     return card;
   }

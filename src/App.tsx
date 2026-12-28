@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FolderGit2, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { formatElapsed } from './progress';
 import { BoardState, Card, COLUMNS, ColumnId, DEFAULT_NEW_CARD_COLUMN, RepoConfig } from './types';
 
 export default function App() {
@@ -12,6 +13,16 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const hasRunningCard = state.cards.some((c) => c.agentStatus === 'running');
+
+  useEffect(() => {
+    if (!hasRunningCard) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasRunningCard]);
 
   useEffect(() => {
     fetch('/api/state')
@@ -88,27 +99,48 @@ export default function App() {
                 <span className="column-count">{cards.length}</span>
               </div>
               <div className="column-body">
-                {cards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="card"
-                    draggable
-                    onDragStart={() => setDraggedCardId(card.id)}
-                    onClick={() => setSelectedCardId(card.id)}
-                  >
-                    <div className="card-title">{card.title}</div>
-                    <div className="card-meta">
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <MessageSquare size={12} /> {card.comments.length}
-                      </span>
-                      {card.agentStatus !== 'idle' && (
-                        <span className={`status-pill status-${card.agentStatus}`}>
-                          {card.agentStatus}
-                        </span>
+                {cards.map((card) => {
+                  const isRunning = card.agentStatus === 'running';
+                  const progress = card.agentProgress;
+                  const elapsed =
+                    isRunning && progress?.startedAt
+                      ? formatElapsed(progress.startedAt, nowMs)
+                      : null;
+
+                  return (
+                    <div
+                      key={card.id}
+                      className="card"
+                      draggable
+                      onDragStart={() => setDraggedCardId(card.id)}
+                      onClick={() => setSelectedCardId(card.id)}
+                    >
+                      <div className="card-title">{card.title}</div>
+                      {isRunning && (
+                        <div className="card-progress">
+                          {progress?.model && (
+                            <div className="card-progress-model">{progress.model}</div>
+                          )}
+                          <div className="card-progress-activity">
+                            {progress?.activity || 'Starting agent...'}
+                          </div>
+                        </div>
                       )}
+                      <div className="card-meta">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <MessageSquare size={12} /> {card.comments.length}
+                        </span>
+                        {card.agentStatus !== 'idle' && (
+                          <span className={`status-pill status-${card.agentStatus}`}>
+                            {isRunning && <span className="pulse-dot" />}
+                            {card.agentStatus}
+                            {elapsed ? ` · ${elapsed}` : ''}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
@@ -129,6 +161,7 @@ export default function App() {
       {selectedCard && (
         <CardModal
           card={selectedCard}
+          nowMs={nowMs}
           onClose={() => setSelectedCardId(null)}
         />
       )}
@@ -244,9 +277,13 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
             <label>Local Agent CLI Command</label>
             <input
               className="input"
+              placeholder="agy -p"
               value={form.agentCommand}
               onChange={(e) => setForm({ ...form, agentCommand: e.target.value })}
             />
+            <span className="field-hint">
+              For <code>agy -p</code>, <code>--output-format stream-json</code> is added automatically to show live progress.
+            </span>
           </div>
           <div className="field">
             <label>Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)</label>
@@ -268,8 +305,36 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
   );
 }
 
-function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
+function CardModal({
+  card,
+  nowMs,
+  onClose,
+}: {
+  card: Card;
+  nowMs: number;
+  onClose: () => void;
+}) {
   const [commentText, setCommentText] = useState('');
+  const liveLogRef = useRef<HTMLPreElement | null>(null);
+  const stickToBottomRef = useRef(true);
+
+  const isRunning = card.agentStatus === 'running';
+  const progress = card.agentProgress;
+  const liveLog = progress?.log ?? '';
+
+  useEffect(() => {
+    const el = liveLogRef.current;
+    if (el && stickToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [liveLog, card.id]);
+
+  function handleLiveLogScroll() {
+    const el = liveLogRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distanceFromBottom < 32;
+  }
 
   async function updateField(patch: Partial<Card>) {
     await fetch(`/api/cards/${card.id}`, {
@@ -304,7 +369,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <strong>{card.title}</strong>
-          <button className="btn" onClick={onClose}><X size={15} /></button>
+          <button type="button" className="btn" onClick={onClose}><X size={15} /></button>
         </div>
         <div className="modal-body">
           <div className="field">
@@ -324,6 +389,36 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             <div className="field">
               <label>Description</label>
               <div className="comment">{card.description}</div>
+            </div>
+          )}
+
+          {isRunning && (
+            <div className="field">
+              <label>Live Agent Progress</label>
+              <div className="live-progress">
+                <div className="live-progress-header">
+                  <span className="live-progress-title">
+                    <span className="pulse-dot" />
+                    Running
+                    {progress?.model && (
+                      <span className="model-badge">{progress.model}</span>
+                    )}
+                  </span>
+                  <span className="live-progress-elapsed">
+                    {progress?.startedAt ? formatElapsed(progress.startedAt, nowMs) : '0s'}
+                  </span>
+                </div>
+                <div className="live-progress-activity">
+                  {progress?.activity || 'Waiting for agent output...'}
+                </div>
+                <pre
+                  ref={liveLogRef}
+                  className="live-log"
+                  onScroll={handleLiveLogScroll}
+                >
+                  {liveLog || 'Waiting for first output from the agent...'}
+                </pre>
+              </div>
             </div>
           )}
 
@@ -356,15 +451,16 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
           </form>
         </div>
         <div className="modal-footer">
-          <button className="btn btn-danger" onClick={deleteCard}>
+          <button type="button" className="btn btn-danger" onClick={deleteCard}>
             <Trash2 size={14} /> Delete
           </button>
           <button
+            type="button"
             className="btn btn-primary"
             onClick={runNow}
-            disabled={card.agentStatus === 'running'}
+            disabled={isRunning}
           >
-            <Play size={14} /> {card.agentStatus === 'running' ? 'Running...' : 'Run Agent Now'}
+            <Play size={14} /> {isRunning ? 'Running...' : 'Run Agent Now'}
           </button>
         </div>
       </div>
