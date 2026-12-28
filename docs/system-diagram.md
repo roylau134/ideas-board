@@ -11,13 +11,15 @@ flowchart TD
     subgraph UI["Frontend (React + Vite)"]
         App["src/App.tsx\nBoard, Header Refresh Pill, Card Modal"]
         RefreshHelper["src/refreshState.ts\ncomputeRefreshDisplayState()\nextractPrNumber() / isCardMissingPrLink()"]
+        CommentHelper["src/commentAction.ts\ngetPendingCommentContinueAction()"]
         DateHelper["src/date.ts\nformatLogTimestamp()"]
         App --> RefreshHelper
+        App --> CommentHelper
         App --> DateHelper
     end
 
     subgraph Server["Local Node Server (server/index.ts)"]
-        HTTP["HTTP API\n/api/state, /api/cards, /api/sync, /api/sync/status"]
+        HTTP["HTTP API\n/api/state, /api/cards, /api/cards/:id/continue,\n/api/sync, /api/sync/status"]
         WS["WebSocket Server (/ws)\nstate & sync broadcasts"]
         Store["server/store.ts\n.ideas-board.json persistence"]
         Agent["server/agent.ts\nScheduler, Queue & CLI Runner"]
@@ -90,12 +92,40 @@ sequenceDiagram
     end
 ```
 
+## Post-Comment Continue Flow
+
+```mermaid
+sequenceDiagram
+    participant User as User
+    participant Modal as CardModal (src/App.tsx)
+    participant Helper as src/commentAction.ts
+    participant API as Server (server/index.ts)
+    participant Agent as Agent Runner (server/agent.ts)
+
+    User->>Modal: Submit direct comment
+    Modal->>API: POST /api/cards/:id/comments { text }
+    API-->>Modal: 201 Created { id, author: "user", text }
+    Modal->>Helper: getPendingCommentContinueAction(card, recentUserComment)
+    Helper-->>Modal: Eligible user comment (only after direct user comment, while idle/not replied)
+    Note over Modal: Shows compact "Continue with comment" button below comment input
+
+    User->>Modal: Click "Continue with comment"
+    Modal->>API: POST /api/cards/:id/continue { commentId }
+    API->>API: Validate card, user-authored comment, and not already running
+    API->>Agent: runAgentForCard(id, { mode: "continue", triggerCommentId })
+    API-->>Modal: 202 Accepted { ok: true, mode: "continue", commentId }
+    Note over Modal: Hides inline continue bar immediately
+    Agent->>Agent: buildPrompt() with "User Comment to Continue From" section
+    Agent-->>Modal: WS state updates (in_progress -> pr_review)
+```
+
 ## Test Coverage Map
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
+| `server/comment-action.test.ts` | `src/commentAction.ts` — post-comment continue button visibility (direct user comments only, card switching, running guard, pre/post-WS sync, hiding after agent reply) |
 | `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, and missing PR link detection on `PR Review` cards |
 | `server/pr-sync.test.ts` | `server/pr-sync.ts` — GitHub PR URL parsing & extraction, `countPrTracking`, merged PR auto-move, `SyncStateTracker` state transitions & concurrency deduplication, `createSyncScheduler` lifecycle |
-| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict |
-| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
+| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict, `POST /api/cards/:id/continue` validation & execution |
+| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, process stop/SIGKILL escalation, conflict-resolution prompt & execution, `continue` mode prompt building & execution from a user comment |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |

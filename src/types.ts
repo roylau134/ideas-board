@@ -51,7 +51,7 @@ export interface RepoConfig {
   autoPickDelaySec: number;
 }
 
-export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict';
+export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict' | 'continue';
 
 export function canResolveConflict(card: Pick<Card, 'column' | 'prUrl'>): boolean {
   return (

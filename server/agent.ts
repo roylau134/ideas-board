@@ -93,6 +93,8 @@ function getStartActionLabel(mode: AgentTaskMode): string {
   switch (mode) {
     case 'resolve_conflict':
       return 'Resolving merge conflicts';
+    case 'continue':
+      return 'Continuing work from comment';
     case 'update':
       return 'Updating PR';
     case 'implement':
@@ -104,6 +106,8 @@ function getInstruction(mode: AgentTaskMode): string {
   switch (mode) {
     case 'resolve_conflict':
       return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, and stop once the PR has no conflicts and is ready for review.';
+    case 'continue':
+      return 'Instruction: Continue working on this task by addressing the user comment above. If a branch or PR already exists for this task, update and push to that existing branch/PR; otherwise implement on a new branch and prepare/open a PR. Stop once the requested changes are applied and the PR is ready for review.';
     case 'update':
       return 'Instruction: Apply the requested updates to the existing PR/branch and stop once the PR is updated and ready for review.';
     case 'implement':
@@ -115,11 +119,22 @@ export function buildPrompt(
   card: Card,
   repoPrompt: string,
   explicitMode?: AgentTaskMode,
+  options?: { triggerCommentId?: string },
 ): string {
   const mode = resolveAgentTaskMode(card, explicitMode);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
     .join('\n');
+
+  let triggerCommentText = '';
+  if (mode === 'continue') {
+    const triggerComment = options?.triggerCommentId
+      ? card.comments.find((c) => c.id === options.triggerCommentId && c.author === 'user')
+      : [...card.comments].reverse().find((c) => c.author === 'user');
+    if (triggerComment) {
+      triggerCommentText = `User Comment to Continue From:\n${triggerComment.text}`;
+    }
+  }
 
   return [
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
@@ -127,6 +142,7 @@ export function buildPrompt(
     card.description ? `Task Description:\n${card.description}` : '',
     card.prUrl?.trim() ? `PR URL: ${card.prUrl.trim()}` : '',
     commentsText ? `Comment History:\n${commentsText}` : '',
+    triggerCommentText,
     getInstruction(mode),
   ]
     .filter(Boolean)
@@ -186,7 +202,7 @@ export function scheduleCardIfEligible(
 
 export async function runAgentForCard(
   cardId: string,
-  options?: { mode?: AgentTaskMode },
+  options?: { mode?: AgentTaskMode; triggerCommentId?: string },
 ): Promise<void> {
   if (runningCards.has(cardId)) return;
 
@@ -217,7 +233,9 @@ export async function runAgentForCard(
     `🤖 ${getStartActionLabel(mode)} in \`${repoPath}\` using \`${config.agentCommand}\`...\n`,
   );
 
-  const prompt = buildPrompt(card, config.repoPrompt, mode);
+  const prompt = buildPrompt(card, config.repoPrompt, mode, {
+    triggerCommentId: options?.triggerCommentId,
+  });
   const [cmd, ...baseArgs] = config.agentCommand.trim().split(/\s+/);
   const args = [...baseArgs, prompt];
 
@@ -293,7 +311,9 @@ export async function runAgentForCard(
         const doneMessage =
           mode === 'resolve_conflict'
             ? '✅ Merge conflicts resolved (exit 0). Moved to **PR Review** for your review.'
-            : '✅ Agent finished (exit 0). Moved to **PR Review** for your review.';
+            : mode === 'continue'
+              ? '✅ Continued work from comment (exit 0). Moved to **PR Review** for your review.'
+              : '✅ Agent finished (exit 0). Moved to **PR Review** for your review.';
         store.addComment(cardId, 'agent', doneMessage);
       } else {
         store.updateCard(cardId, { agentStatus: 'error' });

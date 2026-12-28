@@ -16,6 +16,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  getPendingCommentContinueAction,
+  RecentUserComment,
+} from './commentAction';
 import { formatLogTimestamp } from './date';
 import {
   computeRefreshDisplayState,
@@ -29,6 +33,7 @@ import {
   Card,
   COLUMNS,
   ColumnId,
+  Comment,
   DEFAULT_NEW_CARD_COLUMN,
   RepoConfig,
   SyncStatus,
@@ -652,14 +657,20 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
 
 function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [recentUserComment, setRecentUserComment] = useState<RecentUserComment | null>(null);
+  const [continuing, setContinuing] = useState(false);
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const commentsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActionError(null);
+    setRecentUserComment(null);
+    setContinuing(false);
   }, [card.id]);
 
   useEffect(() => {
@@ -691,13 +702,61 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
 
   async function addComment(e: React.FormEvent) {
     e.preventDefault();
-    if (!commentText.trim()) return;
-    await fetch(`/api/cards/${card.id}/comments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: commentText }),
-    });
-    setCommentText('');
+    const trimmed = commentText.trim();
+    if (!trimmed || submittingComment) return;
+    setActionError(null);
+    setSubmittingComment(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: trimmed }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to add comment (${res.status}).`);
+        return;
+      }
+      const created = (await res.json()) as Comment;
+      setCommentText('');
+      if (created.author === 'user') {
+        setRecentUserComment({ cardId: card.id, comment: created });
+      }
+      window.requestAnimationFrame(() => {
+        if (commentsRef.current) {
+          commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
+        }
+      });
+    } catch {
+      setActionError('Failed to add comment.');
+    } finally {
+      setSubmittingComment(false);
+    }
+  }
+
+  const pendingContinueComment = getPendingCommentContinueAction(card, recentUserComment);
+
+  async function continueWithComment() {
+    if (!pendingContinueComment || continuing) return;
+    setActionError(null);
+    setContinuing(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/continue`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ commentId: pendingContinueComment.id }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to continue with comment (${res.status}).`);
+        return;
+      }
+      setRecentUserComment(null);
+    } catch {
+      setActionError('Failed to continue with comment.');
+    } finally {
+      setContinuing(false);
+    }
   }
 
   async function runNow() {
@@ -791,7 +850,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
 
           <div className="field">
             <label>Comments & Agent Updates ({card.comments.length})</label>
-            <div className="comments">
+            <div className="comments" ref={commentsRef}>
               {card.comments.map((c) => (
                 <div
                   key={c.id}
@@ -809,15 +868,50 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             </div>
           </div>
 
-          <form onSubmit={addComment} style={{ display: 'flex', gap: 8 }}>
+          <form onSubmit={addComment} className="comment-form">
             <input
               className="input"
               placeholder="Leave a comment or feedback for the AI..."
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
             />
-            <button type="submit" className="btn btn-primary">Send</button>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={submittingComment || !commentText.trim()}
+            >
+              {submittingComment ? 'Sending...' : 'Send'}
+            </button>
           </form>
+
+          {pendingContinueComment && (
+            <div className="comment-continue-bar" role="region" aria-label="Continue work with comment">
+              <span className="comment-continue-label">
+                Comment added — continue LLM with this comment?
+              </span>
+              <div className="comment-continue-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-continue"
+                  onClick={continueWithComment}
+                  disabled={continuing}
+                  title="Directly trigger the LLM to continue work with your comment"
+                >
+                  <Play size={12} />
+                  {continuing ? 'Starting...' : 'Continue with comment'}
+                </button>
+                <button
+                  type="button"
+                  className="comment-continue-dismiss"
+                  onClick={() => setRecentUserComment(null)}
+                  title="Dismiss"
+                  aria-label="Dismiss continue prompt"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {actionError && <div className="action-error">{actionError}</div>}
         </div>

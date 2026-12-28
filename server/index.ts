@@ -179,6 +179,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 202, { ok: true, mode: 'resolve_conflict' });
     }
 
+    const continueMatch = pathname.match(/^\/api\/cards\/([^/]+)\/continue$/);
+    if (continueMatch && req.method === 'POST') {
+      const id = continueMatch[1];
+      const card = store.getCard(id);
+      if (!card) {
+        return sendJson(res, 404, { error: 'Card not found' });
+      }
+      const body = await readBody(req);
+      if (typeof body.commentId !== 'string' || !body.commentId.trim()) {
+        return sendJson(res, 400, { error: 'commentId is required' });
+      }
+      const commentId = body.commentId.trim();
+      const comment = card.comments.find((c) => c.id === commentId);
+      if (!comment) {
+        return sendJson(res, 404, { error: 'Comment not found' });
+      }
+      if (comment.author !== 'user') {
+        return sendJson(res, 400, { error: 'Only user comments can trigger continue' });
+      }
+      if (isCardRunning(id)) {
+        return sendJson(res, 409, { error: 'Agent is already running for this card' });
+      }
+      void runAgentForCard(id, { mode: 'continue', triggerCommentId: comment.id });
+      return sendJson(res, 202, { ok: true, mode: 'continue', commentId: comment.id });
+    }
+
     // Serve static frontend from dist/
     const filePath = path.join(DIST_DIR, pathname === '/' ? 'index.html' : pathname);
     if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
