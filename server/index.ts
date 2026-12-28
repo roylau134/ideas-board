@@ -4,12 +4,13 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { store } from './store.js';
 import {
-  cancelScheduledCard,
   isCardRunning,
   runAgentForCard,
   scheduleCardIfEligible,
+  stopAgentForCard,
 } from './agent.js';
-import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
+import { syncMergedPrs } from './pr-sync.js';
+import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');
@@ -73,11 +74,15 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const card = store.updateCard(id, body);
         if (!card) return sendJson(res, 404, { error: 'Card not found' });
-        if (body.column) scheduleCardIfEligible(card.id);
+        if (body.column === 'done') {
+          stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
+        } else if (body.column) {
+          scheduleCardIfEligible(card.id);
+        }
         return sendJson(res, 200, card);
       }
       if (req.method === 'DELETE') {
-        cancelScheduledCard(id);
+        stopAgentForCard(id);
         const ok = store.deleteCard(id);
         return sendJson(res, ok ? 200 : 404, { ok });
       }
@@ -98,6 +103,23 @@ const server = http.createServer(async (req, res) => {
     if (runMatch && req.method === 'POST') {
       void runAgentForCard(runMatch[1]);
       return sendJson(res, 202, { ok: true });
+    }
+
+    const stopMatch = pathname.match(/^\/api\/cards\/([^/]+)\/stop$/);
+    if (stopMatch && req.method === 'POST') {
+      const id = stopMatch[1];
+      if (!store.getCard(id)) return sendJson(res, 404, { error: 'Card not found' });
+      const stopped = stopAgentForCard(id);
+      return sendJson(res, 200, { ok: true, stopped });
+    }
+
+    if (pathname === '/api/sync' && req.method === 'POST') {
+      const result = await syncMergedPrs({
+        onBeforeMarkDone: (id) => {
+          stopAgentForCard(id, { reason: 'Agent stopped because PR was merged.' });
+        },
+      });
+      return sendJson(res, 200, { ok: true, ...result, state: store.getState() });
     }
 
     const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
@@ -150,6 +172,23 @@ store.subscribe((state) => {
     }
   }
 });
+
+const syncIntervalMs =
+  process.env.IDEAS_BOARD_SYNC_INTERVAL_MS !== undefined
+    ? Number(process.env.IDEAS_BOARD_SYNC_INTERVAL_MS)
+    : AUTO_REFRESH_INTERVAL_MS;
+
+if (Number.isFinite(syncIntervalMs) && syncIntervalMs > 0) {
+  const syncTimer = setInterval(() => {
+    void syncMergedPrs({
+      onBeforeMarkDone: (id) => {
+        stopAgentForCard(id, { reason: 'Agent stopped because PR was merged.' });
+      },
+    });
+  }, syncIntervalMs);
+  syncTimer.unref();
+  server.on('close', () => clearInterval(syncTimer));
+}
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`IDEAS.md board running at http://127.0.0.1:${PORT}`);

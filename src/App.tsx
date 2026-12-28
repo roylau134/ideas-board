@@ -1,7 +1,20 @@
-import { useEffect, useState } from 'react';
-import { FolderGit2, GitMerge, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ExternalLink,
+  FolderGit2,
+  GitMerge,
+  MessageSquare,
+  Play,
+  Plus,
+  RefreshCw,
+  Settings,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { formatLogTimestamp } from './date';
 import {
+  AUTO_REFRESH_INTERVAL_MS,
   BoardState,
   canResolveConflict,
   Card,
@@ -17,29 +30,93 @@ export default function App() {
     cards: [],
   });
   const [connected, setConnected] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch('/api/state')
-      .then((r) => r.json())
-      .then((data: BoardState) => setState(data))
-      .catch(console.error);
+  const fetchState = useCallback(async () => {
+    try {
+      const res = await fetch('/api/state');
+      if (!res.ok) return;
+      const data = (await res.json()) as BoardState;
+      setState(data);
+      setLastUpdatedAt(new Date());
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data) as { type: string; data: BoardState };
-      if (msg.type === 'state') {
-        setState(msg.data);
+  const syncNow = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch('/api/sync', { method: 'POST' });
+      if (!res.ok) return;
+      const payload = (await res.json()) as { state?: BoardState };
+      if (payload.state) {
+        setState(payload.state);
+      }
+      setLastUpdatedAt(new Date());
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+
+    void fetchState();
+
+    const pollTimer = window.setInterval(() => {
+      void fetchState();
+    }, AUTO_REFRESH_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchState();
       }
     };
-    return () => ws.close();
-  }, []);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const connectWs = () => {
+      if (disposed) return;
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      ws.onopen = () => {
+        if (!disposed) setConnected(true);
+      };
+      ws.onclose = () => {
+        if (disposed) return;
+        setConnected(false);
+        reconnectTimer = window.setTimeout(connectWs, AUTO_REFRESH_INTERVAL_MS);
+      };
+      ws.onmessage = (ev) => {
+        if (disposed) return;
+        const msg = JSON.parse(ev.data) as { type: string; data: BoardState };
+        if (msg.type === 'state') {
+          setState(msg.data);
+          setLastUpdatedAt(new Date());
+        }
+      };
+    };
+    connectWs();
+
+    return () => {
+      disposed = true;
+      window.clearInterval(pollTimer);
+      if (reconnectTimer !== undefined) {
+        window.clearTimeout(reconnectTimer);
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      ws?.close();
+    };
+  }, [fetchState]);
 
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
 
@@ -51,6 +128,10 @@ export default function App() {
     });
   }
 
+  async function stopAgent(cardId: string) {
+    await fetch(`/api/cards/${cardId}/stop`, { method: 'POST' });
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -59,6 +140,13 @@ export default function App() {
           <span className={`badge ${connected ? '' : 'offline'}`}>
             {connected ? 'Live' : 'Disconnected'}
           </span>
+          <span
+            className="refresh-indicator"
+            title={`Auto-refreshes every ${AUTO_REFRESH_INTERVAL_MS / 1000}s`}
+          >
+            Auto {AUTO_REFRESH_INTERVAL_MS / 1000}s
+            {lastUpdatedAt ? ` · ${lastUpdatedAt.toLocaleTimeString()}` : ''}
+          </span>
           <button className="repo-pill" onClick={() => setShowSettings(true)}>
             <FolderGit2 size={15} />
             <span>{state.config.repoPath || 'Set local repo path...'}</span>
@@ -66,6 +154,15 @@ export default function App() {
         </div>
 
         <div className="header-actions">
+          <button
+            className="btn"
+            onClick={() => void syncNow()}
+            disabled={syncing}
+            title="Refresh board and sync merged PRs"
+          >
+            <RefreshCw size={15} className={syncing ? 'spin' : ''} />
+            Refresh
+          </button>
           <button className="btn" onClick={() => setShowSettings(true)}>
             <Settings size={15} />
             Repo Settings
@@ -110,11 +207,27 @@ export default function App() {
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                         <MessageSquare size={12} /> {card.comments.length}
                       </span>
-                      {card.agentStatus !== 'idle' && (
-                        <span className={`status-pill status-${card.agentStatus}`}>
-                          {card.agentStatus}
-                        </span>
-                      )}
+                      <span className="card-status-group">
+                        {card.agentStatus !== 'idle' && (
+                          <span className={`status-pill status-${card.agentStatus}`}>
+                            {card.agentStatus}
+                          </span>
+                        )}
+                        {card.agentStatus === 'running' && (
+                          <button
+                            type="button"
+                            className="card-stop-btn"
+                            title="Kill running agent"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void stopAgent(card.id);
+                            }}
+                          >
+                            <Square size={10} fill="currentColor" />
+                            Kill
+                          </button>
+                        )}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -316,6 +429,11 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
     await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
   }
 
+  async function stopNow() {
+    setActionError(null);
+    await fetch(`/api/cards/${card.id}/stop`, { method: 'POST' });
+  }
+
   async function resolveConflict() {
     setActionError(null);
     setResolving(true);
@@ -357,6 +475,21 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
               ))}
             </select>
           </div>
+
+          {card.prUrl && (
+            <div className="field">
+              <label>Pull Request</label>
+              <a
+                className="pr-link"
+                href={card.prUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={14} />
+                {card.prUrl}
+              </a>
+            </div>
+          )}
 
           {card.description && (
             <div className="field">
@@ -402,6 +535,12 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             <Trash2 size={14} /> Delete
           </button>
           <div className="modal-footer-actions">
+            {(card.agentStatus === 'running' || card.agentStatus === 'queued') && (
+              <button className="btn btn-danger" onClick={stopNow}>
+                <Square size={13} fill="currentColor" />
+                {card.agentStatus === 'running' ? 'Kill Agent' : 'Cancel Queue'}
+              </button>
+            )}
             {canResolveConflict(card) && (
               <button
                 className="btn btn-warning"

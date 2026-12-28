@@ -55,6 +55,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         ...process.env,
         PORT: String(port),
         IDEAS_BOARD_DATA_FILE: path.join(tempDir, 'state.json'),
+        IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
       },
       stdio: 'pipe',
     });
@@ -159,6 +160,133 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     const stateRes = await fetch(`${baseUrl}/api/state`);
     const state = (await stateRes.json()) as BoardState;
     assert.equal(state.cards.find((c) => c.id === created.id), undefined);
+  });
+
+  it('stops a running agent via POST /api/cards/:id/stop and handles errors', async () => {
+    const notFoundRes = await fetch(`${baseUrl}/api/cards/missing-id/stop`, { method: 'POST' });
+    assert.equal(notFoundRes.status, 404);
+
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: 'node -e setInterval(()=>{},1000)',
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Long running card', column: 'todo' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    // Cancel queued timer via stop endpoint
+    const cancelRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, { method: 'POST' });
+    assert.equal(cancelRes.status, 200);
+    assert.deepEqual(await cancelRes.json(), { ok: true, stopped: true });
+
+    // Stopping an idle card reports stopped: false
+    const idleRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, { method: 'POST' });
+    assert.equal(idleRes.status, 200);
+    assert.deepEqual(await idleRes.json(), { ok: true, stopped: false });
+
+    // Start the long-running agent and kill it
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+
+    const startedDeadline = Date.now() + 4000;
+    while (Date.now() < startedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      if (s.cards.find((c) => c.id === created.id)?.agentStatus === 'running') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    const killRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, { method: 'POST' });
+    assert.equal(killRes.status, 200);
+    assert.deepEqual(await killRes.json(), { ok: true, stopped: true });
+
+    const stoppedDeadline = Date.now() + 4000;
+    let finalCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < stoppedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      finalCard = s.cards.find((c) => c.id === created.id);
+      if (finalCard?.agentStatus === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(finalCard?.agentStatus, 'idle');
+    assert.equal(finalCard?.column, 'in_progress');
+    assert.match(finalCard?.comments.at(-1)?.text ?? '', /Agent stopped by user/);
+  });
+
+  it('stops a running agent when moving a card to done', async () => {
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: 'node -e setInterval(()=>{},1000)',
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Move to done while running', column: 'todo' }),
+    });
+    const created = (await createRes.json()) as { id: string };
+
+    await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    const startedDeadline = Date.now() + 4000;
+    while (Date.now() < startedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      if (s.cards.find((c) => c.id === created.id)?.agentStatus === 'running') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    const patchRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'done' }),
+    });
+    assert.equal(patchRes.status, 200);
+
+    const stoppedDeadline = Date.now() + 4000;
+    let finalCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < stoppedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      finalCard = s.cards.find((c) => c.id === created.id);
+      if (finalCard?.agentStatus === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(finalCard?.column, 'done');
+    assert.equal(finalCard?.agentStatus, 'idle');
+    assert.match(finalCard?.comments.at(-1)?.text ?? '', /moved to Done/);
+  });
+
+  it('responds to POST /api/sync with sync summary and current state', async () => {
+    const res = await fetch(`${baseUrl}/api/sync`, { method: 'POST' });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      checkedRepos: number;
+      mergedCardIds: string[];
+      updatedPrUrlCardIds: string[];
+      errors: unknown[];
+      state: BoardState;
+    };
+    assert.equal(body.ok, true);
+    assert.equal(body.checkedRepos, 0);
+    assert.deepEqual(body.mergedCardIds, []);
+    assert.deepEqual(body.updatedPrUrlCardIds, []);
+    assert.deepEqual(body.errors, []);
+    assert.ok(Array.isArray(body.state.cards));
   });
 
   it('returns 404 when resolving conflict for an unknown card', async () => {

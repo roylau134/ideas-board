@@ -75,6 +75,25 @@ select {
   border-color: rgba(239, 68, 68, 0.3);
 }
 
+.refresh-indicator {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
 .repo-pill {
   display: flex;
   align-items: center;
@@ -242,6 +261,44 @@ select {
 .status-error {
   background: rgba(239, 68, 68, 0.2);
   color: var(--danger);
+}
+
+.card-status-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--danger);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-stop-btn:hover {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+.pr-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #60a5fa;
+  font-size: 0.85rem;
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.pr-link:hover {
+  text-decoration: underline;
 }
 
 .modal-backdrop {
