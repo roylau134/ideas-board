@@ -1,10 +1,81 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import type { Card } from '../src/types.js';
 import { store } from './store.js';
 
 const pendingTimers = new Map<string, NodeJS.Timeout>();
 const runningCards = new Set<string>();
+const runningProcesses = new Map<string, ChildProcess>();
+const killTimers = new Map<string, NodeJS.Timeout>();
+const stoppedCards = new Map<string, string>();
+
+const DEFAULT_FORCE_KILL_MS = 2000;
+
+function signalProcess(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (process.platform !== 'win32' && child.pid) {
+    try {
+      process.kill(-child.pid, signal);
+      return;
+    } catch {
+      // Fall through to direct child.kill if process group no longer exists.
+    }
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    // Process may have already exited.
+  }
+}
+
+function clearKillTimer(cardId: string): void {
+  const timer = killTimers.get(cardId);
+  if (timer) {
+    clearTimeout(timer);
+    killTimers.delete(cardId);
+  }
+}
+
+export function isAgentRunning(cardId: string): boolean {
+  return runningCards.has(cardId);
+}
+
+export function stopAgentForCard(
+  cardId: string,
+  options?: { reason?: string; forceKillAfterMs?: number },
+): boolean {
+  const hadTimer = pendingTimers.has(cardId);
+  cancelScheduledCard(cardId);
+
+  const child = runningProcesses.get(cardId);
+  if (child) {
+    if (!stoppedCards.has(cardId)) {
+      stoppedCards.set(cardId, options?.reason ?? 'Agent stopped by user.');
+    }
+    signalProcess(child, 'SIGTERM');
+
+    clearKillTimer(cardId);
+    const forceKillMs = options?.forceKillAfterMs ?? DEFAULT_FORCE_KILL_MS;
+    const timer = setTimeout(() => {
+      killTimers.delete(cardId);
+      if (runningProcesses.get(cardId) === child) {
+        signalProcess(child, 'SIGKILL');
+      }
+    }, forceKillMs);
+    timer.unref();
+    killTimers.set(cardId, timer);
+    return true;
+  }
+
+  if (hadTimer) {
+    const card = store.getCard(cardId);
+    if (card && card.agentStatus === 'queued') {
+      store.updateCard(cardId, { agentStatus: 'idle' });
+    }
+    return true;
+  }
+
+  return false;
+}
 
 function buildPrompt(card: Card, repoPrompt: string): string {
   const commentsText = card.comments
@@ -116,7 +187,17 @@ export async function runAgentForCard(cardId: string): Promise<void> {
       cwd: repoPath,
       shell: false,
       env: process.env,
+      detached: process.platform !== 'win32',
     });
+
+    runningProcesses.set(cardId, child);
+    let finalized = false;
+
+    const cleanup = () => {
+      clearKillTimer(cardId);
+      runningProcesses.delete(cardId);
+      runningCards.delete(cardId);
+    };
 
     const appendLog = (chunk: Buffer) => {
       logBuffer += chunk.toString('utf8');
@@ -132,19 +213,41 @@ export async function runAgentForCard(cardId: string): Promise<void> {
     child.stderr.on('data', appendLog);
 
     child.on('error', (err) => {
-      runningCards.delete(cardId);
-      store.updateCard(cardId, { agentStatus: 'error' });
-      store.addComment(
-        cardId,
-        'agent',
-        `❌ Failed to launch \`${cmd}\`: ${err.message}. Check your Agent CLI Command in Repo Settings.`,
-      );
+      if (finalized) return;
+      finalized = true;
+      cleanup();
+      const stopReason = stoppedCards.get(cardId);
+      stoppedCards.delete(cardId);
+      if (store.getCard(cardId)) {
+        if (stopReason) {
+          store.updateCard(cardId, { agentStatus: 'idle' });
+          store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
+        } else {
+          store.updateCard(cardId, { agentStatus: 'error' });
+          store.addComment(
+            cardId,
+            'agent',
+            `❌ Failed to launch \`${cmd}\`: ${err.message}. Check your Agent CLI Command in Repo Settings.`,
+          );
+        }
+      }
       resolve();
     });
 
     child.on('close', (code) => {
-      runningCards.delete(cardId);
-      if (code === 0) {
+      if (finalized) return;
+      finalized = true;
+      cleanup();
+      const stopReason = stoppedCards.get(cardId);
+      stoppedCards.delete(cardId);
+      if (!store.getCard(cardId)) {
+        resolve();
+        return;
+      }
+      if (stopReason) {
+        store.updateCard(cardId, { agentStatus: 'idle' });
+        store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
+      } else if (code === 0) {
         store.updateCard(cardId, { column: 'pr_review', agentStatus: 'idle' });
         store.addComment(
           cardId,
