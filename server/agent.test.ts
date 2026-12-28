@@ -23,6 +23,7 @@ const {
   runAgentForCard,
   scheduleCardIfEligible,
   setAutoPickupPaused,
+  setOnCardReadyForReview,
   stopAgentForCard,
   validateAgentCommand,
 } = await import('./agent.js');
@@ -668,6 +669,57 @@ describe('card progress tracking and heartbeats', () => {
     assert.equal(failedState?.agentStatus, 'error');
     assert.equal(failedState?.agentProgress?.phase, 'error');
     assert.match(failedState?.agentProgress?.currentActivity ?? '', /Exited with code 3/);
+  });
+
+  it('captures PR_URL from agent output even across truncation and triggers ready-for-review hook', async () => {
+    const prScript = path.join(tempDir, 'pr-url-agent.mjs');
+    fs.writeFileSync(
+      prScript,
+      [
+        `console.log('PR_URL: https://github.com/acme/ideas-board/pull/88');`,
+        `console.log('x'.repeat(9000));`,
+        `process.exit(0);`,
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${prScript}` });
+
+    const card = createTestCard('todo');
+    const readyIds: string[] = [];
+    setOnCardReadyForReview((id) => readyIds.push(id));
+    try {
+      await runAgentForCard(card.id, { heartbeatIntervalMs: 0 });
+    } finally {
+      setOnCardReadyForReview(null);
+    }
+
+    const updated = store.getCard(card.id)!;
+    assert.equal(updated.column, 'pr_review');
+    assert.equal(updated.prUrl, 'https://github.com/acme/ideas-board/pull/88');
+    assert.deepEqual(readyIds, [card.id]);
+    assert.match(
+      updated.comments.at(-1)?.text ?? '',
+      /PR ready for review: https:\/\/github\.com\/acme\/ideas-board\/pull\/88/,
+    );
+  });
+
+  it('keeps card in in_progress as error when CLI exits 0 after headless permission denial', async () => {
+    const deniedScript = path.join(tempDir, 'denied-agent.mjs');
+    fs.writeFileSync(
+      deniedScript,
+      `console.error('agy: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'); process.exit(0);\n`,
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${deniedScript}` });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id, { heartbeatIntervalMs: 0 });
+
+    const updated = store.getCard(card.id)!;
+    assert.equal(updated.column, 'in_progress');
+    assert.equal(updated.agentStatus, 'error');
+    assert.equal(updated.agentProgress?.phase, 'error');
+    assert.match(updated.comments.at(-1)?.text ?? '', /headless tool permission denial/);
   });
 });
 
