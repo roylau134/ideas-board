@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import WebSocket from 'ws';
-import type { BoardState } from '../src/types.js';
+import type { BoardState, SyncStatus } from '../src/types.js';
 
 function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -270,15 +270,32 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.match(finalCard?.comments.at(-1)?.text ?? '', /moved to Done/);
   });
 
-  it('responds to POST /api/sync with sync summary and current state', async () => {
+  it('responds to POST /api/sync with sync summary, syncStatus, and WebSocket sync events', async () => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('error', reject);
+    });
+
+    const syncEvents: SyncStatus[] = [];
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString()) as { type: string; data: SyncStatus };
+      if (msg.type === 'sync') {
+        syncEvents.push(msg.data);
+      }
+    });
+
     const res = await fetch(`${baseUrl}/api/sync`, { method: 'POST' });
     assert.equal(res.status, 200);
     const body = (await res.json()) as {
       ok: boolean;
       checkedRepos: number;
+      trackedPrCards: number;
+      untrackedPrReviewCards: number;
       mergedCardIds: string[];
       updatedPrUrlCardIds: string[];
       errors: unknown[];
+      syncStatus: SyncStatus;
       state: BoardState;
     };
     assert.equal(body.ok, true);
@@ -286,7 +303,58 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.deepEqual(body.mergedCardIds, []);
     assert.deepEqual(body.updatedPrUrlCardIds, []);
     assert.deepEqual(body.errors, []);
+    assert.equal(body.syncStatus.status, 'ok');
+    assert.equal(body.syncStatus.inFlight, false);
+    assert.ok(body.syncStatus.lastCompletedAt);
     assert.ok(Array.isArray(body.state.cards));
+    assert.equal(body.state.syncStatus?.status, 'ok');
+
+    const deadline = Date.now() + 2000;
+    while (syncEvents.length < 2 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    ws.close();
+
+    assert.deepEqual(
+      syncEvents.map((e) => ({ status: e.status, inFlight: e.inFlight })),
+      [
+        { status: 'syncing', inFlight: true },
+        { status: 'ok', inFlight: false },
+      ],
+    );
+  });
+
+  it('exposes sync status via GET /api/sync/status and updates untracked PR Review counts when prUrl is patched', async () => {
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Stuck PR Review card', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    const beforeStatus = (await (await fetch(`${baseUrl}/api/sync/status`)).json()) as SyncStatus;
+    assert.ok(beforeStatus.untrackedPrReviewCards >= 1);
+
+    const patchRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: 'https://github.com/acme/ideas/pull/77/files' }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patched = (await patchRes.json()) as { prUrl?: string };
+    assert.equal(patched.prUrl, 'https://github.com/acme/ideas/pull/77');
+
+    const afterStatus = (await (await fetch(`${baseUrl}/api/sync/status`)).json()) as SyncStatus;
+    assert.equal(afterStatus.untrackedPrReviewCards, beforeStatus.untrackedPrReviewCards - 1);
+    assert.ok(afterStatus.trackedPrCards >= 1);
+
+    const stateRes = await fetch(`${baseUrl}/api/state`);
+    const state = (await stateRes.json()) as BoardState;
+    assert.equal(state.syncStatus?.trackedPrCards, afterStatus.trackedPrCards);
+    assert.equal(state.syncStatus?.untrackedPrReviewCards, afterStatus.untrackedPrReviewCards);
+
+    await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
   });
 
   it('returns 404 when resolving conflict for an unknown card', async () => {
