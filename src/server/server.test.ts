@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import WebSocket from 'ws';
-import type { BoardState, SyncStatus } from '../src/types.js';
+import type { BoardState, SyncStatus } from '../shared/types.js';
 
 function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -49,7 +49,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
     const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-    child = spawn(tsxBin, ['server/index.ts'], {
+    child = spawn(tsxBin, ['src/server/server.ts'], {
       cwd: process.cwd(),
       env: {
         ...process.env,
@@ -794,5 +794,34 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
 
     await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
     await fetch(`${baseUrl}/api/cards/${noPrCard.id}`, { method: 'DELETE' });
+  });
+});
+
+describe('Chalice-style repository filing and entrypoints', () => {
+  it('organizes source code under src/app, src/server, and src/shared with colocated tests', () => {
+    const repoRoot = process.cwd();
+
+    assert.equal(fs.existsSync(path.join(repoRoot, 'server')), false);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/main.tsx')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/App.tsx')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/App.test.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/server/server.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/server/server.test.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/types.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/progress.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/progress.test.ts')), true);
+
+    const srcEntries = fs.readdirSync(path.join(repoRoot, 'src')).sort();
+    assert.deepEqual(srcEntries, ['app', 'server', 'shared']);
+
+    const indexHtml = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+    assert.match(indexHtml, /src="\/src\/app\/main\.tsx"/);
+
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+    assert.equal(pkg.scripts.server, 'tsx src/server/server.ts');
+    assert.equal(pkg.scripts['server:dev'], 'tsx watch src/server/server.ts');
+    assert.match(pkg.scripts.test, /src\/\*\*\/\*\.test\.ts/);
   });
 });

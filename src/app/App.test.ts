@@ -287,7 +287,7 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
     port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
     const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-    serverChild = spawn(tsxBin, ['server/index.ts'], {
+    serverChild = spawn(tsxBin, ['src/server/server.ts'], {
       cwd: process.cwd(),
       env: {
         ...process.env,

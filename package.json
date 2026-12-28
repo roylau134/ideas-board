@@ -6,11 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "server": "tsx server/index.ts",
-    "server:dev": "tsx watch server/index.ts",
+    "server": "tsx src/server/server.ts",
+    "server:dev": "tsx watch src/server/server.ts",
     "start": "npm run build && npm run server",
     "start:local": "node scripts/dev.mjs",
-    "test": "tsx --test server/*.test.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "test:e2e": "npm run build && playwright test",
     "test:all": "npm test && npm run test:e2e"
   },

@@ -23,7 +23,7 @@ import {
   parseGithubPrUrl,
   syncTracker,
 } from './pr-sync.js';
-import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
+import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../shared/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');

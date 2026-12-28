@@ -1,10 +1,10 @@
-import { getAgentProgressSummary } from './progress.js';
-import { hasPrConflict } from './refreshState.js';
+import { getAgentProgressSummary } from '../shared/progress.js';
+import { hasPrConflict } from './refresh-state.js';
 import {
   canResolveConflict,
   type AgentTaskMode,
   type Card,
-} from './types.js';
+} from '../shared/types.js';
 
 export interface ResolveConflictButtonState {
   visible: boolean;

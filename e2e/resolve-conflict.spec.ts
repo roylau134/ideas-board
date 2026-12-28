@@ -55,7 +55,7 @@ async function startTestServer(options?: {
   const baseUrl = `http://127.0.0.1:${port}`;
   const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
 
-  const child: ChildProcess = spawn(tsxBin, ['server/index.ts'], {
+  const child: ChildProcess = spawn(tsxBin, ['src/server/server.ts'], {
     cwd: process.cwd(),
     env: {
       ...process.env,

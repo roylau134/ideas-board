@@ -1,4 +1,4 @@
-import type { Card, CardPrStatus, SyncError, SyncStatus } from './types.js';
+import type { Card, CardPrStatus, SyncError, SyncStatus } from '../shared/types.js';
 
 export type RefreshPhase = 'syncing' | 'active' | 'paused' | 'error' | 'offline';
 
