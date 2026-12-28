@@ -178,6 +178,20 @@ sequenceDiagram
     end
 ```
 
+## Testing Architecture (Chalice Approach)
+
+This repository follows the **Chalice testing approach** (see [docs/testing.md](testing.md) and [AGENTS.md](../AGENTS.md)): an always-on static analysis base, a focused unit test stem for pure helpers, a wide integration/contract bowl for server + store + WebSocket + agent + PR sync wiring, and a selective Playwright E2E rim for browser UI verification.
+
+```mermaid
+flowchart TB
+    E2E["4. Rim — E2E / Browser UI Tests (Selective)\nPlaywright against freshly built dist/ + isolated ephemeral server/index.ts\nCritical user journeys, modal/button feedback, live WS UI updates"]
+    Integration["3. Wide Bowl — Integration & Contract Tests (Primary Focus)\nserver/api.test.ts · server/agent.test.ts · server/pr-sync.test.ts\nIsolated IDEAS_BOARD_DATA_FILE · ephemeral PORT · mock.timers · stub CLI/fetchers"]
+    Unit["2. Stem — Focused Unit Tests\nserver/resolve-conflict.test.ts · server/progress.test.ts · server/refresh-state.test.ts\nserver/pickup-state.test.ts · server/date.test.ts · server/testing-doc.test.ts"]
+    Static["1. Base — Static Analysis & Build Verification\nnpm run build (tsc -b strict TypeScript + Vite production bundle)"]
+
+    Static --> Unit --> Integration --> E2E
+```
+
 ## Test Coverage Map
 
 | Test Suite | Covered Components & Flows |
@@ -190,3 +204,4 @@ sequenceDiagram
 | `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath`, `409` duplicate rejection) |
 | `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
+| `server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, `docs/system-diagram.md` — Chalice testing guide structure, LLM instructions, local markdown link integrity, npm script verification, and `server/*.test.ts` sync with the Test Coverage Map |
