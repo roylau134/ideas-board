@@ -1,10 +1,14 @@
 import path from 'node:path';
 import type { AgentProgress, AgentProgressPhase, AgentTaskMode } from '../src/types.js';
 import { getAgentProgressSummary } from '../src/progress.js';
+import { extractExplicitPrUrl, parseGithubPrUrl } from './pr-sync.js';
 
 const MAX_LOG_LENGTH = 8000;
 const TRUNCATED_LOG_TAIL = 7500;
 const MAX_RECENT_STEPS = 10;
+const PR_SCAN_OVERLAP_CHARS = 512;
+const HEADLESS_PERMISSION_DENIED_RE =
+  /no output produced\s*[—-]\s*a tool required the\s+["']?[^"'\n]+["']?\s+permission/i;
 
 // eslint-disable-next-line no-control-regex
 const ANSI_CSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
@@ -561,6 +565,10 @@ export class AgentProgressTracker {
   private stdoutBuf = '';
   private stderrBuf = '';
   private lastDeltaEndedWithoutNewline = false;
+  private scanTail = '';
+  private detectedExplicitPrUrl?: string;
+  private detectedAnyPrUrl?: string;
+  private headlessPermissionDenied = false;
 
   constructor(options: AgentProgressTrackerOptions) {
     const startIso = (options.now ?? new Date()).toISOString();
@@ -584,6 +592,37 @@ export class AgentProgressTracker {
 
   setPid(pid: number | undefined): void {
     this.progress.pid = pid;
+  }
+
+  private scanTextForSignals(text: string): void {
+    if (!text) return;
+    const scanWindow = this.scanTail + text;
+    if (!this.headlessPermissionDenied && HEADLESS_PERMISSION_DENIED_RE.test(scanWindow)) {
+      this.headlessPermissionDenied = true;
+    }
+    const explicit = extractExplicitPrUrl(scanWindow);
+    if (explicit) {
+      this.detectedExplicitPrUrl = explicit;
+      this.detectedAnyPrUrl = explicit;
+    } else {
+      const bare = parseGithubPrUrl(scanWindow)?.canonicalUrl;
+      if (bare) {
+        this.detectedAnyPrUrl = bare;
+      }
+    }
+    this.scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
+  }
+
+  getDetectedExplicitPrUrl(): string | undefined {
+    return this.detectedExplicitPrUrl;
+  }
+
+  getDetectedPrUrl(): string | undefined {
+    return this.detectedExplicitPrUrl ?? this.detectedAnyPrUrl;
+  }
+
+  hasHeadlessPermissionDenial(): boolean {
+    return this.headlessPermissionDenied;
   }
 
   private appendBaseLog(text: string): void {
@@ -619,6 +658,7 @@ export class AgentProgressTracker {
       this.pushStep(event.step);
     }
     if (event.logText) {
+      this.scanTextForSignals(event.logText);
       if (this.lastDeltaEndedWithoutNewline && !event.isDelta) {
         this.appendBaseLog('\n');
         this.lastDeltaEndedWithoutNewline = false;
@@ -648,6 +688,7 @@ export class AgentProgressTracker {
     this.statusFooter = '';
 
     const text = buf.toString('utf8');
+    this.scanTextForSignals(text);
     const combined = (source === 'stdout' ? this.stdoutBuf : this.stderrBuf) + text;
     const lines = combined.split('\n');
     const remainder = lines.pop() ?? '';
