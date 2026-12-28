@@ -9,3 +9,11 @@ npm start
 ```
 
 Then open `http://127.0.0.1:4173` in your browser.
+
+## Testing
+
+```bash
+npm test
+```
+
+For testing conventions and instructions (following the Chalice testing approach), see [TESTING.md](TESTING.md).
