@@ -288,4 +288,95 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.deepEqual(body.errors, []);
     assert.ok(Array.isArray(body.state.cards));
   });
+
+  it('returns 404 when resolving conflict for an unknown card', async () => {
+    const res = await fetch(`${baseUrl}/api/cards/card_does_not_exist/resolve-conflict`, {
+      method: 'POST',
+    });
+    assert.equal(res.status, 404);
+    const body = (await res.json()) as { error: string };
+    assert.match(body.error, /not found/i);
+  });
+
+  it('resolves conflict via POST /api/cards/:id/resolve-conflict and rejects duplicate concurrent runs', async () => {
+    const slowScript = path.join(tempDir, 'slow-resolve.mjs');
+    fs.writeFileSync(slowScript, 'setTimeout(() => process.exit(0), 400);\n', 'utf8');
+
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `node ${slowScript}`,
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Conflicted PR card', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const card = (await createRes.json()) as { id: string; column: string };
+    assert.equal(card.column, 'pr_review');
+
+    const events: BoardState[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('error', reject);
+    });
+
+    const finished = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('Timed out waiting for conflict resolution to finish'));
+      }, 6000);
+      let sawInProgress = false;
+
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+        if (msg.type !== 'state') return;
+        events.push(msg.data);
+        const updated = msg.data.cards.find((c) => c.id === card.id);
+        if (updated?.column === 'in_progress') {
+          sawInProgress = true;
+        } else if (sawInProgress && updated?.column === 'pr_review') {
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
+    });
+
+    const firstRes = await fetch(`${baseUrl}/api/cards/${card.id}/resolve-conflict`, {
+      method: 'POST',
+    });
+    assert.equal(firstRes.status, 202);
+    const firstBody = (await firstRes.json()) as { ok: boolean; mode: string };
+    assert.deepEqual(firstBody, { ok: true, mode: 'resolve_conflict' });
+
+    const duplicateRes = await fetch(`${baseUrl}/api/cards/${card.id}/resolve-conflict`, {
+      method: 'POST',
+    });
+    assert.equal(duplicateRes.status, 409);
+
+    await finished;
+    ws.close();
+
+    const transitions: string[] = [];
+    for (const snapshot of events) {
+      const c = snapshot.cards.find((item) => item.id === card.id);
+      if (c && transitions.at(-1) !== c.column) {
+        transitions.push(c.column);
+      }
+    }
+    assert.deepEqual(transitions, ['pr_review', 'in_progress', 'pr_review']);
+
+    const finalStateRes = await fetch(`${baseUrl}/api/state`);
+    const finalState = (await finalStateRes.json()) as BoardState;
+    const finalCard = finalState.cards.find((c) => c.id === card.id);
+    assert.equal(finalCard?.agentStatus, 'idle');
+    assert.match(finalCard?.comments[0]?.text ?? '', /Resolving merge conflicts/);
+    assert.match(finalCard?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
+  });
 });

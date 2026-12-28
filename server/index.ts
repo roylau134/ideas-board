@@ -4,6 +4,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { store } from './store.js';
 import {
+  isCardRunning,
   runAgentForCard,
   scheduleCardIfEligible,
   stopAgentForCard,
@@ -119,6 +120,19 @@ const server = http.createServer(async (req, res) => {
         },
       });
       return sendJson(res, 200, { ok: true, ...result, state: store.getState() });
+    }
+
+    const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
+    if (resolveConflictMatch && req.method === 'POST') {
+      const id = resolveConflictMatch[1];
+      if (!store.getCard(id)) {
+        return sendJson(res, 404, { error: 'Card not found' });
+      }
+      if (isCardRunning(id)) {
+        return sendJson(res, 409, { error: 'Agent is already running for this card' });
+      }
+      void runAgentForCard(id, { mode: 'resolve_conflict' });
+      return sendJson(res, 202, { ok: true, mode: 'resolve_conflict' });
     }
 
     // Serve static frontend from dist/

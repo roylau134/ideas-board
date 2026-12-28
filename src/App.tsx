@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ExternalLink,
   FolderGit2,
+  GitMerge,
   MessageSquare,
   Play,
   Plus,
@@ -11,9 +12,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { formatLogTimestamp } from './date';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   BoardState,
+  canResolveConflict,
   Card,
   COLUMNS,
   ColumnId,
@@ -389,6 +392,18 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
 
 function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
+  const [resolving, setResolving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    setActionError(null);
+  }, [card.id]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   async function updateField(patch: Partial<Card>) {
     await fetch(`/api/cards/${card.id}`, {
@@ -410,11 +425,29 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   }
 
   async function runNow() {
+    setActionError(null);
     await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
   }
 
   async function stopNow() {
+    setActionError(null);
     await fetch(`/api/cards/${card.id}/stop`, { method: 'POST' });
+  }
+
+  async function resolveConflict() {
+    setActionError(null);
+    setResolving(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/resolve-conflict`, { method: 'POST' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
+      }
+    } catch {
+      setActionError('Failed to start conflict resolution.');
+    } finally {
+      setResolving(false);
+    }
   }
 
   async function deleteCard() {
@@ -475,7 +508,9 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                 >
                   <div className="comment-header">
                     <strong>{c.author === 'agent' ? '🤖 Agent' : '👤 You'}</strong>
-                    <span>{new Date(c.createdAt).toLocaleTimeString()}</span>
+                    <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
+                      {formatLogTimestamp(c.createdAt, now)}
+                    </time>
                   </div>
                   {c.text}
                 </div>
@@ -492,6 +527,8 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             />
             <button type="submit" className="btn btn-primary">Send</button>
           </form>
+
+          {actionError && <div className="action-error">{actionError}</div>}
         </div>
         <div className="modal-footer">
           <button className="btn btn-danger" onClick={deleteCard}>
@@ -502,6 +539,15 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
               <button className="btn btn-danger" onClick={stopNow}>
                 <Square size={13} fill="currentColor" />
                 {card.agentStatus === 'running' ? 'Kill Agent' : 'Cancel Queue'}
+              </button>
+            )}
+            {canResolveConflict(card) && (
+              <button
+                className="btn btn-warning"
+                onClick={resolveConflict}
+                disabled={card.agentStatus === 'running' || resolving}
+              >
+                <GitMerge size={14} /> {resolving ? 'Starting...' : 'Resolve Conflict'}
               </button>
             )}
             <button
