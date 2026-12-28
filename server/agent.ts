@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, formatDuration } from '../src/progress.js';
-import type { AgentTaskMode, Card } from '../src/types.js';
+import type { AgentTaskMode, Card, RepoConfig } from '../src/types.js';
 import { AgentProgressTracker, buildAgentInvocation } from './agent-progress.js';
 import { store } from './store.js';
 
@@ -143,6 +143,80 @@ export function cancelScheduledCard(cardId: string): void {
   }
 }
 
+export function isAutoPickupPaused(): boolean {
+  return Boolean(store.getState().config.autoPickupPaused);
+}
+
+export function pauseAutoPickup(): string[] {
+  const cancelledSet = new Set<string>();
+
+  for (const [cardId, timer] of pendingTimers.entries()) {
+    clearTimeout(timer);
+    cancelledSet.add(cardId);
+  }
+  pendingTimers.clear();
+
+  for (const card of store.getState().cards) {
+    if (card.agentStatus === 'queued') {
+      cancelledSet.add(card.id);
+      store.updateCard(card.id, { agentStatus: 'idle' });
+    }
+  }
+
+  return Array.from(cancelledSet);
+}
+
+export function resumeAutoPickup(): string[] {
+  const { config, cards } = store.getState();
+  if (config.autoPickupPaused || !config.repoPath.trim()) {
+    return [];
+  }
+
+  const scheduledCardIds: string[] = [];
+  for (const card of cards) {
+    if (
+      (card.column === 'todo' || card.column === 'request_ai_update') &&
+      card.agentStatus === 'idle' &&
+      !runningCards.has(card.id)
+    ) {
+      scheduleCardIfEligible(card.id);
+      if (store.getCard(card.id)?.agentStatus === 'queued') {
+        scheduledCardIds.push(card.id);
+      }
+    }
+  }
+
+  return scheduledCardIds;
+}
+
+export function setAutoPickupPaused(paused: boolean): {
+  autoPickupPaused: boolean;
+  cancelledCardIds: string[];
+  scheduledCardIds: string[];
+  config: RepoConfig;
+} {
+  const prevPaused = isAutoPickupPaused();
+  const config = store.updateConfig({ autoPickupPaused: paused });
+
+  if (paused) {
+    const cancelledCardIds = pauseAutoPickup();
+    return {
+      autoPickupPaused: true,
+      cancelledCardIds,
+      scheduledCardIds: [],
+      config,
+    };
+  }
+
+  const scheduledCardIds = prevPaused ? resumeAutoPickup() : [];
+  return {
+    autoPickupPaused: false,
+    cancelledCardIds: [],
+    scheduledCardIds,
+    config,
+  };
+}
+
 export function scheduleCardIfEligible(
   cardId: string,
   options?: { promoteFromTriage?: boolean },
@@ -166,6 +240,13 @@ export function scheduleCardIfEligible(
   }
 
   const { config } = store.getState();
+  if (config.autoPickupPaused) {
+    if (card.agentStatus === 'queued') {
+      store.updateCard(cardId, { agentStatus: 'idle' });
+    }
+    return;
+  }
+
   if (!config.repoPath.trim()) {
     return;
   }
@@ -177,6 +258,12 @@ export function scheduleCardIfEligible(
     pendingTimers.delete(cardId);
     const latest = store.getCard(cardId);
     if (!latest) return;
+    if (store.getState().config.autoPickupPaused) {
+      if (latest.agentStatus === 'queued') {
+        store.updateCard(cardId, { agentStatus: 'idle' });
+      }
+      return;
+    }
     if (latest.column === 'triage') {
       store.updateCard(cardId, { column: 'todo' });
     }

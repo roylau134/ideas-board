@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  BotOff,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatLogTimestamp } from './date';
+import { computePickupDisplayState } from './pickupState';
 import { formatBytes, getAgentProgressSummary } from './progress';
 import {
   computeRefreshDisplayState,
@@ -39,6 +41,7 @@ import {
   COLUMNS,
   ColumnId,
   DEFAULT_NEW_CARD_COLUMN,
+  PickupToggleResponse,
   RepoConfig,
   SyncStatus,
 } from './types';
@@ -47,7 +50,13 @@ const MIN_REFRESH_PULSE_MS = 350;
 
 export default function App() {
   const [state, setState] = useState<BoardState>({
-    config: { repoPath: '', repoPrompt: '', agentCommand: 'agy', autoPickDelaySec: 5 },
+    config: {
+      repoPath: '',
+      repoPrompt: '',
+      agentCommand: 'agy',
+      autoPickDelaySec: 5,
+      autoPickupPaused: false,
+    },
     cards: [],
   });
   const [connected, setConnected] = useState(false);
@@ -61,6 +70,7 @@ export default function App() {
   const [lastFetchError, setLastFetchError] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [togglingPickup, setTogglingPickup] = useState(false);
   const [recentSyncNotice, setRecentSyncNotice] = useState<string | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -305,6 +315,41 @@ export default function App() {
     ],
   );
 
+  const pickupDisplay = useMemo(
+    () =>
+      computePickupDisplayState({
+        autoPickupPaused: Boolean(state.config.autoPickupPaused),
+        cards: state.cards,
+      }),
+    [state.config.autoPickupPaused, state.cards],
+  );
+
+  const toggleAutoPickup = useCallback(async (nextPaused: boolean) => {
+    setTogglingPickup(true);
+    try {
+      const res = await fetch('/api/pickup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paused: nextPaused }),
+      });
+      if (!res.ok) {
+        setLastFetchError(`Failed to update LLM pickup state (${res.status})`);
+        return;
+      }
+      const data = (await res.json()) as PickupToggleResponse;
+      if (data.config) {
+        stateVersionRef.current += 1;
+        setState((prev) => ({ ...prev, config: data.config }));
+      }
+      setLastFetchError(null);
+    } catch (err) {
+      console.error(err);
+      setLastFetchError(err instanceof Error ? err.message : 'Failed to update LLM pickup state');
+    } finally {
+      setTogglingPickup(false);
+    }
+  }, []);
+
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
 
   async function moveCard(cardId: string, column: ColumnId) {
@@ -374,6 +419,17 @@ export default function App() {
 
         <div className="header-actions">
           <button
+            type="button"
+            className={`btn ${pickupDisplay.paused ? 'btn-warning' : ''}`}
+            onClick={() => void toggleAutoPickup(!pickupDisplay.paused)}
+            disabled={togglingPickup}
+            title={pickupDisplay.headerButtonTitle}
+            aria-pressed={pickupDisplay.paused}
+          >
+            {pickupDisplay.paused ? <Play size={15} /> : <BotOff size={15} />}
+            {pickupDisplay.headerButtonLabel}
+          </button>
+          <button
             className="btn"
             onClick={() => void syncNow()}
             disabled={syncing || syncStatus?.inFlight}
@@ -392,6 +448,26 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {pickupDisplay.paused && pickupDisplay.bannerText && (
+        <div className="sync-banner sync-banner-warning" role="status">
+          <div className="sync-banner-text">
+            <BotOff size={15} />
+            <span>
+              <strong>LLM auto-pickup paused:</strong> {pickupDisplay.bannerText}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-warning"
+            onClick={() => void toggleAutoPickup(false)}
+            disabled={togglingPickup}
+          >
+            <Play size={13} />
+            Resume Pickup
+          </button>
+        </div>
+      )}
 
       {refreshDisplay.errorSummary && (
         <div className="sync-banner sync-banner-error" role="alert">
@@ -436,10 +512,12 @@ export default function App() {
           const untrackedCount =
             col.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
 
+          const isTodoPaused = col.id === 'todo' && pickupDisplay.paused;
+
           return (
             <section
               key={col.id}
-              className="column"
+              className={`column ${isTodoPaused ? 'column-pickup-paused' : ''}`}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => {
                 if (draggedCardId) {
@@ -451,6 +529,19 @@ export default function App() {
               <div className="column-header" title={col.description}>
                 <span className="column-title">{col.title}</span>
                 <span className="column-header-meta">
+                  {col.id === 'todo' && (
+                    <button
+                      type="button"
+                      className={`column-pickup-btn ${pickupDisplay.paused ? 'paused' : ''}`}
+                      onClick={() => void toggleAutoPickup(!pickupDisplay.paused)}
+                      disabled={togglingPickup}
+                      title={pickupDisplay.todoColumnTitle}
+                      aria-pressed={pickupDisplay.paused}
+                    >
+                      {pickupDisplay.paused ? <Play size={10} /> : <Pause size={10} />}
+                      {pickupDisplay.todoColumnLabel}
+                    </button>
+                  )}
                   {untrackedCount > 0 && (
                     <span
                       className="column-warning-pill"
@@ -716,6 +807,16 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
               value={form.autoPickDelaySec}
               onChange={(e) => setForm({ ...form, autoPickDelaySec: Number(e.target.value) || 5 })}
             />
+          </div>
+          <div className="field">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={Boolean(form.autoPickupPaused)}
+                onChange={(e) => setForm({ ...form, autoPickupPaused: e.target.checked })}
+              />
+              <span>Pause automatic LLM pickup (keep TODO cards waiting until resumed)</span>
+            </label>
           </div>
         </div>
         <div className="modal-footer">

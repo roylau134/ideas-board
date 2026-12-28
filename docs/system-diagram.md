@@ -9,12 +9,14 @@ This document visualizes the `ideas-board` architecture, the auto-refresh and PR
 ```mermaid
 flowchart TD
     subgraph UI["Frontend (React + Vite)"]
-        App["src/App.tsx\nBoard, Header Refresh Pill, Live Card Progress, Card Modal"]
+        App["src/App.tsx\nBoard, Header Refresh & Pickup Controls, Live Card Progress, Card Modal"]
         RefreshHelper["src/refreshState.ts\ncomputeRefreshDisplayState()\nextractPrNumber() / isCardMissingPrLink()"]
+        PickupHelper["src/pickupState.ts\ncountPickupCards() / computePickupDisplayState()"]
         ProgressHelper["src/progress.ts\ngetAgentProgressSummary()\ngetAgentProgressHealth() / formatDuration()"]
         ResolveHelper["src/resolveConflict.ts\ngetResolveConflictButtonState()\ngetResolveConflictFeedbackState() / getCardStatusBadge()"]
         DateHelper["src/date.ts\nformatLogTimestamp()"]
         App --> RefreshHelper
+        App --> PickupHelper
         App --> ProgressHelper
         App --> ResolveHelper
         App --> DateHelper
@@ -22,10 +24,10 @@ flowchart TD
     end
 
     subgraph Server["Local Node Server (server/index.ts)"]
-        HTTP["HTTP API\n/api/state, /api/cards, /api/sync, /api/sync/status"]
+        HTTP["HTTP API\n/api/state, /api/config, /api/pickup, /api/cards, /api/sync, /api/sync/status"]
         WS["WebSocket Server (/ws)\nstate & sync broadcasts"]
-        Store["server/store.ts\n.ideas-board.json persistence"]
-        Agent["server/agent.ts\nScheduler, Queue & CLI Runner"]
+        Store["server/store.ts\n.ideas-board.json persistence (incl. autoPickupPaused)"]
+        Agent["server/agent.ts\nScheduler, Pause/Resume Queue & CLI Runner"]
         AgentProgress["server/agent-progress.ts\nbuildAgentInvocation()\nAgentProgressTracker & stream-json parser"]
         PrSync["server/pr-sync.ts\nSyncStateTracker & createSyncScheduler"]
 
@@ -119,6 +121,16 @@ stateDiagram-v2
     PossiblyStuck --> Error: Non-zero exit or spawn error
 ```
 
+## LLM Auto-Pickup State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: Default (autoPickupPaused = false)
+    active --> paused: POST /api/pickup { paused: true }\nor PUT /api/config { autoPickupPaused: true }\n(cancels queued timers -> idle;\nrunning agents continue)
+    paused --> paused: Create/move card to Triage/TODO/Request AI Update\n(stays idle; manual Run / Resolve Conflict allowed)
+    paused --> active: POST /api/pickup { paused: false }\nor PUT /api/config { autoPickupPaused: false }\n(schedules idle TODO & Request AI Update cards)
+```
+
 ## Auto-Refresh & PR Sync State Machine
 
 ```mermaid
@@ -173,7 +185,8 @@ sequenceDiagram
 | `server/resolve-conflict.test.ts` | `src/resolveConflict.ts` — task mode labels, active conflict-resolution detection, Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl`), pinned modal feedback banner states, and board/header status badges |
 | `server/progress.test.ts` | `src/progress.ts` & `server/agent-progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
 | `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, and missing PR link detection on `PR Review` cards |
+| `server/pickup-state.test.ts` | `src/pickupState.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `server/pr-sync.test.ts` | `server/pr-sync.ts` — GitHub PR URL parsing & extraction, `countPrTracking`, merged PR auto-move, `SyncStateTracker` state transitions & concurrency deduplication, `createSyncScheduler` lifecycle |
-| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, live `agentProgress` WebSocket streaming, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath`, `409` duplicate rejection) |
-| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, stream-json live progress updates, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
+| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath`, `409` duplicate rejection) |
+| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |

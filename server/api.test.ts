@@ -520,6 +520,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         repoPath: tempDir,
         agentCommand: `node ${progressScript}`,
         autoPickDelaySec: 60,
+        autoPickupPaused: false,
       }),
     });
 
@@ -581,5 +582,135 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(finalCard.agentProgress.eventCount, 3);
     assert.ok(finalCard.agentProgress.finishedAt);
     assert.match(finalCard.comments[0]?.text ?? '', /🔧 edit_file: src\/App\.tsx/);
+  });
+
+  it('pauses and resumes LLM auto-pickup via POST /api/pickup and PUT /api/config', async () => {
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: 'node -e process.exit(0)',
+        autoPickDelaySec: 1,
+        autoPickupPaused: false,
+      }),
+    });
+
+    // Rejects non-boolean paused payload
+    const badRes = await fetch(`${baseUrl}/api/pickup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paused: 'yes' }),
+    });
+    assert.equal(badRes.status, 400);
+
+    // Pause pickup via POST /api/pickup and verify WS state broadcast
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('error', reject);
+    });
+
+    const pausedBroadcast = new Promise<BoardState>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timed out waiting for pause broadcast')), 3000);
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+        if (msg.type === 'state' && msg.data.config.autoPickupPaused) {
+          clearTimeout(timeout);
+          resolve(msg.data);
+        }
+      });
+    });
+
+    const pauseRes = await fetch(`${baseUrl}/api/pickup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paused: true }),
+    });
+    assert.equal(pauseRes.status, 200);
+    const pauseBody = (await pauseRes.json()) as {
+      ok: boolean;
+      autoPickupPaused: boolean;
+      config: { autoPickupPaused: boolean };
+    };
+    assert.equal(pauseBody.ok, true);
+    assert.equal(pauseBody.autoPickupPaused, true);
+    assert.equal(pauseBody.config.autoPickupPaused, true);
+    const broadcasted = await pausedBroadcast;
+    assert.equal(broadcasted.config.autoPickupPaused, true);
+    ws.close();
+
+    // Creating a card in TODO while paused must NOT auto-pick it up
+    const todoCreateRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Wait in TODO while paused', column: 'todo' }),
+    });
+    assert.equal(todoCreateRes.status, 201);
+    const todoCard = (await todoCreateRes.json()) as { id: string; agentStatus: string };
+    assert.equal(todoCard.agentStatus, 'idle');
+
+    // Manual run still works while paused
+    const manualCreateRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Manual fix while paused', column: 'pr_review' }),
+    });
+    const manualCard = (await manualCreateRes.json()) as { id: string };
+    const manualRunRes = await fetch(`${baseUrl}/api/cards/${manualCard.id}/run`, {
+      method: 'POST',
+    });
+    assert.equal(manualRunRes.status, 202);
+
+    // Wait > autoPickDelaySec (1s) and verify the TODO card is still waiting in TODO
+    await new Promise((r) => setTimeout(r, 1300));
+    const midState = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+    const stillTodo = midState.cards.find((c) => c.id === todoCard.id);
+    assert.equal(stillTodo?.column, 'todo');
+    assert.equal(stillTodo?.agentStatus, 'idle');
+    const finishedManual = midState.cards.find((c) => c.id === manualCard.id);
+    assert.equal(finishedManual?.column, 'pr_review');
+    assert.equal(finishedManual?.agentStatus, 'idle');
+    assert.ok((finishedManual?.comments.length ?? 0) >= 2);
+
+    // Resume via POST /api/pickup (toggle with empty body -> false) and verify waiting TODO card gets picked up
+    const resumeRes = await fetch(`${baseUrl}/api/pickup`, { method: 'POST' });
+    assert.equal(resumeRes.status, 200);
+    const resumeBody = (await resumeRes.json()) as {
+      ok: boolean;
+      autoPickupPaused: boolean;
+      scheduledCardIds: string[];
+    };
+    assert.equal(resumeBody.ok, true);
+    assert.equal(resumeBody.autoPickupPaused, false);
+    assert.ok(resumeBody.scheduledCardIds.includes(todoCard.id));
+
+    const deadline = Date.now() + 5000;
+    let resumedCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < deadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      resumedCard = s.cards.find((c) => c.id === todoCard.id);
+      if (resumedCard?.column === 'pr_review') break;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    assert.equal(resumedCard?.column, 'pr_review');
+    assert.equal(resumedCard?.agentStatus, 'idle');
+
+    // Also verify PUT /api/config can pause and resume cleanly
+    const cfgPauseRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoPickupPaused: true }),
+    });
+    assert.equal(cfgPauseRes.status, 200);
+    assert.equal(((await cfgPauseRes.json()) as { autoPickupPaused: boolean }).autoPickupPaused, true);
+
+    const cfgResumeRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoPickupPaused: false }),
+    });
+    assert.equal(cfgResumeRes.status, 200);
+    assert.equal(((await cfgResumeRes.json()) as { autoPickupPaused: boolean }).autoPickupPaused, false);
   });
 });
