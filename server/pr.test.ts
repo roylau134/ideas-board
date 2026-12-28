@@ -1,5 +1,5 @@
 /**
- * System Diagram (PR Link Resolution, Refresh Merge & Store Persistence)
+ * System Diagram (PR Link Resolution, Card PR Badge, Refresh Merge & Store Persistence)
  *
  *   [Agent Output / Comments / User Pin]
  *                   |
@@ -9,26 +9,27 @@
  *          2. Latest explicit `PR_URL: <url>` in any comment
  *          3. Latest bare PR URL in agent comments (ignores bare user URLs)
  *                   |
- *          +--------+--------+
- *          |                 |
- *          v                 v
- *   Store (server/store.ts)  mergeBoardState (src/pr.ts)
- *   - load(): hydrates       - ignores stale out-of-order snapshots
- *     missing prUrl          - recovers missing prUrl from comments
- *   - updateCard(): never    - preserves prUrl on same-timestamp refresh
- *     wipes on undefined     - honors explicit clear when updatedAt advances
- *   - persists JSON on disk
+ *          +--------+--------+------------------+
+ *          |                 |                  |
+ *          v                 v                  v
+ *   Store (server/store.ts)  mergeBoardState    getCardPrBadge (src/pr.ts)
+ *   - load(): hydrates       - ignores stale    - builds direct-check card
+ *     missing prUrl            snapshots          badge (href, label, title,
+ *   - updateCard(): never    - recovers prUrl     ariaLabel, isGithub)
+ *     wipes on undefined     - preserves
+ *   - persists JSON on disk    syncStatus
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import type { BoardState, Card } from '../src/types.js';
+import type { BoardState, Card, SyncStatus } from '../src/types.js';
 import {
   extractExplicitPrUrl,
   extractPrUrlFromText,
   formatPrLabel,
+  getCardPrBadge,
   mergeBoardState,
   normalizePrUrl,
   parseGithubPrUrl,
@@ -164,6 +165,42 @@ describe('PR URL parsing, normalization, and formatting', () => {
     });
     assert.equal(resolveCardPrUrl(withUserBareOnly), undefined);
   });
+
+  it('builds a direct-check card PR badge from card.prUrl or comment fallback across providers', () => {
+    const githubCard = makeCard({
+      prUrl: 'https://github.com/roylau134/ideas-board/pull/10/files',
+    });
+    assert.deepEqual(getCardPrBadge(githubCard), {
+      href: 'https://github.com/roylau134/ideas-board/pull/10',
+      label: 'PR #10',
+      title: 'Check PR #10 — https://github.com/roylau134/ideas-board/pull/10',
+      ariaLabel: 'Check PR #10 in new tab',
+      isGithub: true,
+    });
+
+    const commentRecoveredCard = makeCard({
+      column: 'done',
+      prUrl: undefined,
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'Opened merge request\nPR_URL: https://gitlab.com/acme/app/-/merge_requests/22',
+          createdAt: '2026-12-28T02:01:00.000Z',
+        },
+      ],
+    });
+    assert.deepEqual(getCardPrBadge(commentRecoveredCard), {
+      href: 'https://gitlab.com/acme/app/-/merge_requests/22',
+      label: 'MR !22',
+      title: 'Check MR !22 — https://gitlab.com/acme/app/-/merge_requests/22',
+      ariaLabel: 'Check MR !22 in new tab',
+      isGithub: false,
+    });
+
+    const noPrCard = makeCard({ prUrl: undefined, comments: [] });
+    assert.equal(getCardPrBadge(noPrCard), null);
+  });
 });
 
 describe('mergeBoardState across refreshes', () => {
@@ -240,6 +277,31 @@ describe('mergeBoardState across refreshes', () => {
 
     const merged = mergeBoardState(prev, next);
     assert.equal(merged.cards[0]?.prUrl, undefined);
+  });
+
+  it('preserves syncStatus across board state merges', () => {
+    const syncStatus: SyncStatus = {
+      enabled: true,
+      intervalMs: 5000,
+      status: 'ok',
+      inFlight: false,
+      lastStartedAt: '2026-12-28T02:05:00.000Z',
+      lastCompletedAt: '2026-12-28T02:05:00.200Z',
+      nextSyncAt: '2026-12-28T02:05:05.200Z',
+      checkedRepos: 1,
+      trackedPrCards: 1,
+      untrackedPrReviewCards: 0,
+      lastMergedCount: 0,
+      lastMergedCardIds: [],
+      errors: [],
+    };
+    const prev: BoardState = { ...makeState([makeCard()]), syncStatus };
+    const nextWithoutSync = makeState([makeCard()]);
+    assert.deepEqual(mergeBoardState(prev, nextWithoutSync).syncStatus, syncStatus);
+
+    const nextSync: SyncStatus = { ...syncStatus, trackedPrCards: 2 };
+    const nextWithSync: BoardState = { ...makeState([makeCard()]), syncStatus: nextSync };
+    assert.deepEqual(mergeBoardState(prev, nextWithSync).syncStatus, nextSync);
   });
 });
 

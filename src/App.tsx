@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckCircle2,
   ExternalLink,
   FolderGit2,
   GitMerge,
   GitPullRequest,
+  Link2,
   MessageSquare,
+  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -14,7 +18,17 @@ import {
   X,
 } from 'lucide-react';
 import { formatLogTimestamp } from './date';
-import { formatPrLabel, mergeBoardState, normalizePrUrl, resolveCardPrUrl } from './pr';
+import {
+  formatPrLabel,
+  getCardPrBadge,
+  mergeBoardState,
+  normalizePrUrl,
+  resolveCardPrUrl,
+} from './pr';
+import {
+  computeRefreshDisplayState,
+  isCardMissingPrLink,
+} from './refreshState';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   BoardState,
@@ -24,7 +38,10 @@ import {
   ColumnId,
   DEFAULT_NEW_CARD_COLUMN,
   RepoConfig,
+  SyncStatus,
 } from './types';
+
+const MIN_REFRESH_PULSE_MS = 350;
 
 export default function App() {
   const [state, setState] = useState<BoardState>({
@@ -32,8 +49,17 @@ export default function App() {
     cards: [],
   });
   const [connected, setConnected] = useState(false);
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(
+    () => Date.now() + AUTO_REFRESH_INTERVAL_MS,
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [lastFetchError, setLastFetchError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [recentSyncNotice, setRecentSyncNotice] = useState<string | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
@@ -49,48 +75,128 @@ export default function App() {
     setLastUpdatedAt(new Date());
   }, []);
 
+  const lastMergedNoticeKeyRef = useRef<string | null>(null);
+  const refreshPulseTimerRef = useRef<number | undefined>(undefined);
+
+  const applySyncStatus = useCallback((next: SyncStatus | undefined) => {
+    if (!next) return;
+    setSyncStatus(next);
+    if (next.lastMergedCount > 0 && next.lastCompletedAt) {
+      const key = `${next.lastCompletedAt}:${next.lastMergedCardIds.join(',')}`;
+      if (lastMergedNoticeKeyRef.current !== key) {
+        lastMergedNoticeKeyRef.current = key;
+        setRecentSyncNotice(
+          `Auto-synced: moved ${next.lastMergedCount} merged PR${next.lastMergedCount === 1 ? '' : 's'} to Done.`,
+        );
+      }
+    }
+  }, []);
+
+  const endRefreshPulse = useCallback((startedAt: number) => {
+    const elapsed = Date.now() - startedAt;
+    const remaining = Math.max(0, MIN_REFRESH_PULSE_MS - elapsed);
+    if (refreshPulseTimerRef.current !== undefined) {
+      window.clearTimeout(refreshPulseTimerRef.current);
+    }
+    if (remaining === 0) {
+      setIsRefreshing(false);
+    } else {
+      refreshPulseTimerRef.current = window.setTimeout(() => {
+        setIsRefreshing(false);
+        refreshPulseTimerRef.current = undefined;
+      }, remaining);
+    }
+  }, []);
+
   const fetchState = useCallback(async () => {
     const requestVersion = stateVersionRef.current;
+    const startedAt = Date.now();
+    setIsRefreshing(true);
     try {
       const res = await fetch('/api/state');
-      if (!res.ok) return;
+      if (!res.ok) {
+        setLastFetchError(`Server responded with ${res.status}`);
+        return;
+      }
       const data = (await res.json()) as BoardState;
       if (requestVersion !== stateVersionRef.current) return;
       setState((prev) => mergeBoardState(prev, data));
+      applySyncStatus(data.syncStatus);
       setLastUpdatedAt(new Date());
+      setLastFetchError(null);
     } catch (err) {
       console.error(err);
+      setLastFetchError(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      endRefreshPulse(startedAt);
+      if (autoRefreshEnabled) {
+        setNextRefreshAt(Date.now() + AUTO_REFRESH_INTERVAL_MS);
+      }
     }
-  }, []);
+  }, [applySyncStatus, autoRefreshEnabled, endRefreshPulse]);
 
   const syncNow = useCallback(async () => {
+    const startedAt = Date.now();
     setSyncing(true);
+    setIsRefreshing(true);
     try {
       const res = await fetch('/api/sync', { method: 'POST' });
-      if (!res.ok) return;
-      const payload = (await res.json()) as { state?: BoardState };
+      if (!res.ok) {
+        setLastFetchError(`Sync failed (${res.status})`);
+        return;
+      }
+      const payload = (await res.json()) as { state?: BoardState; syncStatus?: SyncStatus };
       if (payload.state) {
         stateVersionRef.current += 1;
         setState((prev) => mergeBoardState(prev, payload.state!));
+        applySyncStatus(payload.syncStatus ?? payload.state.syncStatus);
+      } else {
+        applySyncStatus(payload.syncStatus);
       }
       setLastUpdatedAt(new Date());
+      setLastFetchError(null);
     } catch (err) {
       console.error(err);
+      setLastFetchError(err instanceof Error ? err.message : 'Sync request failed');
     } finally {
       setSyncing(false);
+      endRefreshPulse(startedAt);
+      if (autoRefreshEnabled) {
+        setNextRefreshAt(Date.now() + AUTO_REFRESH_INTERVAL_MS);
+      }
     }
+  }, [applySyncStatus, autoRefreshEnabled, endRefreshPulse]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshPulseTimerRef.current !== undefined) {
+        window.clearTimeout(refreshPulseTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
-    let disposed = false;
-    let ws: WebSocket | null = null;
-    let reconnectTimer: number | undefined;
+    if (!recentSyncNotice) return;
+    const timer = window.setTimeout(() => setRecentSyncNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [recentSyncNotice]);
 
+  useEffect(() => {
+    if (!autoRefreshEnabled) {
+      setNextRefreshAt(null);
+      return;
+    }
+
+    setNextRefreshAt(Date.now() + AUTO_REFRESH_INTERVAL_MS);
     void fetchState();
 
     const pollTimer = window.setInterval(() => {
       void fetchState();
     }, AUTO_REFRESH_INTERVAL_MS);
+
+    const tickTimer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 250);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -99,12 +205,27 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    return () => {
+      window.clearInterval(pollTimer);
+      window.clearInterval(tickTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [autoRefreshEnabled, fetchState]);
+
+  useEffect(() => {
+    let disposed = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | undefined;
+
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const connectWs = () => {
       if (disposed) return;
       ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
       ws.onopen = () => {
-        if (!disposed) setConnected(true);
+        if (!disposed) {
+          setConnected(true);
+          setLastFetchError(null);
+        }
       };
       ws.onclose = () => {
         if (disposed) return;
@@ -113,11 +234,20 @@ export default function App() {
       };
       ws.onmessage = (ev) => {
         if (disposed) return;
-        const msg = JSON.parse(ev.data) as { type: string; data: BoardState };
+        const msg = JSON.parse(ev.data) as
+          | { type: 'state'; data: BoardState }
+          | { type: 'sync'; data: SyncStatus };
         if (msg.type === 'state') {
           stateVersionRef.current += 1;
           setState((prev) => mergeBoardState(prev, msg.data));
+          applySyncStatus(msg.data.syncStatus);
           setLastUpdatedAt(new Date());
+          setLastFetchError(null);
+        } else if (msg.type === 'sync') {
+          applySyncStatus(msg.data);
+          if (!msg.data.inFlight && msg.data.lastCompletedAt) {
+            setLastUpdatedAt(new Date(msg.data.lastCompletedAt));
+          }
         }
       };
     };
@@ -125,14 +255,44 @@ export default function App() {
 
     return () => {
       disposed = true;
-      window.clearInterval(pollTimer);
       if (reconnectTimer !== undefined) {
         window.clearTimeout(reconnectTimer);
       }
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
       ws?.close();
     };
-  }, [fetchState]);
+  }, [applySyncStatus]);
+
+  const effectiveIntervalMs =
+    syncStatus && syncStatus.enabled && syncStatus.intervalMs > 0
+      ? syncStatus.intervalMs
+      : AUTO_REFRESH_INTERVAL_MS;
+
+  const refreshDisplay = useMemo(
+    () =>
+      computeRefreshDisplayState({
+        connected,
+        autoRefreshEnabled,
+        isRefreshing: isRefreshing || syncing,
+        lastUpdatedAt,
+        nextRefreshAt,
+        nowMs,
+        intervalMs: effectiveIntervalMs,
+        syncStatus,
+        lastFetchError,
+      }),
+    [
+      connected,
+      autoRefreshEnabled,
+      isRefreshing,
+      syncing,
+      lastUpdatedAt,
+      nextRefreshAt,
+      nowMs,
+      effectiveIntervalMs,
+      syncStatus,
+      lastFetchError,
+    ],
+  );
 
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
 
@@ -160,13 +320,41 @@ export default function App() {
           <span className={`badge ${connected ? '' : 'offline'}`}>
             {connected ? 'Live' : 'Disconnected'}
           </span>
-          <span
-            className="refresh-indicator"
-            title={`Auto-refreshes every ${AUTO_REFRESH_INTERVAL_MS / 1000}s`}
+          <div
+            className={`refresh-pill refresh-${refreshDisplay.phase}`}
+            title={refreshDisplay.tooltip}
+            role="status"
+            aria-live="polite"
           >
-            Auto {AUTO_REFRESH_INTERVAL_MS / 1000}s
-            {lastUpdatedAt ? ` · ${lastUpdatedAt.toLocaleTimeString()}` : ''}
-          </span>
+            <span className="refresh-pill-content">
+              {refreshDisplay.phase === 'syncing' ? (
+                <RefreshCw size={13} className="spin" />
+              ) : refreshDisplay.phase === 'error' || refreshDisplay.phase === 'offline' ? (
+                <AlertTriangle size={13} />
+              ) : refreshDisplay.phase === 'paused' ? (
+                <Pause size={13} />
+              ) : (
+                <span className="refresh-dot" />
+              )}
+              <span className="refresh-label">{refreshDisplay.label}</span>
+              <span className="refresh-detail">{refreshDisplay.detail}</span>
+              <button
+                type="button"
+                className="refresh-toggle-btn"
+                onClick={() => setAutoRefreshEnabled((prev) => !prev)}
+                title={autoRefreshEnabled ? 'Pause auto-refresh' : 'Resume auto-refresh'}
+                aria-label={autoRefreshEnabled ? 'Pause auto-refresh' : 'Resume auto-refresh'}
+              >
+                {autoRefreshEnabled ? <Pause size={11} /> : <Play size={11} />}
+              </button>
+            </span>
+            <span className="refresh-progress-track" aria-hidden="true">
+              <span
+                className="refresh-progress-fill"
+                style={{ width: `${refreshDisplay.progressPct}%` }}
+              />
+            </span>
+          </div>
           <button className="repo-pill" onClick={() => setShowSettings(true)}>
             <FolderGit2 size={15} />
             <span>{state.config.repoPath || 'Set local repo path...'}</span>
@@ -177,11 +365,11 @@ export default function App() {
           <button
             className="btn"
             onClick={() => void syncNow()}
-            disabled={syncing}
-            title="Refresh board and sync merged PRs"
+            disabled={syncing || syncStatus?.inFlight}
+            title="Refresh board and sync merged PRs now"
           >
-            <RefreshCw size={15} className={syncing ? 'spin' : ''} />
-            Refresh
+            <RefreshCw size={15} className={syncing || syncStatus?.inFlight ? 'spin' : ''} />
+            {syncing || syncStatus?.inFlight ? 'Syncing...' : 'Refresh'}
           </button>
           <button className="btn" onClick={() => setShowSettings(true)}>
             <Settings size={15} />
@@ -194,9 +382,49 @@ export default function App() {
         </div>
       </header>
 
+      {refreshDisplay.errorSummary && (
+        <div className="sync-banner sync-banner-error" role="alert">
+          <div className="sync-banner-text">
+            <AlertTriangle size={15} />
+            <span>
+              <strong>PR auto-sync error:</strong> {refreshDisplay.errorSummary}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void syncNow()}
+            disabled={syncing || syncStatus?.inFlight}
+          >
+            <RefreshCw size={13} className={syncing || syncStatus?.inFlight ? 'spin' : ''} />
+            Retry Sync
+          </button>
+        </div>
+      )}
+
+      {recentSyncNotice && (
+        <div className="sync-banner sync-banner-success" role="status">
+          <div className="sync-banner-text">
+            <CheckCircle2 size={15} />
+            <span>{recentSyncNotice}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setRecentSyncNotice(null)}
+            aria-label="Dismiss sync notice"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
       <main className="board">
         {COLUMNS.map((col) => {
           const cards = state.cards.filter((c) => c.column === col.id);
+          const untrackedCount =
+            col.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
+
           return (
             <section
               key={col.id}
@@ -211,11 +439,23 @@ export default function App() {
             >
               <div className="column-header" title={col.description}>
                 <span className="column-title">{col.title}</span>
-                <span className="column-count">{cards.length}</span>
+                <span className="column-header-meta">
+                  {untrackedCount > 0 && (
+                    <span
+                      className="column-warning-pill"
+                      title={`${untrackedCount} card${untrackedCount === 1 ? '' : 's'} missing a GitHub PR URL — link a PR so auto-refresh can move merged cards to Done`}
+                    >
+                      {untrackedCount} no PR
+                    </span>
+                  )}
+                  <span className="column-count">{cards.length}</span>
+                </span>
               </div>
               <div className="column-body">
                 {cards.map((card) => {
-                  const cardPrUrl = resolveCardPrUrl(card);
+                  const prBadge = getCardPrBadge(card);
+                  const missingPrLink = isCardMissingPrLink(card);
+
                   return (
                     <div
                       key={card.id}
@@ -225,23 +465,49 @@ export default function App() {
                       onClick={() => setSelectedCardId(card.id)}
                     >
                       <div className="card-title">{card.title}</div>
-                      {cardPrUrl && (
-                        <a
-                          className="card-pr-link"
-                          href={cardPrUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={cardPrUrl}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <GitPullRequest size={12} />
-                          <span>{formatPrLabel(cardPrUrl)}</span>
-                          <ExternalLink size={11} />
-                        </a>
-                      )}
+                      {prBadge ? (
+                        <div className="card-pr-row">
+                          <a
+                            className="card-pr-badge"
+                            href={prBadge.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={prBadge.title}
+                            aria-label={prBadge.ariaLabel}
+                            draggable={false}
+                            onClick={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onDragStart={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                            }}
+                          >
+                            <GitPullRequest size={12} />
+                            <span className="card-pr-badge-label">{prBadge.label}</span>
+                            <ExternalLink size={11} className="card-pr-badge-ext" />
+                          </a>
+                        </div>
+                      ) : missingPrLink ? (
+                        <div className="card-pr-row">
+                          <button
+                            type="button"
+                            className="card-pr-missing"
+                            title="No GitHub PR URL linked — click to attach a PR URL for merged PR auto-sync"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedCardId(card.id);
+                            }}
+                          >
+                            <Link2 size={11} />
+                            <span>No PR link</span>
+                          </button>
+                        </div>
+                      ) : null}
                       <div className="card-meta">
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <MessageSquare size={12} /> {card.comments.length}
+                        <span className="card-meta-left">
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <MessageSquare size={12} /> {card.comments.length}
+                          </span>
                         </span>
                         <span className="card-status-group">
                           {card.agentStatus !== 'idle' && (
@@ -438,6 +704,7 @@ function CardModal({
   onClose: () => void;
 }) {
   const [commentText, setCommentText] = useState('');
+  const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -476,8 +743,13 @@ function CardModal({
     e.preventDefault();
     const trimmed = prDraft.trim();
     if (!trimmed) {
-      const res = await updateField({ prUrl: null });
-      if (res.ok) setPrError(null);
+      setSavingPrUrl(true);
+      try {
+        const res = await updateField({ prUrl: null });
+        if (res.ok) setPrError(null);
+      } finally {
+        setSavingPrUrl(false);
+      }
       return;
     }
     const normalized = normalizePrUrl(trimmed);
@@ -485,11 +757,16 @@ function CardModal({
       setPrError('Enter a valid http(s) PR URL.');
       return;
     }
-    const res = await updateField({ prUrl: normalized });
-    if (res.ok) {
-      setPrError(null);
-    } else {
-      setPrError('Failed to save PR URL.');
+    setSavingPrUrl(true);
+    try {
+      const res = await updateField({ prUrl: normalized });
+      if (res.ok) {
+        setPrError(null);
+      } else {
+        setPrError('Failed to save PR URL.');
+      }
+    } finally {
+      setSavingPrUrl(false);
     }
   }
 
@@ -557,7 +834,7 @@ function CardModal({
           </div>
 
           <div className="field">
-            <label>Pull Request</label>
+            <label>Pull Request (tracked by auto-refresh for merge → Done)</label>
             {resolvedPrUrl && (
               <a
                 className="pr-banner"
@@ -583,11 +860,14 @@ function CardModal({
                   if (prError) setPrError(null);
                 }}
               />
-              <button type="submit" className="btn">Pin PR</button>
+              <button type="submit" className="btn" disabled={savingPrUrl}>
+                {savingPrUrl ? 'Saving...' : 'Pin PR'}
+              </button>
               {card.prUrl && (
                 <button
                   type="button"
                   className="btn"
+                  disabled={savingPrUrl}
                   onClick={() => void updateField({ prUrl: null })}
                 >
                   Clear

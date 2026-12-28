@@ -136,6 +136,27 @@ export function formatPrLabel(rawUrl: string): string {
   return 'View PR';
 }
 
+export interface CardPrBadge {
+  href: string;
+  label: string;
+  title: string;
+  ariaLabel: string;
+  isGithub: boolean;
+}
+
+export function getCardPrBadge(card: Pick<Card, 'prUrl' | 'comments'>): CardPrBadge | null {
+  const href = resolveCardPrUrl(card);
+  if (!href) return null;
+  const label = formatPrLabel(href);
+  return {
+    href,
+    label,
+    title: `Check ${label} — ${href}`,
+    ariaLabel: `Check ${label} in new tab`,
+    isGithub: parseGithubPrUrl(href) !== null,
+  };
+}
+
 export function mergeBoardState(prev: BoardState, next: BoardState): BoardState {
   const prevById = new Map(prev.cards.map((card) => [card.id, card]));
 
@@ -175,5 +196,10 @@ export function mergeBoardState(prev: BoardState, next: BoardState): BoardState 
   return {
     config: next.config,
     cards,
+    ...(next.syncStatus !== undefined
+      ? { syncStatus: next.syncStatus }
+      : prev.syncStatus !== undefined
+        ? { syncStatus: prev.syncStatus }
+        : {}),
   };
 }
