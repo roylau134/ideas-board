@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { computePickupDisplayState, countPickupCards } from '../src/pickupState.js';
+import { computePickupDisplayState, countPickupCards } from './pickup-state.js';
 
 describe('LLM auto-pickup display state helpers', () => {
   it('counts waiting TODO, Request AI Update, queued, and running cards accurately', () => {

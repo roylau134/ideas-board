@@ -7,8 +7,8 @@ import {
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
   isResolvingConflict,
-} from '../src/resolveConflict.js';
-import type { AgentProgress, Card } from '../src/types.js';
+} from './resolve-conflict.js';
+import type { AgentProgress, Card } from '../shared/types.js';
 
 function makeProgress(overrides: Partial<AgentProgress> = {}): AgentProgress {
   return {

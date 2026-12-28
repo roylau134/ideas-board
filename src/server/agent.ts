@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import { DEFAULT_HEARTBEAT_INTERVAL_MS, formatDuration } from '../src/progress.js';
-import type { AgentTaskMode, Card, RepoConfig } from '../src/types.js';
+import { DEFAULT_HEARTBEAT_INTERVAL_MS, formatDuration } from '../shared/progress.js';
+import type { AgentTaskMode, Card, RepoConfig } from '../shared/types.js';
 import { AgentProgressTracker, buildAgentInvocation } from './agent-progress.js';
 import { extractPrUrl } from './pr-sync.js';
 import { store } from './store.js';
@@ -497,8 +497,8 @@ export async function runAgentForCard(
       }
     };
 
-    child.stdout.on('data', (chunk: Buffer) => handleOutput('stdout', chunk));
-    child.stderr.on('data', (chunk: Buffer) => handleOutput('stderr', chunk));
+    child.stdout?.on('data', (chunk: Buffer) => handleOutput('stdout', chunk));
+    child.stderr?.on('data', (chunk: Buffer) => handleOutput('stderr', chunk));
 
     child.on('error', (err) => {
       if (finalized) return;

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../src/types.js';
-import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
+import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../shared/types.js';
+import { DEFAULT_NEW_CARD_COLUMN } from '../shared/types.js';
 
 const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
 

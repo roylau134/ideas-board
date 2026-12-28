@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it, mock } from 'node:test';
-import { canResolveConflict, DEFAULT_NEW_CARD_COLUMN, type ColumnId } from '../src/types.js';
+import { canResolveConflict, DEFAULT_NEW_CARD_COLUMN, type ColumnId } from '../shared/types.js';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-test-'));
 const dataFile = path.join(tempDir, 'state.json');

@@ -10,7 +10,7 @@ import {
   type PrReviewDecision,
   type SyncError,
   type SyncStatus,
-} from '../src/types.js';
+} from '../shared/types.js';
 import { store as defaultStore } from './store.js';
 
 const execFileAsync = promisify(execFile);

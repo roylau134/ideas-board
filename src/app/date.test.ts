@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { formatLogTimestamp } from '../src/date.js';
+import { formatLogTimestamp } from './date.js';
 
 describe('formatLogTimestamp', () => {
   const locale = 'en-US';

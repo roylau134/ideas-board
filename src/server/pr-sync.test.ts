@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
-import { AUTO_REFRESH_INTERVAL_MS, type Card } from '../src/types.js';
+import { AUTO_REFRESH_INTERVAL_MS, type Card } from '../shared/types.js';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-pr-sync-test-'));
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');

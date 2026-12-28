@@ -1,4 +1,4 @@
-import type { Card } from './types.js';
+import type { Card } from '../shared/types.js';
 
 export interface PickupCardCounts {
   todoIdleCount: number;

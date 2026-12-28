@@ -26,6 +26,16 @@ npm run test:e2e  # Build UI & run Playwright browser E2E tests
 npm run test:all  # Run all unit, API, and browser E2E tests
 ```
 
+## Project Structure
+
+```text
+src/
+├── app/       # React frontend (main.tsx, App.tsx, styles, UI state helpers, colocated *.test.ts)
+├── server/    # Node HTTP + WebSocket server (server.ts, store, agent, pr-sync, colocated *.test.ts)
+└── shared/    # Shared domain types and progress helpers (types.ts, progress.ts, progress.test.ts)
+e2e/           # Playwright browser end-to-end specs
+```
+
 ## Architecture
 
 See [docs/system-diagram.md](docs/system-diagram.md) for the system architecture, auto-refresh/PR sync state flow, live card progress telemetry pipeline, and test coverage map.

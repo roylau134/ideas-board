@@ -20,8 +20,8 @@ import {
   X,
 } from 'lucide-react';
 import { formatLogTimestamp } from './date';
-import { computePickupDisplayState } from './pickupState';
-import { formatBytes, getAgentProgressSummary } from './progress';
+import { computePickupDisplayState } from './pickup-state';
+import { formatBytes, getAgentProgressSummary } from '../shared/progress';
 import {
   type CardSyncFeedback,
   type CardSyncResultSummary,
@@ -32,7 +32,7 @@ import {
   getPrStatusBadge,
   hasPrConflict,
   isCardMissingPrLink,
-} from './refreshState';
+} from './refresh-state';
 import {
   getAgentTaskModeLabel,
   getCardResolveConflictButtonState,
@@ -40,7 +40,7 @@ import {
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
   isResolvingConflict,
-} from './resolveConflict';
+} from './resolve-conflict';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   BoardState,
@@ -51,7 +51,7 @@ import {
   PickupToggleResponse,
   RepoConfig,
   SyncStatus,
-} from './types';
+} from '../shared/types';
 
 const MIN_REFRESH_PULSE_MS = 350;
 

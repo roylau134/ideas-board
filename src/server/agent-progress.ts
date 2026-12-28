@@ -1,6 +1,6 @@
 import path from 'node:path';
-import type { AgentProgress, AgentProgressPhase, AgentTaskMode } from '../src/types.js';
-import { getAgentProgressSummary } from '../src/progress.js';
+import type { AgentProgress, AgentProgressPhase, AgentTaskMode } from '../shared/types.js';
+import { getAgentProgressSummary } from '../shared/progress.js';
 import { extractExplicitPrUrl, parseGithubPrUrl } from './pr-sync.js';
 
 const MAX_LOG_LENGTH = 8000;

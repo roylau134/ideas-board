@@ -9,8 +9,8 @@ import {
   hasPrConflict,
   isCardMissingPrLink,
   isPrConflicting,
-} from '../src/refreshState.js';
-import type { SyncStatus } from '../src/types.js';
+} from './refresh-state.js';
+import type { SyncStatus } from '../shared/types.js';
 
 function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
   return {
