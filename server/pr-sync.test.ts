@@ -12,8 +12,11 @@ const { store } = await import('./store.js');
 const {
   countPrTracking,
   createSyncScheduler,
+  extractBranchNames,
+  extractMergedPrNumbersFromGitLog,
   extractPrUrl,
   parseGithubPrUrl,
+  parseGithubRemoteUrl,
   syncMergedPrs,
   SyncStateTracker,
 } = await import('./pr-sync.js');
@@ -233,6 +236,181 @@ describe('PR merge sync helpers', () => {
     assert.deepEqual(result.mergedCardIds, [tracked.id]);
     assert.equal(result.trackedPrCards, 1);
     assert.equal(result.untrackedPrReviewCards, 1);
+  });
+
+  it('parses GitHub HTTPS/SSH remote URLs and extracts merged PR numbers from git log', () => {
+    assert.equal(
+      parseGithubRemoteUrl('https://github.com/roylau134/ideas-board.git'),
+      'roylau134/ideas-board',
+    );
+    assert.equal(
+      parseGithubRemoteUrl('git@github.com:roylau134/ideas-board.git'),
+      'roylau134/ideas-board',
+    );
+    assert.equal(parseGithubRemoteUrl('https://gitlab.com/acme/repo.git'), null);
+
+    const log = [
+      'feat: add live logs (#11)',
+      'Merge pull request #9 from roylau134/feat/auto-refresh-state',
+      'chore: unrelated commit',
+    ].join('\n');
+    const merged = extractMergedPrNumbersFromGitLog(log);
+    assert.deepEqual(Array.from(merged).sort((a, b) => a - b), [9, 11]);
+  });
+
+  it('discovers PR URLs from shorthand PR #N mentions and exact branch mentions in agent comments', async () => {
+    const shorthandCard = createTestCard({ column: 'pr_review' });
+    store.addComment(shorthandCard.id, 'agent', 'Opened PR #44 for review.');
+
+    const branchCard = createTestCard({ column: 'pr_review' });
+    store.addComment(
+      branchCard.id,
+      'agent',
+      'Implemented on branch `feat/auto-move-pr` and pushed.',
+    );
+
+    assert.equal(
+      extractPrUrl(store.getCard(shorthandCard.id)!, 'acme/ideas-board'),
+      'https://github.com/acme/ideas-board/pull/44',
+    );
+    assert.deepEqual(extractBranchNames(store.getCard(branchCard.id)!), ['feat/auto-move-pr']);
+
+    store.updateConfig({ repoPath: tempDir });
+    const result = await syncMergedPrs({
+      store,
+      detectDefaultRepo: async () => 'acme/ideas-board',
+      fetchPrStates: async () =>
+        new Map([
+          [44, { number: 44, state: 'merged', headRefName: 'feat/shorthand' }],
+          [45, { number: 45, state: 'merged', headRefName: 'feat/auto-move-pr' }],
+        ]),
+    });
+
+    assert.deepEqual(
+      result.mergedCardIds.sort(),
+      [shorthandCard.id, branchCard.id].sort(),
+    );
+    assert.equal(store.getCard(shorthandCard.id)?.column, 'done');
+    assert.equal(
+      store.getCard(shorthandCard.id)?.prUrl,
+      'https://github.com/acme/ideas-board/pull/44',
+    );
+    assert.equal(store.getCard(branchCard.id)?.column, 'done');
+    assert.equal(
+      store.getCard(branchCard.id)?.prUrl,
+      'https://github.com/acme/ideas-board/pull/45',
+    );
+  });
+
+  it('auto-moves closed unmerged PRs to triage once without fighting manual moves and persists open PR status', async () => {
+    const closedCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/app/pull/60',
+    });
+    const conflictCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/app/pull/61',
+    });
+
+    const first = await syncMergedPrs({
+      store,
+      fetchPrStates: async () =>
+        new Map([
+          [60, { number: 60, state: 'closed', headRefName: 'feat/closed' }],
+          [
+            61,
+            {
+              number: 61,
+              state: 'open',
+              mergeable: 'conflicting',
+              reviewDecision: 'changes_requested',
+              headRefName: 'feat/conflict',
+            },
+          ],
+        ]),
+    });
+
+    assert.deepEqual(first.closedCardIds, [closedCard.id]);
+    assert.deepEqual(first.statusUpdatedCardIds, [conflictCard.id]);
+    assert.equal(store.getCard(closedCard.id)?.column, 'triage');
+    assert.equal(store.getCard(closedCard.id)?.prStatus?.state, 'closed');
+    assert.match(store.getCard(closedCard.id)?.comments.at(-1)?.text ?? '', /closed without merging/);
+
+    assert.equal(store.getCard(conflictCard.id)?.column, 'pr_review');
+    assert.equal(store.getCard(conflictCard.id)?.prStatus?.mergeable, 'conflicting');
+    assert.equal(store.getCard(conflictCard.id)?.prStatus?.reviewDecision, 'changes_requested');
+
+    // User manually moves closed card back to pr_review; sync must not fight them for the same closed PR.
+    store.updateCard(closedCard.id, { column: 'pr_review' });
+    const second = await syncMergedPrs({
+      store,
+      fetchPrStates: async () =>
+        new Map([
+          [60, { number: 60, state: 'closed', headRefName: 'feat/closed' }],
+          [
+            61,
+            {
+              number: 61,
+              state: 'open',
+              mergeable: 'conflicting',
+              reviewDecision: 'changes_requested',
+              headRefName: 'feat/conflict',
+            },
+          ],
+        ]),
+    });
+
+    assert.deepEqual(second.closedCardIds, []);
+    assert.equal(store.getCard(closedCard.id)?.column, 'pr_review');
+
+    // Replacing prUrl with a different PR clears stale prStatus until next sync.
+    store.updateCard(conflictCard.id, { prUrl: 'https://github.com/acme/app/pull/62' });
+    assert.equal(store.getCard(conflictCard.id)?.prStatus, undefined);
+  });
+
+  it('falls back to local git log merged PR detection when gh fails and still moves merged cards', async () => {
+    const stuckCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/ideas-board/pull/11',
+    });
+
+    const result = await syncMergedPrs({
+      store,
+      fetchPrStates: async () => {
+        throw new Error('gh not authenticated');
+      },
+      fetchLocalMerged: async () => new Set([11]),
+    });
+
+    assert.equal(result.errors.length, 1);
+    assert.match(result.errors[0].message, /gh not authenticated/);
+    assert.deepEqual(result.mergedCardIds, [stuckCard.id]);
+    assert.equal(store.getCard(stuckCard.id)?.column, 'done');
+  });
+
+  it('supports single-card targeted sync via cardId option without affecting other cards', async () => {
+    const targetCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/app/pull/81',
+    });
+    const otherCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/app/pull/82',
+    });
+
+    const result = await syncMergedPrs({
+      store,
+      cardId: targetCard.id,
+      fetchPrStates: async () =>
+        new Map([
+          [81, { number: 81, state: 'merged' }],
+          [82, { number: 82, state: 'merged' }],
+        ]),
+    });
+
+    assert.deepEqual(result.mergedCardIds, [targetCard.id]);
+    assert.equal(store.getCard(targetCard.id)?.column, 'done');
+    assert.equal(store.getCard(otherCard.id)?.column, 'pr_review');
   });
 });
 

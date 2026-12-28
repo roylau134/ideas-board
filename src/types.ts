@@ -60,12 +60,28 @@ export interface AgentProgress {
   finishedAt?: string;
 }
 
+export type PrLifecycleState = 'open' | 'draft' | 'merged' | 'closed';
+
+export type PrMergeability = 'mergeable' | 'conflicting' | 'unknown';
+
+export type PrReviewDecision = 'approved' | 'changes_requested' | 'review_required' | 'none';
+
+export interface CardPrStatus {
+  number: number;
+  state: PrLifecycleState;
+  mergeable?: PrMergeability;
+  reviewDecision?: PrReviewDecision;
+  headRefName?: string;
+  checkedAt: string;
+}
+
 export interface Card {
   id: string;
   title: string;
   description: string;
   column: ColumnId;
   prUrl?: string;
+  prStatus?: CardPrStatus;
   agentStatus: 'idle' | 'queued' | 'running' | 'error';
   agentProgress?: AgentProgress;
   comments: Comment[];
@@ -119,6 +135,10 @@ export interface SyncStatus {
   untrackedPrReviewCards: number;
   lastMergedCount: number;
   lastMergedCardIds: string[];
+  lastClosedCount?: number;
+  lastClosedCardIds?: string[];
+  lastDiscoveredCount?: number;
+  lastStatusUpdatedCount?: number;
   errors: SyncError[];
 }
 

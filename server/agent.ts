@@ -13,6 +13,12 @@ const stoppedCards = new Map<string, string>();
 
 const DEFAULT_FORCE_KILL_MS = 2000;
 
+let onCardReadyForReviewHook: ((cardId: string) => void) | null = null;
+
+export function setOnCardReadyForReview(hook: ((cardId: string) => void) | null): void {
+  onCardReadyForReviewHook = hook;
+}
+
 function signalProcess(child: ChildProcess, signal: NodeJS.Signals): void {
   if (process.platform !== 'win32' && child.pid) {
     try {
@@ -105,11 +111,11 @@ function getStartActionLabel(mode: AgentTaskMode): string {
 function getInstruction(mode: AgentTaskMode): string {
   switch (mode) {
     case 'resolve_conflict':
-      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, and stop once the PR has no conflicts and is ready for review.';
+      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
     case 'update':
-      return 'Instruction: Apply the requested updates to the existing PR/branch and stop once the PR is updated and ready for review.';
+      return 'Instruction: Apply the requested updates to the existing PR/branch, push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
     case 'implement':
-      return 'Instruction: Implement this task on a branch, prepare/open a PR, and stop once the PR is ready for review.';
+      return 'Instruction: Implement this task on a branch, prepare/open a PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
   }
 }
 
@@ -378,7 +384,18 @@ export async function runAgentForCard(
     const handleOutput = (source: 'stdout' | 'stderr', chunk: Buffer) => {
       if (finalized) return;
       const { updated } = tracker.onChunk(source, chunk);
-      if (updated && store.getCard(cardId)) {
+      const current = store.getCard(cardId);
+      if (!current) return;
+
+      const detectedExplicitPrUrl = tracker.getDetectedExplicitPrUrl();
+      const detectedPrUrl = tracker.getDetectedPrUrl();
+      if (detectedExplicitPrUrl && current.prUrl !== detectedExplicitPrUrl) {
+        store.updateCard(cardId, { prUrl: detectedExplicitPrUrl });
+      } else if (detectedPrUrl && !current.prUrl) {
+        store.updateCard(cardId, { prUrl: detectedPrUrl });
+      }
+
+      if (updated) {
         store.updateCardProgress(
           cardId,
           progressComment?.id,
@@ -434,44 +451,86 @@ export async function runAgentForCard(
       cleanup();
       const stopReason = stoppedCards.get(cardId);
       stoppedCards.delete(cardId);
-      if (!store.getCard(cardId)) {
+      const latestCard = store.getCard(cardId);
+      if (!latestCard) {
         resolve();
         return;
       }
       const elapsedLabel = formatDuration(Date.now() - startedAtMs);
       if (stopReason) {
         tracker.finalize('stopped', `${stopReason} (${elapsedLabel})`);
+        const resolvedPrUrl =
+          tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
         store.updateCardProgress(
           cardId,
           progressComment?.id,
           tracker.getCommentText(),
           tracker.getSnapshot(),
         );
-        store.updateCard(cardId, { agentStatus: 'idle' });
+        store.updateCard(cardId, {
+          agentStatus: 'idle',
+          ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+        });
         store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
       } else if (code === 0) {
-        tracker.finalize('completed', `Finished cleanly in ${elapsedLabel}`);
-        store.updateCardProgress(
-          cardId,
-          progressComment?.id,
-          tracker.getCommentText(),
-          tracker.getSnapshot(),
-        );
-        store.updateCard(cardId, { column: 'pr_review', agentStatus: 'idle' });
-        const doneMessage =
-          mode === 'resolve_conflict'
-            ? `✅ Merge conflicts resolved (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`
-            : `✅ Agent finished (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`;
-        store.addComment(cardId, 'agent', doneMessage);
+        tracker.flush();
+        const detectedExplicit = tracker.getDetectedExplicitPrUrl();
+        const detectedAny = tracker.getDetectedPrUrl();
+        const resolvedPrUrl = detectedExplicit ?? latestCard.prUrl ?? detectedAny;
+
+        if (tracker.hasHeadlessPermissionDenial() && !detectedAny) {
+          tracker.finalize(
+            'error',
+            `Blocked by headless tool permission denial (${elapsedLabel})`,
+          );
+          store.updateCardProgress(
+            cardId,
+            progressComment?.id,
+            tracker.getCommentText(),
+            tracker.getSnapshot(),
+          );
+          store.updateCard(cardId, { agentStatus: 'error' });
+          store.addComment(
+            cardId,
+            'agent',
+            `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
+          );
+        } else {
+          tracker.finalize('completed', `Finished cleanly in ${elapsedLabel}`);
+          store.updateCardProgress(
+            cardId,
+            progressComment?.id,
+            tracker.getCommentText(),
+            tracker.getSnapshot(),
+          );
+          store.updateCard(cardId, {
+            column: 'pr_review',
+            agentStatus: 'idle',
+            ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+          });
+          const doneMessage =
+            mode === 'resolve_conflict'
+              ? `✅ Merge conflicts resolved (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.${resolvedPrUrl ? ` (${resolvedPrUrl})` : ''}`
+              : resolvedPrUrl
+                ? `✅ Agent finished (exit 0) in ${elapsedLabel}. PR ready for review: ${resolvedPrUrl}`
+                : `✅ Agent finished (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`;
+          store.addComment(cardId, 'agent', doneMessage);
+          onCardReadyForReviewHook?.(cardId);
+        }
       } else {
         tracker.finalize('error', `Exited with code ${code} after ${elapsedLabel}`);
+        const resolvedPrUrl =
+          tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
         store.updateCardProgress(
           cardId,
           progressComment?.id,
           tracker.getCommentText(),
           tracker.getSnapshot(),
         );
-        store.updateCard(cardId, { agentStatus: 'error' });
+        store.updateCard(cardId, {
+          agentStatus: 'error',
+          ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+        });
         store.addComment(
           cardId,
           'agent',
