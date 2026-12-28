@@ -1,0 +1,387 @@
+import { useEffect, useRef, useState } from 'react';
+import { Ban, RefreshCw, X } from 'lucide-react';
+import { getAgentProgressSummary } from '../../shared/progress';
+import {
+  COLUMNS,
+  isTerminalColumn,
+  type Card,
+  type ColumnId,
+  type SyncStatus,
+} from '../../shared/types';
+import {
+  formatCardSyncFeedback,
+  hasPrConflict,
+  type CardSyncFeedback,
+  type CardSyncResultSummary,
+} from '../pr-status';
+import {
+  getCardStatusBadge,
+  getResolveConflictButtonState,
+  getResolveConflictFeedbackState,
+  isResolvingConflict,
+} from '../resolve-conflict';
+import { AgentProgressPanel } from './AgentProgressPanel';
+import { CardCommentsSection } from './CardCommentsSection';
+import { CardModalFooter } from './CardModalFooter';
+import { CardPrSection } from './CardPrSection';
+
+interface CardModalProps {
+  card: Card;
+  onCardUpdated: (updated: Card) => void;
+  onSyncStatusUpdated: (next: SyncStatus | undefined) => void;
+  onClose: () => void;
+}
+
+export function CardModal({
+  card,
+  onCardUpdated,
+  onSyncStatusUpdated,
+  onClose,
+}: CardModalProps) {
+  const [commentText, setCommentText] = useState('');
+  const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
+  const [savingPrUrl, setSavingPrUrl] = useState(false);
+  const [checkingPrStatus, setCheckingPrStatus] = useState(false);
+  const [prSyncFeedback, setPrSyncFeedback] = useState<CardSyncFeedback | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const [awaitingResolvePickup, setAwaitingResolvePickup] = useState(false);
+  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(() =>
+    isResolvingConflict(card),
+  );
+  const [startingRun, setStartingRun] = useState(false);
+  const [stoppingAgent, setStoppingAgent] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const commentsRef = useRef<HTMLDivElement | null>(null);
+  const stepsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setActionError(null);
+    setPrSyncFeedback(null);
+    setCheckingPrStatus(false);
+    setResolving(false);
+    setAwaitingResolvePickup(false);
+    setResolveTriggeredInSession(isResolvingConflict(card));
+    setStartingRun(false);
+    setStoppingAgent(false);
+  }, [card.id]);
+
+  useEffect(() => {
+    if (isResolvingConflict(card)) {
+      setResolveTriggeredInSession(true);
+    }
+    if (card.agentStatus !== 'running' && card.agentStatus !== 'queued') {
+      setStoppingAgent(false);
+    }
+  }, [card]);
+
+  useEffect(() => {
+    if (!awaitingResolvePickup) return;
+    const reachedTerminalConflictState =
+      card.agentProgress?.mode === 'resolve_conflict' &&
+      (card.agentProgress.phase === 'completed' ||
+        card.agentProgress.phase === 'stopped' ||
+        card.agentProgress.phase === 'error');
+    if (
+      isResolvingConflict(card) ||
+      card.agentStatus === 'running' ||
+      card.agentStatus === 'error' ||
+      reachedTerminalConflictState
+    ) {
+      setAwaitingResolvePickup(false);
+    }
+  }, [awaitingResolvePickup, card]);
+
+  useEffect(() => {
+    setPrUrlDraft(card.prUrl ?? '');
+  }, [card.id, card.prUrl]);
+
+  useEffect(() => {
+    const intervalMs = card.agentStatus === 'running' ? 1000 : 60_000;
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [card.agentStatus]);
+
+  useEffect(() => {
+    if (card.agentStatus !== 'running') return;
+    if (commentsRef.current) {
+      commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
+    }
+    if (stepsRef.current) {
+      stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
+    }
+  }, [card.agentStatus, card.updatedAt, card.comments.length]);
+
+  const progressSummary = card.agentProgress
+    ? getAgentProgressSummary(card.agentProgress, card.agentStatus, now.getTime())
+    : null;
+
+  const resolvingNow = isResolvingConflict(card);
+  const headerStatusBadge = getCardStatusBadge(card, {
+    resolvingStarting: resolving || awaitingResolvePickup,
+  });
+  const resolveButton = getResolveConflictButtonState({
+    card,
+    isRequesting: resolving,
+    awaitingPickup: awaitingResolvePickup,
+  });
+  const resolveFeedback = getResolveConflictFeedbackState({
+    card,
+    isRequesting: resolving,
+    awaitingPickup: awaitingResolvePickup,
+    triggeredInSession: resolveTriggeredInSession,
+    actionError,
+    nowMs: now.getTime(),
+  });
+  const cardHasConflict = hasPrConflict(card);
+
+  async function updateField(patch: Partial<Card>) {
+    const res = await fetch(`/api/cards/${card.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      const updated = (await res.json()) as Card;
+      onCardUpdated(updated);
+    }
+  }
+
+  async function savePrUrl(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPrUrl(true);
+    setPrSyncFeedback(null);
+    try {
+      await updateField({ prUrl: prUrlDraft.trim() });
+    } finally {
+      setSavingPrUrl(false);
+    }
+  }
+
+  async function checkPrStatusNow() {
+    setActionError(null);
+    setPrSyncFeedback(null);
+    setCheckingPrStatus(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/sync`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as CardSyncResultSummary & {
+        error?: string;
+        card?: Card;
+        syncStatus?: SyncStatus;
+      };
+      if (!res.ok) {
+        const message = data.error ?? `Failed to check PR status (${res.status}).`;
+        setPrSyncFeedback({ tone: 'error', message });
+        return;
+      }
+      const nextCard = data.card ?? card;
+      if (data.card) {
+        onCardUpdated(data.card);
+      }
+      if (data.syncStatus) {
+        onSyncStatusUpdated(data.syncStatus);
+      }
+      setPrSyncFeedback(formatCardSyncFeedback(nextCard, data));
+    } catch {
+      setPrSyncFeedback({ tone: 'error', message: 'Failed to check PR status.' });
+    } finally {
+      setCheckingPrStatus(false);
+    }
+  }
+
+  async function addComment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    await fetch(`/api/cards/${card.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: commentText }),
+    });
+    setCommentText('');
+  }
+
+  async function runNow() {
+    setActionError(null);
+    setResolveTriggeredInSession(false);
+    setStartingRun(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; card?: Card };
+      if (data.card) {
+        onCardUpdated(data.card);
+      }
+      if (!res.ok) {
+        setActionError(data.error ?? `Failed to start agent (${res.status}).`);
+      }
+    } catch {
+      setActionError('Failed to start agent.');
+    } finally {
+      setStartingRun(false);
+    }
+  }
+
+  async function stopNow() {
+    setActionError(null);
+    setStoppingAgent(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/stop`, { method: 'POST' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to stop agent (${res.status}).`);
+        setStoppingAgent(false);
+      }
+    } catch {
+      setActionError('Failed to stop agent.');
+      setStoppingAgent(false);
+    }
+  }
+
+  async function resolveConflict() {
+    setActionError(null);
+    setResolving(true);
+    setResolveTriggeredInSession(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/resolve-conflict`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        card?: Card;
+      };
+      if (data.card) {
+        onCardUpdated(data.card);
+      }
+      if (!res.ok) {
+        setAwaitingResolvePickup(false);
+        setResolveTriggeredInSession(false);
+        setActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
+      } else if (!data.card || data.card.agentStatus !== 'running') {
+        setAwaitingResolvePickup(true);
+      }
+    } catch {
+      setAwaitingResolvePickup(false);
+      setResolveTriggeredInSession(false);
+      setActionError('Failed to start conflict resolution.');
+    } finally {
+      setResolving(false);
+    }
+  }
+
+  async function deleteCard() {
+    await fetch(`/api/cards/${card.id}`, { method: 'DELETE' });
+    onClose();
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div className="modal-header-title">
+            <strong>{card.title}</strong>
+            {headerStatusBadge && (
+              <span className={`status-pill status-${headerStatusBadge.variant}`}>
+                {headerStatusBadge.spinning && <RefreshCw size={10} className="spin" />}
+                {headerStatusBadge.label}
+              </span>
+            )}
+          </div>
+          <button type="button" className="btn" onClick={onClose} aria-label="Close card modal">
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <div className="field">
+            <label>Status Column</label>
+            <div className="status-select-row">
+              <select
+                className="select"
+                value={card.column}
+                onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
+              >
+                {COLUMNS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              {!isTerminalColumn(card.column) && (
+                <button
+                  type="button"
+                  className="btn btn-muted"
+                  onClick={() => void updateField({ column: 'cancelled' })}
+                  title="Mark this card as Cancelled so it will not move forward"
+                >
+                  <Ban size={14} />
+                  Cancel Card
+                </button>
+              )}
+            </div>
+            {card.column === 'cancelled' && (
+              <div className="cancelled-notice" role="status">
+                <Ban size={14} />
+                <span>
+                  This card is <strong>Cancelled</strong> and will not move forward. Change its status
+                  column above to reopen it.
+                </span>
+              </div>
+            )}
+          </div>
+
+          <CardPrSection
+            card={card}
+            prUrlDraft={prUrlDraft}
+            onChangePrUrlDraft={setPrUrlDraft}
+            savingPrUrl={savingPrUrl}
+            checkingPrStatus={checkingPrStatus}
+            prSyncFeedback={prSyncFeedback}
+            onSavePrUrl={savePrUrl}
+            onCheckPrStatus={() => void checkPrStatusNow()}
+          />
+
+          {card.description && (
+            <div className="field">
+              <label>Description</label>
+              <div className="comment">{card.description}</div>
+            </div>
+          )}
+
+          {card.agentProgress && progressSummary && (
+            <AgentProgressPanel
+              agentStatus={card.agentStatus}
+              progress={card.agentProgress}
+              summary={progressSummary}
+              stepsRef={stepsRef}
+            />
+          )}
+
+          <CardCommentsSection
+            comments={card.comments}
+            now={now}
+            commentsRef={commentsRef}
+            commentText={commentText}
+            onChangeCommentText={setCommentText}
+            onSubmitComment={addComment}
+          />
+        </div>
+
+        <CardModalFooter
+          column={card.column}
+          agentStatus={card.agentStatus}
+          cardHasConflict={cardHasConflict}
+          resolvingNow={resolvingNow}
+          resolving={resolving}
+          awaitingResolvePickup={awaitingResolvePickup}
+          startingRun={startingRun}
+          stoppingAgent={stoppingAgent}
+          resolveButton={resolveButton}
+          resolveFeedback={resolveFeedback}
+          onDelete={() => void deleteCard()}
+          onStop={() => void stopNow()}
+          onResolveConflict={() => void resolveConflict()}
+          onRunNow={() => void runNow()}
+        />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,217 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  gap: 16px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.15);
+  color: var(--success);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.badge.offline {
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--danger);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.refresh-pill {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.refresh-pill-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 5px;
+}
+
+.refresh-label {
+  font-weight: 600;
+}
+
+.refresh-detail {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.refresh-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--success);
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65);
+  animation: refresh-pulse-dot 2s ease-out infinite;
+}
+
+.refresh-active {
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.refresh-syncing {
+  border-color: rgba(59, 130, 246, 0.6);
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
+}
+
+.refresh-syncing .refresh-detail {
+  color: #bfdbfe;
+}
+
+.refresh-paused {
+  border-color: rgba(245, 158, 11, 0.4);
+  color: var(--warning);
+}
+
+.refresh-error,
+.refresh-offline {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+}
+
+.refresh-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.refresh-toggle-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.refresh-progress-track {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.refresh-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--success);
+  transition: width 0.22s linear;
+}
+
+.refresh-syncing .refresh-progress-fill {
+  background: var(--accent);
+}
+
+.refresh-error .refresh-progress-fill,
+.refresh-offline .refresh-progress-fill {
+  background: var(--danger);
+}
+
+.refresh-paused .refresh-progress-fill {
+  background: var(--warning);
+}
+
+@keyframes refresh-pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+.sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  font-size: 0.82rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sync-banner-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sync-banner-error {
+  background: rgba(239, 68, 68, 0.12);
+  border-bottom-color: rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+}
+
+.sync-banner-success {
+  background: rgba(34, 197, 94, 0.12);
+  border-bottom-color: rgba(34, 197, 94, 0.35);
+  color: #bbf7d0;
+}
+
+.sync-banner-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-bottom-color: rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+}
+
+.repo-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.repo-pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}

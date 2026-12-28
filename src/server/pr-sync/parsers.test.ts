@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { AUTO_REFRESH_INTERVAL_MS, type Card } from '../../shared/types.js';
+import {
+  countPrTracking,
+  extractBranchNames,
+  extractMergedPrNumbersFromGitLog,
+  extractPrUrl,
+  parseGithubPrUrl,
+  parseGithubRemoteUrl,
+  parseRemotePrItem,
+} from './parsers.js';
+
+function makeCard(overrides?: Partial<Card>): Card {
+  return {
+    id: 'card_1',
+    title: 'Parser test card',
+    description: '',
+    column: 'pr_review',
+    comments: [],
+    agentStatus: 'idle',
+    createdAt: '2026-12-28T00:00:00.000Z',
+    updatedAt: '2026-12-28T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('PR sync parsers', () => {
+  it('uses a 5s auto-refresh interval', () => {
+    assert.equal(AUTO_REFRESH_INTERVAL_MS, 5000);
+  });
+
+  it('parses valid GitHub PR URLs and rejects invalid ones', () => {
+    assert.deepEqual(parseGithubPrUrl('https://github.com/acme/ideas/pull/42'), {
+      owner: 'acme',
+      repo: 'ideas',
+      number: 42,
+      canonicalUrl: 'https://github.com/acme/ideas/pull/42',
+    });
+
+    assert.deepEqual(parseGithubPrUrl('See https://github.com/acme/ideas-board/pull/7/files?w=1).'), {
+      owner: 'acme',
+      repo: 'ideas-board',
+      number: 7,
+      canonicalUrl: 'https://github.com/acme/ideas-board/pull/7',
+    });
+
+    assert.equal(parseGithubPrUrl('https://github.com/acme/ideas/issues/42'), null);
+    assert.equal(parseGithubPrUrl('https://gitlab.com/acme/ideas/pull/42'), null);
+    assert.equal(parseGithubPrUrl('https://github.com/acme/ideas/pull/0'), null);
+    assert.equal(parseGithubPrUrl('not a url'), null);
+  });
+
+  it('detects PR merge conflicts from both mergeable=CONFLICTING and mergeStateStatus=DIRTY', () => {
+    assert.equal(
+      parseRemotePrItem({
+        number: 10,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'CONFLICTING',
+        mergeStateStatus: 'DIRTY',
+      })?.mergeable,
+      'conflicting',
+    );
+    assert.equal(
+      parseRemotePrItem({
+        number: 11,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'UNKNOWN',
+        mergeStateStatus: 'DIRTY',
+      })?.mergeable,
+      'conflicting',
+    );
+    assert.equal(
+      parseRemotePrItem({
+        number: 12,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'MERGEABLE',
+        mergeStateStatus: 'CLEAN',
+      })?.mergeable,
+      'mergeable',
+    );
+    assert.equal(
+      parseRemotePrItem({
+        number: 13,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'UNKNOWN',
+        mergeStateStatus: 'UNKNOWN',
+      })?.mergeable,
+      'unknown',
+    );
+  });
+
+  it('extracts PR URL with expected precedence and ignores bare user comment URLs', () => {
+    const withPrField = makeCard({
+      prUrl: 'https://github.com/acme/repo/pull/10/files',
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'PR_URL: https://github.com/acme/repo/pull/99',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+      ],
+    });
+    assert.equal(extractPrUrl(withPrField), 'https://github.com/acme/repo/pull/10');
+
+    const withExplicitAndBare = makeCard({
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'PR_URL: https://github.com/acme/repo/pull/12',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+        {
+          id: 'c2',
+          author: 'agent',
+          text: 'Related reference: https://github.com/acme/repo/pull/13',
+          createdAt: '2026-12-28T00:01:00.000Z',
+        },
+      ],
+    });
+    assert.equal(extractPrUrl(withExplicitAndBare), 'https://github.com/acme/repo/pull/12');
+
+    const withAgentBareOnly = makeCard({
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'Opened https://github.com/acme/repo/pull/21 for review.',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+      ],
+    });
+    assert.equal(extractPrUrl(withAgentBareOnly), 'https://github.com/acme/repo/pull/21');
+
+    const withUserBareOnly = makeCard({
+      comments: [
+        {
+          id: 'c1',
+          author: 'user',
+          text: 'Similar to https://github.com/acme/repo/pull/33',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+      ],
+    });
+    assert.equal(extractPrUrl(withUserBareOnly), undefined);
+  });
+
+  it('parses GitHub HTTPS/SSH remote URLs, branch mentions, and merged PR numbers from git log', () => {
+    assert.equal(
+      parseGithubRemoteUrl('https://github.com/roylau134/ideas-board.git'),
+      'roylau134/ideas-board',
+    );
+    assert.equal(
+      parseGithubRemoteUrl('git@github.com:roylau134/ideas-board.git'),
+      'roylau134/ideas-board',
+    );
+    assert.equal(parseGithubRemoteUrl('https://gitlab.com/acme/repo.git'), null);
+
+    const log = [
+      'feat: add live logs (#11)',
+      'Merge pull request #9 from roylau134/feat/auto-refresh-state',
+      'chore: unrelated commit',
+    ].join('\n');
+    const merged = extractMergedPrNumbersFromGitLog(log);
+    assert.deepEqual(Array.from(merged).sort((a, b) => a - b), [9, 11]);
+
+    const branchCard = makeCard({
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'Implemented on branch `feat/auto-move-pr` and pushed.',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+      ],
+    });
+    assert.deepEqual(extractBranchNames(branchCard), ['feat/auto-move-pr']);
+
+    const counts = countPrTracking([
+      makeCard({ id: 'a', prUrl: 'https://github.com/acme/app/pull/10' }),
+      makeCard({ id: 'b' }),
+      makeCard({ id: 'c', column: 'todo' }),
+      makeCard({ id: 'd', column: 'done', prUrl: 'https://github.com/acme/app/pull/12' }),
+    ]);
+    assert.deepEqual(counts, { trackedPrCards: 1, untrackedPrReviewCards: 1 });
+  });
+});

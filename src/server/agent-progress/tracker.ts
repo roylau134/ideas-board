@@ -1,0 +1,238 @@
+import { getAgentProgressSummary } from '../../shared/progress.js';
+import type { AgentProgress, AgentTaskMode } from '../../shared/types.js';
+import { extractExplicitPrUrl, parseGithubPrUrl } from '../pr-sync/parsers.js';
+import { formatClock, parseProgressLine } from './parser.js';
+
+const MAX_LOG_LENGTH = 8000;
+const TRUNCATED_LOG_TAIL = 7500;
+const MAX_RECENT_STEPS = 10;
+const PR_SCAN_OVERLAP_CHARS = 512;
+const HEADLESS_PERMISSION_DENIED_RE =
+  /no output produced\s*[—-]\s*a tool required the\s+["']?[^"'\n]+["']?\s+permission/i;
+
+export interface AgentProgressTrackerOptions {
+  pid?: number;
+  runId?: string;
+  mode: AgentTaskMode;
+  command: string;
+  streamFormat: 'stream-json' | 'text';
+  initialLog: string;
+  initialActivity?: string;
+  now?: Date;
+}
+
+export class AgentProgressTracker {
+  private progress: AgentProgress;
+  private baseLog: string;
+  private statusFooter = '';
+  private stdoutBuf = '';
+  private stderrBuf = '';
+  private lastDeltaEndedWithoutNewline = false;
+  private scanTail = '';
+  private detectedExplicitPrUrl?: string;
+  private detectedAnyPrUrl?: string;
+  private headlessPermissionDenied = false;
+
+  constructor(options: AgentProgressTrackerOptions) {
+    const startIso = (options.now ?? new Date()).toISOString();
+    const initialActivity = options.initialActivity ?? 'Starting agent process...';
+    this.progress = {
+      pid: options.pid,
+      runId: options.runId,
+      mode: options.mode,
+      command: options.command,
+      streamFormat: options.streamFormat,
+      startedAt: startIso,
+      lastActivityAt: startIso,
+      lastHeartbeatAt: startIso,
+      phase: 'starting',
+      currentActivity: initialActivity,
+      eventCount: 0,
+      outputBytes: 0,
+      recentSteps: [`[${formatClock(options.now ?? new Date())}] 🚀 ${initialActivity}`],
+    };
+    this.baseLog = options.initialLog;
+  }
+
+  setPid(pid: number | undefined): void {
+    this.progress.pid = pid;
+  }
+
+  markReattached(now: Date = new Date()): void {
+    const iso = now.toISOString();
+    this.progress.reattachedAt = iso;
+    this.progress.lastHeartbeatAt = iso;
+    this.pushStep(`[${formatClock(now)}] 🔄 Reattached after server reload`);
+  }
+
+  private scanTextForSignals(text: string): void {
+    if (!text) return;
+    const scanWindow = this.scanTail + text;
+    if (!this.headlessPermissionDenied && HEADLESS_PERMISSION_DENIED_RE.test(scanWindow)) {
+      this.headlessPermissionDenied = true;
+    }
+    const explicit = extractExplicitPrUrl(scanWindow);
+    if (explicit) {
+      this.detectedExplicitPrUrl = explicit;
+      this.detectedAnyPrUrl = explicit;
+    } else {
+      const bare = parseGithubPrUrl(scanWindow)?.canonicalUrl;
+      if (bare) {
+        this.detectedAnyPrUrl = bare;
+      }
+    }
+    this.scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
+  }
+
+  getDetectedExplicitPrUrl(): string | undefined {
+    return this.detectedExplicitPrUrl;
+  }
+
+  getDetectedPrUrl(): string | undefined {
+    return this.detectedExplicitPrUrl ?? this.detectedAnyPrUrl;
+  }
+
+  hasHeadlessPermissionDenial(): boolean {
+    return this.headlessPermissionDenied;
+  }
+
+  private appendBaseLog(text: string): void {
+    if (!text) return;
+    this.baseLog += text;
+    if (this.baseLog.length > MAX_LOG_LENGTH) {
+      this.baseLog = '...(truncated)\n' + this.baseLog.slice(-TRUNCATED_LOG_TAIL);
+    }
+  }
+
+  private pushStep(step: string): void {
+    if (!step) return;
+    const prev = this.progress.recentSteps[this.progress.recentSteps.length - 1];
+    if (prev === step) return;
+    this.progress.recentSteps.push(step);
+    if (this.progress.recentSteps.length > MAX_RECENT_STEPS) {
+      this.progress.recentSteps.splice(0, this.progress.recentSteps.length - MAX_RECENT_STEPS);
+    }
+  }
+
+  private handleLine(line: string, source: 'stdout' | 'stderr', now: Date): boolean {
+    const event = parseProgressLine(line, source, now);
+    if (!event) return false;
+
+    this.progress.eventCount += 1;
+    if (event.phase) {
+      this.progress.phase = event.phase;
+    }
+    if (event.activity) {
+      this.progress.currentActivity = event.activity;
+    }
+    if (event.step) {
+      this.pushStep(event.step);
+    }
+    if (event.logText) {
+      this.scanTextForSignals(event.logText);
+      if (this.lastDeltaEndedWithoutNewline && !event.isDelta) {
+        this.appendBaseLog('\n');
+        this.lastDeltaEndedWithoutNewline = false;
+      }
+      this.appendBaseLog(event.logText);
+      if (event.isDelta) {
+        this.lastDeltaEndedWithoutNewline = !event.logText.endsWith('\n');
+      } else {
+        this.lastDeltaEndedWithoutNewline = false;
+      }
+    }
+    return true;
+  }
+
+  onChunk(
+    source: 'stdout' | 'stderr',
+    chunk: Buffer | string,
+    now: Date = new Date(),
+  ): { updated: boolean } {
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
+    if (buf.length === 0) return { updated: false };
+
+    const iso = now.toISOString();
+    this.progress.outputBytes += buf.length;
+    this.progress.lastActivityAt = iso;
+    this.progress.lastHeartbeatAt = iso;
+    this.statusFooter = '';
+
+    const text = buf.toString('utf8');
+    this.scanTextForSignals(text);
+    const combined = (source === 'stdout' ? this.stdoutBuf : this.stderrBuf) + text;
+    const lines = combined.split('\n');
+    const remainder = lines.pop() ?? '';
+
+    if (source === 'stdout') {
+      this.stdoutBuf = remainder;
+    } else {
+      this.stderrBuf = remainder;
+    }
+
+    for (const line of lines) {
+      this.handleLine(line, source, now);
+    }
+
+    return { updated: true };
+  }
+
+  flush(now: Date = new Date()): void {
+    if (this.stdoutBuf) {
+      const remaining = this.stdoutBuf;
+      this.stdoutBuf = '';
+      this.handleLine(remaining, 'stdout', now);
+    }
+    if (this.stderrBuf) {
+      const remaining = this.stderrBuf;
+      this.stderrBuf = '';
+      this.handleLine(remaining, 'stderr', now);
+    }
+    if (this.lastDeltaEndedWithoutNewline) {
+      this.appendBaseLog('\n');
+      this.lastDeltaEndedWithoutNewline = false;
+    }
+  }
+
+  onHeartbeat(now: Date = new Date()): void {
+    this.progress.lastHeartbeatAt = now.toISOString();
+    const summary = getAgentProgressSummary(this.progress, 'running', now.getTime());
+    const ts = formatClock(now);
+    const pidPart = this.progress.pid ? `, PID ${this.progress.pid}` : '';
+
+    if (summary.health === 'possibly_stuck') {
+      this.statusFooter = `\n⚠️ [${ts}] Still running — no output for ${summary.idleLabel} (elapsed ${summary.elapsedLabel}${pidPart}) — may be stuck`;
+    } else if (summary.health === 'quiet' || summary.idleMs >= 5000) {
+      this.statusFooter = `\n⏳ [${ts}] Still running (elapsed ${summary.elapsedLabel}, last output ${summary.idleLabel} ago${pidPart})`;
+    } else {
+      this.statusFooter = `\n⏳ [${ts}] Active (elapsed ${summary.elapsedLabel}, ${this.progress.eventCount} events${pidPart})`;
+    }
+  }
+
+  finalize(
+    outcome: 'completed' | 'stopped' | 'error',
+    summaryText: string,
+    now: Date = new Date(),
+  ): void {
+    this.flush(now);
+    this.statusFooter = '';
+    const iso = now.toISOString();
+    this.progress.phase = outcome;
+    this.progress.currentActivity = summaryText;
+    this.progress.lastHeartbeatAt = iso;
+    this.progress.finishedAt = iso;
+    const icon = outcome === 'completed' ? '✅' : outcome === 'stopped' ? '🛑' : '❌';
+    this.pushStep(`[${formatClock(now)}] ${icon} ${summaryText}`);
+  }
+
+  getCommentText(): string {
+    return this.baseLog + this.statusFooter;
+  }
+
+  getSnapshot(): AgentProgress {
+    return {
+      ...this.progress,
+      recentSteps: [...this.progress.recentSteps],
+    };
+  }
+}

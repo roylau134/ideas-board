@@ -1,0 +1,204 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { AgentTaskMode, Card } from '../../shared/types.js';
+import { buildAgentInvocation } from '../agent-progress/invocation.js';
+import { AgentProgressTracker } from '../agent-progress/tracker.js';
+import { store } from '../store.js';
+import {
+  buildPrompt,
+  getStartActionLabel,
+  resolveAgentTaskMode,
+  validateAgentCommand,
+  validateAgentRepoPath,
+} from './prompt.js';
+import {
+  createRunId,
+  getRunsDir,
+  removeRunDirSafe,
+  RUNNER_SCRIPT_PATH,
+  writeJsonAtomic,
+} from './run-files.js';
+import { attachToRun } from './run-watcher.js';
+import { activeRuns, cancelScheduledCard, pendingTimers, runningCards } from './state.js';
+import type { AgentRunSpec } from './types.js';
+
+export function stopAgentForCard(
+  cardId: string,
+  options?: { reason?: string; forceKillAfterMs?: number },
+): boolean {
+  const hadTimer = pendingTimers.has(cardId);
+  cancelScheduledCard(cardId);
+
+  const active = activeRuns.get(cardId);
+  if (active) {
+    active.stop(options);
+    return true;
+  }
+
+  if (hadTimer) {
+    const card = store.getCard(cardId);
+    if (card && card.agentStatus === 'queued') {
+      store.updateCard(cardId, { agentStatus: 'idle' });
+    }
+    return true;
+  }
+
+  // Reconcile stale running/queued state when no live process/timer exists (e.g., after server restart).
+  const card = store.getCard(cardId);
+  if (card && (card.agentStatus === 'running' || card.agentStatus === 'queued')) {
+    const reason = options?.reason ?? 'Agent stopped by user.';
+    const nowIso = new Date().toISOString();
+    const patch: Partial<Pick<Card, 'agentStatus' | 'agentProgress'>> = {
+      agentStatus: 'idle',
+    };
+    if (card.agentProgress && !card.agentProgress.finishedAt) {
+      patch.agentProgress = {
+        ...card.agentProgress,
+        phase: 'stopped',
+        currentActivity: reason,
+        lastHeartbeatAt: nowIso,
+        finishedAt: nowIso,
+      };
+    }
+    store.updateCard(cardId, patch);
+    return true;
+  }
+
+  return false;
+}
+
+export async function runAgentForCard(
+  cardId: string,
+  options?: { mode?: AgentTaskMode; heartbeatIntervalMs?: number },
+): Promise<void> {
+  if (runningCards.has(cardId)) return;
+
+  cancelScheduledCard(cardId);
+
+  const card = store.getCard(cardId);
+  if (!card || card.column === 'cancelled') return;
+
+  const { config } = store.getState();
+  const repoPath = config.repoPath.trim();
+  const repoPathError = validateAgentRepoPath(repoPath);
+  if (repoPathError) {
+    store.updateCard(cardId, { agentStatus: 'error' });
+    store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
+    return;
+  }
+
+  const commandError = validateAgentCommand(config.agentCommand);
+  if (commandError) {
+    store.updateCard(cardId, { agentStatus: 'error' });
+    store.addComment(cardId, 'agent', `❌ ${commandError}`);
+    return;
+  }
+
+  runningCards.add(cardId);
+  const mode = resolveAgentTaskMode(card, options?.mode);
+  const prompt = buildPrompt(card, config.repoPrompt, mode);
+  const invocation = buildAgentInvocation(config.agentCommand, prompt);
+  const streamNote = invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';
+  const initialLog = `🤖 ${getStartActionLabel(mode)} in \`${repoPath}\` using \`${config.agentCommand}\`${streamNote}...\n`;
+  const initialActivity = `${getStartActionLabel(mode)} using ${config.agentCommand.trim()}...`;
+
+  const startedAtMs = Date.now();
+  const startedAtIso = new Date(startedAtMs).toISOString();
+  const runId = createRunId(cardId);
+  const runDir = path.join(getRunsDir(), runId);
+
+  const tracker = new AgentProgressTracker({
+    runId,
+    mode,
+    command: config.agentCommand.trim(),
+    streamFormat: invocation.streamFormat,
+    initialLog,
+    initialActivity,
+    now: new Date(startedAtMs),
+  });
+
+  store.updateCard(cardId, {
+    column: 'in_progress',
+    agentStatus: 'running',
+    agentProgress: tracker.getSnapshot(),
+  });
+
+  const progressComment = store.addComment(cardId, 'agent', initialLog);
+
+  const spec: AgentRunSpec = {
+    runId,
+    cardId,
+    mode,
+    command: config.agentCommand.trim(),
+    streamFormat: invocation.streamFormat,
+    cmd: invocation.cmd,
+    args: invocation.args,
+    cwd: repoPath,
+    startedAt: startedAtIso,
+    progressCommentId: progressComment?.id,
+    initialLog,
+    initialActivity,
+  };
+
+  let runnerPid: number | undefined;
+  try {
+    fs.mkdirSync(runDir, { recursive: true });
+    writeJsonAtomic(path.join(runDir, 'spec.json'), spec);
+
+    const runner = spawn(process.execPath, [RUNNER_SCRIPT_PATH, runDir], {
+      cwd: repoPath,
+      shell: false,
+      env: process.env,
+      detached: true,
+      stdio: 'ignore',
+    });
+    runner.unref();
+    runnerPid = runner.pid;
+  } catch (err) {
+    runningCards.delete(cardId);
+    removeRunDirSafe(runDir);
+    const message = err instanceof Error ? err.message : String(err);
+    const failSummary = `Failed to launch ${invocation.cmd}: ${message}`;
+    tracker.finalize('error', failSummary);
+    if (store.getCard(cardId)) {
+      store.updateCardProgress(
+        cardId,
+        progressComment?.id,
+        tracker.getCommentText(),
+        tracker.getSnapshot(),
+      );
+      store.updateCard(cardId, { agentStatus: 'error' });
+      store.addComment(
+        cardId,
+        'agent',
+        `❌ Failed to launch \`${invocation.cmd}\`: ${message}. Check your Agent CLI Command in Repo Settings.`,
+      );
+    }
+    return;
+  }
+
+  if (runnerPid) {
+    tracker.setPid(runnerPid);
+    store.updateCardProgress(
+      cardId,
+      progressComment?.id,
+      tracker.getCommentText(),
+      tracker.getSnapshot(),
+    );
+  }
+
+  attachToRun({
+    spec,
+    runDir,
+    tracker,
+    isReattach: false,
+    initialRunnerPid: runnerPid,
+    heartbeatIntervalMs: options?.heartbeatIntervalMs,
+  });
+
+  const handle = activeRuns.get(cardId);
+  if (handle) {
+    await handle.done;
+  }
+}

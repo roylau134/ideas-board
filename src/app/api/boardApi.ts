@@ -1,0 +1,72 @@
+import type {
+  BoardState,
+  Card,
+  ColumnId,
+  PickupToggleResponse,
+  SyncStatus,
+} from '../../shared/types';
+
+export async function fetchBoardStateApi(): Promise<
+  { ok: true; data: BoardState } | { ok: false; error: string }
+> {
+  const res = await fetch('/api/state');
+  if (!res.ok) {
+    return { ok: false, error: `Server responded with ${res.status}` };
+  }
+  return { ok: true, data: (await res.json()) as BoardState };
+}
+
+export async function syncBoardNowApi(): Promise<
+  | { ok: true; state?: BoardState; syncStatus?: SyncStatus }
+  | { ok: false; error: string }
+> {
+  const res = await fetch('/api/sync', { method: 'POST' });
+  if (!res.ok) {
+    return { ok: false, error: `Sync failed (${res.status})` };
+  }
+  const payload = (await res.json()) as { state?: BoardState; syncStatus?: SyncStatus };
+  return { ok: true, ...payload };
+}
+
+export async function setAutoPickupApi(
+  paused: boolean,
+): Promise<{ ok: true; data: PickupToggleResponse } | { ok: false; error: string }> {
+  const res = await fetch('/api/pickup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paused }),
+  });
+  if (!res.ok) {
+    return { ok: false, error: `Failed to update LLM pickup state (${res.status})` };
+  }
+  return { ok: true, data: (await res.json()) as PickupToggleResponse };
+}
+
+export async function moveCardApi(cardId: string, column: ColumnId): Promise<Card | null> {
+  const res = await fetch(`/api/cards/${cardId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ column }),
+  });
+  return res.ok ? ((await res.json()) as Card) : null;
+}
+
+export async function stopCardAgentApi(cardId: string): Promise<void> {
+  await fetch(`/api/cards/${cardId}/stop`, { method: 'POST' });
+}
+
+export async function resolveCardConflictApi(
+  cardId: string,
+): Promise<{ ok: boolean; error?: string; card?: Card }> {
+  const res = await fetch(`/api/cards/${cardId}/resolve-conflict`, { method: 'POST' });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    card?: Card;
+  };
+  return {
+    ok: res.ok,
+    card: data.card,
+    error: res.ok ? undefined : data.error ?? `Failed to start conflict resolution (${res.status}).`,
+  };
+}

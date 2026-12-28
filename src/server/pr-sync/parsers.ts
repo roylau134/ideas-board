@@ -1,0 +1,214 @@
+import {
+  isTerminalColumn,
+  type Card,
+  type PrLifecycleState,
+  type PrMergeability,
+  type PrReviewDecision,
+} from '../../shared/types.js';
+import type { ParsedGithubPr, RemotePrInfo } from './types.js';
+
+const GITHUB_PR_URL_RE = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/i;
+const EXPLICIT_PR_URL_RE = /PR_URL:\s*(https?:\/\/github\.com\/[^\s)\]>'"]+)/gi;
+const SHORTHAND_PR_NUMBER_RE = /\b(?:PR\s*#?|pull\/)(\d+)\b/gi;
+const BRANCH_MENTION_RE =
+  /(?:branch\s+`?([A-Za-z0-9._/-]+)`?|`((?:feat|fix|chore|docs|refactor|test|ci|build|perf|style)\/[A-Za-z0-9._/-]+)`)/gi;
+const GITHUB_HTTPS_REMOTE_RE = /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
+const GITHUB_SSH_REMOTE_RE = /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
+
+export function parseGithubPrUrl(rawUrl: string): ParsedGithubPr | null {
+  const match = rawUrl.match(GITHUB_PR_URL_RE);
+  if (!match) return null;
+  const [, owner, repo, numStr] = match;
+  const number = Number(numStr);
+  if (!Number.isInteger(number) || number <= 0) return null;
+  return {
+    owner,
+    repo,
+    number,
+    canonicalUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
+  };
+}
+
+export function extractExplicitPrUrl(text: string): string | undefined {
+  const matches = Array.from(text.matchAll(EXPLICIT_PR_URL_RE));
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const parsed = parseGithubPrUrl(matches[i][1]);
+    if (parsed) return parsed.canonicalUrl;
+  }
+  return undefined;
+}
+
+export function extractAnyGithubPrUrl(text: string): string | undefined {
+  const explicit = extractExplicitPrUrl(text);
+  if (explicit) return explicit;
+  const parsed = parseGithubPrUrl(text);
+  return parsed?.canonicalUrl;
+}
+
+export function parseGithubRemoteUrl(remoteUrl: string): string | null {
+  const trimmed = remoteUrl.trim();
+  if (!trimmed) return null;
+  const httpsMatch = trimmed.match(GITHUB_HTTPS_REMOTE_RE);
+  if (httpsMatch) return `${httpsMatch[1]}/${httpsMatch[2]}`;
+  const sshMatch = trimmed.match(GITHUB_SSH_REMOTE_RE);
+  if (sshMatch) return `${sshMatch[1]}/${sshMatch[2]}`;
+  return null;
+}
+
+export function extractMergedPrNumbersFromGitLog(logOutput: string): Set<number> {
+  const merged = new Set<number>();
+  for (const line of logOutput.split(/\r?\n/)) {
+    const squashMatch = line.match(/\(#(\d+)\)\s*$/);
+    if (squashMatch) {
+      const num = Number(squashMatch[1]);
+      if (Number.isInteger(num) && num > 0) merged.add(num);
+    }
+    const mergeMatch = line.match(/Merge pull request #(\d+)\b/i);
+    if (mergeMatch) {
+      const num = Number(mergeMatch[1]);
+      if (Number.isInteger(num) && num > 0) merged.add(num);
+    }
+  }
+  return merged;
+}
+
+export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
+  const seen = new Set<string>();
+  const branches: string[] = [];
+
+  for (let i = card.comments.length - 1; i >= 0; i--) {
+    if (card.comments[i].author !== 'agent') continue;
+    const matches = Array.from(card.comments[i].text.matchAll(BRANCH_MENTION_RE));
+    for (let j = matches.length - 1; j >= 0; j--) {
+      const raw = (matches[j][1] ?? matches[j][2] ?? '').trim().replace(/[.,:;!?]+$/, '');
+      if (
+        !raw ||
+        raw.length < 3 ||
+        raw === 'main' ||
+        raw === 'master' ||
+        raw === 'origin/main' ||
+        raw === 'origin/master' ||
+        !raw.includes('/')
+      ) {
+        continue;
+      }
+      if (!seen.has(raw)) {
+        seen.add(raw);
+        branches.push(raw);
+      }
+    }
+  }
+
+  return branches;
+}
+
+export function extractPrUrl(card: Card, defaultRepo?: string | null): string | undefined {
+  if (card.prUrl) {
+    const parsed = parseGithubPrUrl(card.prUrl);
+    if (parsed) return parsed.canonicalUrl;
+  }
+
+  for (let i = card.comments.length - 1; i >= 0; i--) {
+    const explicit = extractExplicitPrUrl(card.comments[i].text);
+    if (explicit) return explicit;
+  }
+
+  for (let i = card.comments.length - 1; i >= 0; i--) {
+    if (card.comments[i].author !== 'agent') continue;
+    const parsed = parseGithubPrUrl(card.comments[i].text);
+    if (parsed) return parsed.canonicalUrl;
+  }
+
+  if (defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)) {
+    for (let i = card.comments.length - 1; i >= 0; i--) {
+      if (card.comments[i].author !== 'agent') continue;
+      const matches = Array.from(card.comments[i].text.matchAll(SHORTHAND_PR_NUMBER_RE));
+      for (let j = matches.length - 1; j >= 0; j--) {
+        const num = Number(matches[j][1]);
+        if (Number.isInteger(num) && num > 0) {
+          return `https://github.com/${defaultRepo}/pull/${num}`;
+        }
+      }
+    }
+  }
+
+  return undefined;
+}
+
+export function countPrTracking(
+  cards: Card[],
+  defaultRepo?: string | null,
+): {
+  trackedPrCards: number;
+  untrackedPrReviewCards: number;
+} {
+  let trackedPrCards = 0;
+  let untrackedPrReviewCards = 0;
+
+  for (const card of cards) {
+    if (isTerminalColumn(card.column)) continue;
+    const url = extractPrUrl(card, defaultRepo);
+    if (url) {
+      trackedPrCards += 1;
+    } else if (card.column === 'pr_review') {
+      untrackedPrReviewCards += 1;
+    }
+  }
+
+  return { trackedPrCards, untrackedPrReviewCards };
+}
+
+function normalizePrState(raw: Record<string, unknown>): PrLifecycleState {
+  const state = typeof raw.state === 'string' ? raw.state.toUpperCase() : '';
+  if (state === 'MERGED' || (typeof raw.mergedAt === 'string' && raw.mergedAt.trim().length > 0)) {
+    return 'merged';
+  }
+  if (state === 'CLOSED') {
+    return 'closed';
+  }
+  if (Boolean(raw.isDraft)) {
+    return 'draft';
+  }
+  return 'open';
+}
+
+function normalizeMergeable(
+  raw: unknown,
+  rawMergeStateStatus?: unknown,
+): PrMergeability | undefined {
+  const mergeState =
+    typeof rawMergeStateStatus === 'string' ? rawMergeStateStatus.toUpperCase() : '';
+  if (mergeState === 'DIRTY') return 'conflicting';
+
+  if (typeof raw !== 'string') return undefined;
+  const upper = raw.toUpperCase();
+  if (upper === 'MERGEABLE') return 'mergeable';
+  if (upper === 'CONFLICTING') return 'conflicting';
+  if (upper === 'UNKNOWN') return 'unknown';
+  return undefined;
+}
+
+function normalizeReviewDecision(raw: unknown): PrReviewDecision | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  const upper = raw.toUpperCase();
+  if (upper === 'APPROVED') return 'approved';
+  if (upper === 'CHANGES_REQUESTED') return 'changes_requested';
+  if (upper === 'REVIEW_REQUIRED') return 'review_required';
+  return 'none';
+}
+
+export function parseRemotePrItem(item: unknown): RemotePrInfo | null {
+  if (!item || typeof item !== 'object') return null;
+  const rec = item as Record<string, unknown>;
+  if (typeof rec.number !== 'number' || !Number.isInteger(rec.number) || rec.number <= 0) {
+    return null;
+  }
+  return {
+    number: rec.number,
+    state: normalizePrState(rec),
+    url: typeof rec.url === 'string' ? rec.url : undefined,
+    headRefName: typeof rec.headRefName === 'string' ? rec.headRefName : undefined,
+    mergeable: normalizeMergeable(rec.mergeable, rec.mergeStateStatus),
+    reviewDecision: normalizeReviewDecision(rec.reviewDecision),
+  };
+}

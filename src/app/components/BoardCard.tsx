@@ -1,0 +1,174 @@
+import {
+  AlertTriangle,
+  Clock,
+  ExternalLink,
+  GitMerge,
+  Link2,
+  MessageSquare,
+  RefreshCw,
+  Square,
+} from 'lucide-react';
+import { getAgentProgressSummary } from '../../shared/progress';
+import type { Card } from '../../shared/types';
+import {
+  extractPrNumber,
+  getPrStatusBadge,
+  hasPrConflict,
+  isCardMissingPrLink,
+} from '../pr-status';
+import {
+  getAgentTaskModeLabel,
+  getCardResolveConflictButtonState,
+  getCardStatusBadge,
+  isResolvingConflict,
+} from '../resolve-conflict';
+
+interface BoardCardProps {
+  card: Card;
+  nowMs: number;
+  resolvingFromCard: boolean;
+  onDragStart: () => void;
+  onSelect: () => void;
+  onResolveConflict: () => void;
+  onStopAgent: () => void;
+}
+
+export function BoardCard({
+  card,
+  nowMs,
+  resolvingFromCard,
+  onDragStart,
+  onSelect,
+  onResolveConflict,
+  onStopAgent,
+}: BoardCardProps) {
+  const prNumber = extractPrNumber(card.prUrl);
+  const missingPrLink = isCardMissingPrLink(card);
+  const prStatusBadge = getPrStatusBadge(card.prStatus);
+  const cardHasConflict = hasPrConflict(card);
+  const statusBadge = getCardStatusBadge(card, {
+    resolvingStarting: resolvingFromCard,
+  });
+  const cardResolveButton = getCardResolveConflictButtonState({
+    card,
+    isRequesting: resolvingFromCard,
+  });
+  const runningSummary =
+    card.agentStatus === 'running' && card.agentProgress
+      ? getAgentProgressSummary(card.agentProgress, card.agentStatus, nowMs)
+      : null;
+
+  return (
+    <div
+      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''} ${card.column === 'cancelled' ? 'card-cancelled' : ''}`}
+      draggable
+      onDragStart={onDragStart}
+      onClick={onSelect}
+    >
+      <div className="card-title">{card.title}</div>
+      {runningSummary && card.agentProgress && (
+        <div className={`card-progress card-progress-${runningSummary.health}`}>
+          <div className="card-progress-row">
+            <span className="card-progress-status">
+              <span className={`progress-dot progress-dot-${runningSummary.health}`} />
+              <span>{runningSummary.phaseLabel}</span>
+              {card.agentProgress.mode !== 'implement' && (
+                <span className={`card-mode-tag card-mode-${card.agentProgress.mode}`}>
+                  {getAgentTaskModeLabel(card.agentProgress.mode)}
+                </span>
+              )}
+            </span>
+            <span className="card-progress-timer">
+              <Clock size={11} />
+              {runningSummary.elapsedLabel}
+            </span>
+          </div>
+          <div className="card-progress-activity" title={card.agentProgress.currentActivity}>
+            {card.agentProgress.currentActivity}
+          </div>
+          <div className="card-progress-sub">{runningSummary.activityStatusText}</div>
+        </div>
+      )}
+      <div className="card-meta">
+        <span className="card-meta-left">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <MessageSquare size={12} /> {card.comments.length}
+          </span>
+          {prNumber !== null && card.prUrl && (
+            <a
+              className={`card-pr-pill ${cardHasConflict ? 'card-pr-pill-conflict' : ''}`}
+              href={card.prUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              title={`Open ${card.prUrl}`}
+            >
+              <ExternalLink size={10} /> PR #{prNumber}
+            </a>
+          )}
+          {prStatusBadge && card.column !== 'cancelled' && (
+            <span
+              className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
+              title={prStatusBadge.title}
+            >
+              {prStatusBadge.tone === 'conflict' && (
+                <AlertTriangle size={10} aria-hidden="true" />
+              )}
+              {prStatusBadge.label}
+            </span>
+          )}
+          {missingPrLink && (
+            <span
+              className="card-pr-missing"
+              title="No GitHub PR URL linked — open card to attach a PR URL for merged PR auto-sync"
+            >
+              <Link2 size={10} /> No PR link
+            </span>
+          )}
+        </span>
+        <span className="card-status-group">
+          {statusBadge && (
+            <span className={`status-pill status-${statusBadge.variant}`}>
+              {statusBadge.spinning && <RefreshCw size={10} className="spin" />}
+              {statusBadge.label}
+            </span>
+          )}
+          {cardResolveButton.visible && (
+            <button
+              type="button"
+              className={`card-resolve-btn ${cardResolveButton.active ? 'card-resolve-btn-active' : ''}`}
+              disabled={cardResolveButton.disabled}
+              title={cardResolveButton.title}
+              aria-busy={cardResolveButton.active}
+              onClick={(e) => {
+                e.stopPropagation();
+                onResolveConflict();
+              }}
+            >
+              {cardResolveButton.active ? (
+                <RefreshCw size={10} className="spin" aria-hidden="true" />
+              ) : (
+                <GitMerge size={10} aria-hidden="true" />
+              )}
+              {cardResolveButton.label}
+            </button>
+          )}
+          {card.agentStatus === 'running' && (
+            <button
+              type="button"
+              className="card-stop-btn"
+              title="Kill running agent"
+              onClick={(e) => {
+                e.stopPropagation();
+                onStopAgent();
+              }}
+            >
+              <Square size={10} fill="currentColor" />
+              Kill
+            </button>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
