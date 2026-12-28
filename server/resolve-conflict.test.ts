@@ -132,6 +132,51 @@ describe('resolve conflict UI state helpers', () => {
     assert.equal(runningBtn.disabled, true);
     assert.equal(runningBtn.active, true);
     assert.equal(runningBtn.label, 'Resolving Conflicts...');
+
+    // After failure or stop in in_progress (still without prUrl), the button remains visible to retry
+    const failedConflictCard = makeCard({
+      column: 'in_progress',
+      prUrl: undefined,
+      agentStatus: 'error',
+      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'error' }),
+    });
+    const failedBtn = getResolveConflictButtonState({
+      card: failedConflictCard,
+      isRequesting: false,
+      awaitingPickup: false,
+    });
+    assert.equal(failedBtn.visible, true);
+    assert.equal(failedBtn.disabled, false);
+    assert.equal(failedBtn.active, false);
+    assert.equal(failedBtn.label, 'Resolve Conflict');
+
+    const stoppedConflictCard = makeCard({
+      column: 'in_progress',
+      prUrl: undefined,
+      agentStatus: 'idle',
+      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'stopped' }),
+    });
+    const stoppedBtn = getResolveConflictButtonState({
+      card: stoppedConflictCard,
+      isRequesting: false,
+      awaitingPickup: false,
+    });
+    assert.equal(stoppedBtn.visible, true);
+    assert.equal(stoppedBtn.disabled, false);
+
+    // Done card without prUrl keeps button hidden even if it previously resolved conflicts
+    const doneConflictCard = makeCard({
+      column: 'done',
+      prUrl: undefined,
+      agentStatus: 'idle',
+      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'completed' }),
+    });
+    const doneBtn = getResolveConflictButtonState({
+      card: doneConflictCard,
+      isRequesting: false,
+      awaitingPickup: false,
+    });
+    assert.equal(doneBtn.visible, false);
   });
 
   it('hides Resolve Conflict for non-eligible cards and disables it when another agent mode is running', () => {

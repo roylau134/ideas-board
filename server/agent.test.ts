@@ -17,6 +17,7 @@ const {
   isAutoPickupPaused,
   isCardRunning,
   pauseAutoPickup,
+  reconcileStaleAgentState,
   resolveAgentTaskMode,
   resumeAutoPickup,
   runAgentForCard,
@@ -24,6 +25,7 @@ const {
   setAutoPickupPaused,
   setOnCardReadyForReview,
   stopAgentForCard,
+  validateAgentCommand,
 } = await import('./agent.js');
 
 const createdCardIds: string[] = [];
@@ -402,6 +404,20 @@ describe('resolve conflict helpers and runner', () => {
     assert.doesNotMatch(promptNoPr, /PR URL:/);
     assert.match(promptNoPr, /Resolve any merge conflicts/);
 
+    // Falls back to PR URL extracted from agent comments when card.prUrl is empty
+    const cardCommentPr = createTestCard('pr_review');
+    store.addComment(
+      cardCommentPr.id,
+      'agent',
+      'Opened PR for review.\nPR_URL: https://github.com/org/repo/pull/88',
+    );
+    const promptCommentPr = buildPrompt(
+      store.getCard(cardCommentPr.id)!,
+      '',
+      'resolve_conflict',
+    );
+    assert.match(promptCommentPr, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/88/);
+
     const updateCard = createTestCard('request_ai_update');
     assert.match(buildPrompt(updateCard, ''), /Apply the requested updates/);
 
@@ -467,6 +483,55 @@ describe('resolve conflict helpers and runner', () => {
     assert.equal(updated?.column, 'pr_review');
     assert.equal(updated?.agentStatus, 'error');
     assert.match(updated?.comments.at(-1)?.text ?? '', /invalid or missing local repo path/);
+  });
+
+  it('records error without wedging when agentCommand is empty', async () => {
+    assert.match(validateAgentCommand('   ') ?? '', /agent CLI command is empty/i);
+    assert.equal(validateAgentCommand('agy -p'), null);
+
+    store.updateConfig({ agentCommand: '   ' });
+    const card = createTestCard('pr_review');
+
+    await runAgentForCard(card.id, { mode: 'resolve_conflict' });
+
+    assert.equal(isCardRunning(card.id), false);
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.agentStatus, 'error');
+    assert.match(updated?.comments.at(-1)?.text ?? '', /agent CLI command is empty/i);
+  });
+
+  it('reconciles stale persisted running/queued agent state on startup or stop', () => {
+    const staleRunning = createTestCard('pr_review');
+    store.updateCard(staleRunning.id, {
+      agentStatus: 'running',
+      agentProgress: {
+        pid: 99999,
+        mode: 'resolve_conflict',
+        command: 'agy -p',
+        streamFormat: 'stream-json',
+        startedAt: '2026-12-28T01:00:00.000Z',
+        lastActivityAt: '2026-12-28T01:00:05.000Z',
+        lastHeartbeatAt: '2026-12-28T01:00:05.000Z',
+        phase: 'running',
+        currentActivity: 'Rebasing...',
+        eventCount: 1,
+        outputBytes: 42,
+        recentSteps: [],
+      },
+    });
+
+    const reconciled = reconcileStaleAgentState();
+    assert.ok(reconciled.includes(staleRunning.id));
+    const afterReconcile = store.getCard(staleRunning.id);
+    assert.equal(afterReconcile?.agentStatus, 'idle');
+    assert.equal(afterReconcile?.agentProgress?.phase, 'stopped');
+    assert.ok(afterReconcile?.agentProgress?.finishedAt);
+
+    // Also verify stopAgentForCard clears stale running state if called directly
+    store.updateCard(staleRunning.id, { agentStatus: 'running' });
+    assert.equal(stopAgentForCard(staleRunning.id), true);
+    assert.equal(store.getCard(staleRunning.id)?.agentStatus, 'idle');
   });
 
   it('cancels pending scheduled run and ignores duplicate concurrent calls', async () => {

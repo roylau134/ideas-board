@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, formatDuration } from '../src/progress.js';
 import type { AgentTaskMode, Card, RepoConfig } from '../src/types.js';
 import { AgentProgressTracker, buildAgentInvocation } from './agent-progress.js';
+import { extractPrUrl } from './pr-sync.js';
 import { store } from './store.js';
 
 const pendingTimers = new Map<string, NodeJS.Timeout>();
@@ -82,7 +83,58 @@ export function stopAgentForCard(
     return true;
   }
 
+  // Reconcile stale running/queued state when no live process/timer exists (e.g., after server restart).
+  const card = store.getCard(cardId);
+  if (card && (card.agentStatus === 'running' || card.agentStatus === 'queued')) {
+    const reason = options?.reason ?? 'Agent stopped by user.';
+    const nowIso = new Date().toISOString();
+    const patch: Partial<Pick<Card, 'agentStatus' | 'agentProgress'>> = {
+      agentStatus: 'idle',
+    };
+    if (card.agentProgress && !card.agentProgress.finishedAt) {
+      patch.agentProgress = {
+        ...card.agentProgress,
+        phase: 'stopped',
+        currentActivity: reason,
+        lastHeartbeatAt: nowIso,
+        finishedAt: nowIso,
+      };
+    }
+    store.updateCard(cardId, patch);
+    return true;
+  }
+
   return false;
+}
+
+export function reconcileStaleAgentState(): string[] {
+  const reconciled: string[] = [];
+  const nowIso = new Date().toISOString();
+
+  for (const card of store.getState().cards) {
+    if (
+      (card.agentStatus === 'running' || card.agentStatus === 'queued') &&
+      !runningCards.has(card.id) &&
+      !pendingTimers.has(card.id)
+    ) {
+      const patch: Partial<Pick<Card, 'agentStatus' | 'agentProgress'>> = {
+        agentStatus: 'idle',
+      };
+      if (card.agentProgress && !card.agentProgress.finishedAt) {
+        patch.agentProgress = {
+          ...card.agentProgress,
+          phase: 'stopped',
+          currentActivity: 'Interrupted by server restart.',
+          lastHeartbeatAt: nowIso,
+          finishedAt: nowIso,
+        };
+      }
+      store.updateCard(card.id, patch);
+      reconciled.push(card.id);
+    }
+  }
+
+  return reconciled;
 }
 
 export function isCardRunning(cardId: string): boolean {
@@ -125,6 +177,7 @@ export function buildPrompt(
   explicitMode?: AgentTaskMode,
 ): string {
   const mode = resolveAgentTaskMode(card, explicitMode);
+  const prUrl = card.prUrl?.trim() || extractPrUrl(card);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
     .join('\n');
@@ -133,7 +186,7 @@ export function buildPrompt(
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
     `Task Title: ${card.title}`,
     card.description ? `Task Description:\n${card.description}` : '',
-    card.prUrl?.trim() ? `PR URL: ${card.prUrl.trim()}` : '',
+    prUrl ? `PR URL: ${prUrl}` : '',
     commentsText ? `Comment History:\n${commentsText}` : '',
     getInstruction(mode),
   ]
@@ -296,6 +349,14 @@ export function validateAgentRepoPath(repoPath: string): string | null {
   return null;
 }
 
+export function validateAgentCommand(agentCommand: string): string | null {
+  const trimmed = agentCommand.trim();
+  if (!trimmed) {
+    return 'Cannot run agent: local agent CLI command is empty. Configure it in Repo Settings.';
+  }
+  return null;
+}
+
 export async function runAgentForCard(
   cardId: string,
   options?: { mode?: AgentTaskMode; heartbeatIntervalMs?: number },
@@ -313,6 +374,13 @@ export async function runAgentForCard(
   if (repoPathError) {
     store.updateCard(cardId, { agentStatus: 'error' });
     store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
+    return;
+  }
+
+  const commandError = validateAgentCommand(config.agentCommand);
+  if (commandError) {
+    store.updateCard(cardId, { agentStatus: 'error' });
+    store.addComment(cardId, 'agent', `❌ ${commandError}`);
     return;
   }
 
@@ -343,12 +411,36 @@ export async function runAgentForCard(
   const heartbeatIntervalMs = resolveHeartbeatIntervalMs(options?.heartbeatIntervalMs);
 
   await new Promise<void>((resolve) => {
-    const child = spawn(invocation.cmd, invocation.args, {
-      cwd: repoPath,
-      shell: false,
-      env: process.env,
-      detached: process.platform !== 'win32',
-    });
+    let child: ChildProcess;
+    try {
+      child = spawn(invocation.cmd, invocation.args, {
+        cwd: repoPath,
+        shell: false,
+        env: process.env,
+        detached: process.platform !== 'win32',
+      });
+    } catch (err) {
+      runningCards.delete(cardId);
+      const message = err instanceof Error ? err.message : String(err);
+      const failSummary = `Failed to launch ${invocation.cmd}: ${message}`;
+      tracker.finalize('error', failSummary);
+      if (store.getCard(cardId)) {
+        store.updateCardProgress(
+          cardId,
+          progressComment?.id,
+          tracker.getCommentText(),
+          tracker.getSnapshot(),
+        );
+        store.updateCard(cardId, { agentStatus: 'error' });
+        store.addComment(
+          cardId,
+          'agent',
+          `❌ Failed to launch \`${invocation.cmd}\`: ${message}. Check your Agent CLI Command in Repo Settings.`,
+        );
+      }
+      resolve();
+      return;
+    }
 
     runningProcesses.set(cardId, child);
     tracker.setPid(child.pid);

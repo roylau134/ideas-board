@@ -437,6 +437,13 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
       method: 'POST',
     });
     assert.equal(duplicateRes.status, 409);
+    const duplicateBody = (await duplicateRes.json()) as {
+      error: string;
+      card?: BoardState['cards'][number];
+    };
+    assert.match(duplicateBody.error, /already running/i);
+    assert.equal(duplicateBody.card?.id, card.id);
+    assert.equal(duplicateBody.card?.agentStatus, 'running');
 
     await finished;
     ws.close();
@@ -492,6 +499,30 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(body.card.column, 'pr_review');
     assert.equal(body.card.agentStatus, 'error');
     assert.match(body.card.comments.at(-1)?.text ?? '', /invalid or missing local repo path/i);
+
+    // Empty agentCommand also returns 400 cleanly instead of wedging in running state
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: '   ',
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const emptyCmdRes = await fetch(`${baseUrl}/api/cards/${created.id}/resolve-conflict`, {
+      method: 'POST',
+    });
+    assert.equal(emptyCmdRes.status, 400);
+    const emptyCmdBody = (await emptyCmdRes.json()) as {
+      ok: boolean;
+      error: string;
+      card: BoardState['cards'][number];
+    };
+    assert.equal(emptyCmdBody.ok, false);
+    assert.match(emptyCmdBody.error, /agent CLI command is empty/i);
+    assert.equal(emptyCmdBody.card.agentStatus, 'error');
 
     await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
   });

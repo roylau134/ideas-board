@@ -69,17 +69,20 @@ sequenceDiagram
 
     UI->>API: POST /api/cards/:id/run or /resolve-conflict (or auto-pickup)
     API->>Runner: runAgentForCard(cardId, { mode })
-    alt Invalid or missing repoPath
+    alt Invalid repoPath or empty agentCommand
         Runner->>Store: updateCard(error) + add error comment
         API-->>UI: 400 { ok: false, error, card }
         Note over UI: Immediately applies card + shows pinned error banner above modal footer
+    else Already running
+        API-->>UI: 409 { error, card }
+        Note over UI: Re-syncs latest running card state
     else Agent starts
         Runner->>Tracker: buildAgentInvocation(agentCommand, prompt)
         Note over Tracker: Auto-enables --output-format stream-json<br/>for agy -p / claude -p when unspecified
-        Runner->>CLI: spawn(cmd, args)
+        Runner->>CLI: spawn(cmd, args) (guarded try/catch)
         Runner->>Store: updateCard(in_progress, running, agentProgress + PID)
         API-->>UI: 202 { ok: true, mode, card }
-        Note over UI: Immediately applies card via onCardUpdated(), keeps Resolve Conflict button<br/>visible & spinning ("Resolving Conflicts..."), updates modal header pill & pinned footer banner
+        Note over UI: Immediately applies card via monotonic onCardUpdated(), keeps Resolve Conflict button<br/>visible across running/retry states, updates modal header pill & pinned footer banner
         Store-->>UI: WS { type: "state" } (initial progress + PID)
     end
 
@@ -193,12 +196,13 @@ sequenceDiagram
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
-| `server/resolve-conflict.test.ts` | `src/resolveConflict.ts` — task mode labels, active conflict-resolution detection, Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl`), pinned modal feedback banner states, and board/header status badges |
+| `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
+| `server/resolve-conflict.test.ts` | `src/resolveConflict.ts` — task mode labels, active conflict-resolution detection, Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl` and retry after failure/stop), pinned modal feedback banner states, and board/header status badges |
 | `server/progress.test.ts` | `src/progress.ts` & `server/agent-progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
 | `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, missing PR link detection, `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `server/pickup-state.test.ts` | `src/pickupState.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `server/pr-sync.test.ts` | `server/pr-sync.ts` — GitHub PR URL & remote URL parsing, git log merged-PR extraction, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage` (without fighting manual moves), live `prStatus` persistence & reset on `prUrl` change, local git fallback on `gh` failure, single-card sync (`cardId`), `SyncStateTracker`, and `createSyncScheduler` |
-| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath`, `409` duplicate rejection) |
-| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
+| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath` or empty `agentCommand`, `409` duplicate rejection with `card`) |
+| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, stale running/queued state reconciliation, `validateAgentCommand`, comment PR URL fallback in prompts, and conflict-resolution prompt & execution |
 | `server/ui.test.ts` | End-to-end Playwright browser test — launches the built UI & Node server with a mocked `gh` CLI to verify `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, `Conflicts` badge rendering, and `CardModal` **Check Status** immediate auto-move & missing-PR warning feedback |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
