@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ExternalLink,
   FolderGit2,
   GitMerge,
+  GitPullRequest,
   MessageSquare,
   Play,
   Plus,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatLogTimestamp } from './date';
+import { formatPrLabel, mergeBoardState, normalizePrUrl, resolveCardPrUrl } from './pr';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   BoardState,
@@ -36,13 +38,25 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+  const stateVersionRef = useRef(0);
+
+  const applyCardUpdate = useCallback((updated: Card) => {
+    stateVersionRef.current += 1;
+    setState((prev) => ({
+      ...prev,
+      cards: prev.cards.map((c) => (c.id === updated.id ? updated : c)),
+    }));
+    setLastUpdatedAt(new Date());
+  }, []);
 
   const fetchState = useCallback(async () => {
+    const requestVersion = stateVersionRef.current;
     try {
       const res = await fetch('/api/state');
       if (!res.ok) return;
       const data = (await res.json()) as BoardState;
-      setState(data);
+      if (requestVersion !== stateVersionRef.current) return;
+      setState((prev) => mergeBoardState(prev, data));
       setLastUpdatedAt(new Date());
     } catch (err) {
       console.error(err);
@@ -56,7 +70,8 @@ export default function App() {
       if (!res.ok) return;
       const payload = (await res.json()) as { state?: BoardState };
       if (payload.state) {
-        setState(payload.state);
+        stateVersionRef.current += 1;
+        setState((prev) => mergeBoardState(prev, payload.state!));
       }
       setLastUpdatedAt(new Date());
     } catch (err) {
@@ -100,7 +115,8 @@ export default function App() {
         if (disposed) return;
         const msg = JSON.parse(ev.data) as { type: string; data: BoardState };
         if (msg.type === 'state') {
-          setState(msg.data);
+          stateVersionRef.current += 1;
+          setState((prev) => mergeBoardState(prev, msg.data));
           setLastUpdatedAt(new Date());
         }
       };
@@ -121,11 +137,15 @@ export default function App() {
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
 
   async function moveCard(cardId: string, column: ColumnId) {
-    await fetch(`/api/cards/${cardId}`, {
+    const res = await fetch(`/api/cards/${cardId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ column }),
     });
+    if (res.ok) {
+      const updated = (await res.json()) as Card;
+      applyCardUpdate(updated);
+    }
   }
 
   async function stopAgent(cardId: string) {
@@ -194,43 +214,60 @@ export default function App() {
                 <span className="column-count">{cards.length}</span>
               </div>
               <div className="column-body">
-                {cards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="card"
-                    draggable
-                    onDragStart={() => setDraggedCardId(card.id)}
-                    onClick={() => setSelectedCardId(card.id)}
-                  >
-                    <div className="card-title">{card.title}</div>
-                    <div className="card-meta">
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <MessageSquare size={12} /> {card.comments.length}
-                      </span>
-                      <span className="card-status-group">
-                        {card.agentStatus !== 'idle' && (
-                          <span className={`status-pill status-${card.agentStatus}`}>
-                            {card.agentStatus}
-                          </span>
-                        )}
-                        {card.agentStatus === 'running' && (
-                          <button
-                            type="button"
-                            className="card-stop-btn"
-                            title="Kill running agent"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void stopAgent(card.id);
-                            }}
-                          >
-                            <Square size={10} fill="currentColor" />
-                            Kill
-                          </button>
-                        )}
-                      </span>
+                {cards.map((card) => {
+                  const cardPrUrl = resolveCardPrUrl(card);
+                  return (
+                    <div
+                      key={card.id}
+                      className="card"
+                      draggable
+                      onDragStart={() => setDraggedCardId(card.id)}
+                      onClick={() => setSelectedCardId(card.id)}
+                    >
+                      <div className="card-title">{card.title}</div>
+                      {cardPrUrl && (
+                        <a
+                          className="card-pr-link"
+                          href={cardPrUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={cardPrUrl}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <GitPullRequest size={12} />
+                          <span>{formatPrLabel(cardPrUrl)}</span>
+                          <ExternalLink size={11} />
+                        </a>
+                      )}
+                      <div className="card-meta">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <MessageSquare size={12} /> {card.comments.length}
+                        </span>
+                        <span className="card-status-group">
+                          {card.agentStatus !== 'idle' && (
+                            <span className={`status-pill status-${card.agentStatus}`}>
+                              {card.agentStatus}
+                            </span>
+                          )}
+                          {card.agentStatus === 'running' && (
+                            <button
+                              type="button"
+                              className="card-stop-btn"
+                              title="Kill running agent"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void stopAgent(card.id);
+                              }}
+                            >
+                              <Square size={10} fill="currentColor" />
+                              Kill
+                            </button>
+                          )}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           );
@@ -251,6 +288,7 @@ export default function App() {
       {selectedCard && (
         <CardModal
           card={selectedCard}
+          onCardUpdated={applyCardUpdate}
           onClose={() => setSelectedCardId(null)}
         />
       )}
@@ -390,27 +428,69 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
   );
 }
 
-function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
+function CardModal({
+  card,
+  onCardUpdated,
+  onClose,
+}: {
+  card: Card;
+  onCardUpdated: (updated: Card) => void;
+  onClose: () => void;
+}) {
   const [commentText, setCommentText] = useState('');
   const [resolving, setResolving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const resolvedPrUrl = resolveCardPrUrl(card);
+  const [prDraft, setPrDraft] = useState(resolvedPrUrl ?? '');
+  const [prError, setPrError] = useState<string | null>(null);
 
   useEffect(() => {
     setActionError(null);
   }, [card.id]);
 
   useEffect(() => {
+    setPrDraft(resolvedPrUrl ?? '');
+    setPrError(null);
+  }, [card.id, resolvedPrUrl]);
+
+  useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(id);
   }, []);
 
-  async function updateField(patch: Partial<Card>) {
-    await fetch(`/api/cards/${card.id}`, {
+  async function updateField(patch: Partial<Omit<Card, 'prUrl'>> & { prUrl?: string | null }) {
+    const res = await fetch(`/api/cards/${card.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
+    if (res.ok) {
+      const updated = (await res.json()) as Card;
+      onCardUpdated(updated);
+    }
+    return res;
+  }
+
+  async function savePrUrl(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = prDraft.trim();
+    if (!trimmed) {
+      const res = await updateField({ prUrl: null });
+      if (res.ok) setPrError(null);
+      return;
+    }
+    const normalized = normalizePrUrl(trimmed);
+    if (!normalized) {
+      setPrError('Enter a valid http(s) PR URL.');
+      return;
+    }
+    const res = await updateField({ prUrl: normalized });
+    if (res.ok) {
+      setPrError(null);
+    } else {
+      setPrError('Failed to save PR URL.');
+    }
   }
 
   async function addComment(e: React.FormEvent) {
@@ -476,20 +556,46 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             </select>
           </div>
 
-          {card.prUrl && (
-            <div className="field">
-              <label>Pull Request</label>
+          <div className="field">
+            <label>Pull Request</label>
+            {resolvedPrUrl && (
               <a
-                className="pr-link"
-                href={card.prUrl}
+                className="pr-banner"
+                href={resolvedPrUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
               >
+                <span className="pr-banner-main">
+                  <GitPullRequest size={15} />
+                  <strong>{formatPrLabel(resolvedPrUrl)}</strong>
+                  <span className="pr-banner-url">{resolvedPrUrl}</span>
+                </span>
                 <ExternalLink size={14} />
-                {card.prUrl}
               </a>
-            </div>
-          )}
+            )}
+            <form onSubmit={savePrUrl} className="pr-edit-row">
+              <input
+                className="input"
+                placeholder="https://github.com/owner/repo/pull/123"
+                value={prDraft}
+                onChange={(e) => {
+                  setPrDraft(e.target.value);
+                  if (prError) setPrError(null);
+                }}
+              />
+              <button type="submit" className="btn">Pin PR</button>
+              {card.prUrl && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void updateField({ prUrl: null })}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+            {prError && <span className="field-error">{prError}</span>}
+          </div>
 
           {card.description && (
             <div className="field">
@@ -541,7 +647,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                 {card.agentStatus === 'running' ? 'Kill Agent' : 'Cancel Queue'}
               </button>
             )}
-            {canResolveConflict(card) && (
+            {canResolveConflict({ column: card.column, prUrl: resolvedPrUrl }) && (
               <button
                 className="btn btn-warning"
                 onClick={resolveConflict}

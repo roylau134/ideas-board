@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import type { AgentTaskMode, Card } from '../src/types.js';
+import { extractExplicitPrUrl, extractPrUrlFromText, resolveCardPrUrl } from '../src/pr.js';
 import { store } from './store.js';
 
 const pendingTimers = new Map<string, NodeJS.Timeout>();
@@ -10,6 +11,7 @@ const killTimers = new Map<string, NodeJS.Timeout>();
 const stoppedCards = new Map<string, string>();
 
 const DEFAULT_FORCE_KILL_MS = 2000;
+const PR_SCAN_OVERLAP_CHARS = 512;
 
 function signalProcess(child: ChildProcess, signal: NodeJS.Signals): void {
   if (process.platform !== 'win32' && child.pid) {
@@ -103,11 +105,11 @@ function getStartActionLabel(mode: AgentTaskMode): string {
 function getInstruction(mode: AgentTaskMode): string {
   switch (mode) {
     case 'resolve_conflict':
-      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, and stop once the PR has no conflicts and is ready for review.';
+      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
     case 'update':
-      return 'Instruction: Apply the requested updates to the existing PR/branch and stop once the PR is updated and ready for review.';
+      return 'Instruction: Apply the requested updates to the existing PR/branch, push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
     case 'implement':
-      return 'Instruction: Implement this task on a branch, prepare/open a PR, and stop once the PR is ready for review.';
+      return 'Instruction: Implement this task on a branch, commit and push your changes, prepare/open a PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
   }
 }
 
@@ -117,6 +119,7 @@ export function buildPrompt(
   explicitMode?: AgentTaskMode,
 ): string {
   const mode = resolveAgentTaskMode(card, explicitMode);
+  const prUrl = resolveCardPrUrl(card);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
     .join('\n');
@@ -125,7 +128,7 @@ export function buildPrompt(
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
     `Task Title: ${card.title}`,
     card.description ? `Task Description:\n${card.description}` : '',
-    card.prUrl?.trim() ? `PR URL: ${card.prUrl.trim()}` : '',
+    prUrl ? `PR URL: ${prUrl}` : '',
     commentsText ? `Comment History:\n${commentsText}` : '',
     getInstruction(mode),
   ]
@@ -222,6 +225,9 @@ export async function runAgentForCard(
   const args = [...baseArgs, prompt];
 
   let logBuffer = progressComment?.text ?? '';
+  let scanTail = '';
+  let detectedExplicitPrUrl: string | undefined;
+  let detectedAnyPrUrl: string | undefined;
 
   await new Promise<void>((resolve) => {
     const child = spawn(cmd, args, {
@@ -241,7 +247,27 @@ export async function runAgentForCard(
     };
 
     const appendLog = (chunk: Buffer) => {
-      logBuffer += chunk.toString('utf8');
+      const text = chunk.toString('utf8');
+      const scanWindow = scanTail + text;
+      const explicitPrUrl = extractExplicitPrUrl(scanWindow);
+      const anyPrUrl = explicitPrUrl ?? extractPrUrlFromText(scanWindow);
+      scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
+
+      if (explicitPrUrl) {
+        detectedExplicitPrUrl = explicitPrUrl;
+        const current = store.getCard(cardId);
+        if (current && current.prUrl !== explicitPrUrl) {
+          store.updateCard(cardId, { prUrl: explicitPrUrl });
+        }
+      } else if (anyPrUrl) {
+        detectedAnyPrUrl = anyPrUrl;
+        const current = store.getCard(cardId);
+        if (current && !current.prUrl) {
+          store.updateCard(cardId, { prUrl: anyPrUrl });
+        }
+      }
+
+      logBuffer += text;
       if (logBuffer.length > 8000) {
         logBuffer = '...(truncated)\n' + logBuffer.slice(-7500);
       }
@@ -259,12 +285,21 @@ export async function runAgentForCard(
       cleanup();
       const stopReason = stoppedCards.get(cardId);
       stoppedCards.delete(cardId);
-      if (store.getCard(cardId)) {
+      const latest = store.getCard(cardId);
+      if (latest) {
+        const preservedPrUrl =
+          detectedExplicitPrUrl ?? latest.prUrl ?? detectedAnyPrUrl ?? resolveCardPrUrl(latest);
         if (stopReason) {
-          store.updateCard(cardId, { agentStatus: 'idle' });
+          store.updateCard(cardId, {
+            agentStatus: 'idle',
+            ...(preservedPrUrl ? { prUrl: preservedPrUrl } : {}),
+          });
           store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
         } else {
-          store.updateCard(cardId, { agentStatus: 'error' });
+          store.updateCard(cardId, {
+            agentStatus: 'error',
+            ...(preservedPrUrl ? { prUrl: preservedPrUrl } : {}),
+          });
           store.addComment(
             cardId,
             'agent',
@@ -281,22 +316,37 @@ export async function runAgentForCard(
       cleanup();
       const stopReason = stoppedCards.get(cardId);
       stoppedCards.delete(cardId);
-      if (!store.getCard(cardId)) {
+      const latest = store.getCard(cardId);
+      if (!latest) {
         resolve();
         return;
       }
+      const resolvedPrUrl =
+        detectedExplicitPrUrl ?? latest.prUrl ?? detectedAnyPrUrl ?? resolveCardPrUrl(latest);
       if (stopReason) {
-        store.updateCard(cardId, { agentStatus: 'idle' });
+        store.updateCard(cardId, {
+          agentStatus: 'idle',
+          ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+        });
         store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
       } else if (code === 0) {
-        store.updateCard(cardId, { column: 'pr_review', agentStatus: 'idle' });
+        store.updateCard(cardId, {
+          column: 'pr_review',
+          agentStatus: 'idle',
+          ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+        });
         const doneMessage =
           mode === 'resolve_conflict'
-            ? '✅ Merge conflicts resolved (exit 0). Moved to **PR Review** for your review.'
-            : '✅ Agent finished (exit 0). Moved to **PR Review** for your review.';
+            ? `✅ Merge conflicts resolved (exit 0). Moved to **PR Review** for your review.${resolvedPrUrl ? ` (${resolvedPrUrl})` : ''}`
+            : resolvedPrUrl
+              ? `✅ Agent finished (exit 0). PR ready for review: ${resolvedPrUrl}`
+              : '✅ Agent finished (exit 0). Moved to **PR Review** for your review.';
         store.addComment(cardId, 'agent', doneMessage);
       } else {
-        store.updateCard(cardId, { agentStatus: 'error' });
+        store.updateCard(cardId, {
+          agentStatus: 'error',
+          ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+        });
         store.addComment(
           cardId,
           'agent',

@@ -1,3 +1,22 @@
+/**
+ * System Diagram (HTTP API, WebSocket & Restart Persistence Integration)
+ *
+ *   [HTTP Client / WebSocket Client]
+ *         |                ^
+ *         | REST API       | /ws state broadcasts
+ *         v                |
+ *   server/index.ts (ephemeral PORT + isolated IDEAS_BOARD_DATA_FILE)
+ *     - GET  /api/state
+ *     - PUT  /api/config
+ *     - POST /api/cards
+ *     - PATCH /api/cards/:id (normalizes/validates prUrl, preserves across moves, clears on null)
+ *     - POST /api/cards/:id/comments (captures explicit PR_URL:)
+ *     - POST /api/cards/:id/run | /stop | /resolve-conflict
+ *     - POST /api/sync
+ *         |
+ *         v
+ *   Store (.ideas-board.json) --[server restart]--> reloads & hydrates prUrl
+ */
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
@@ -378,5 +397,189 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(finalCard?.agentStatus, 'idle');
     assert.match(finalCard?.comments[0]?.text ?? '', /Resolving merge conflicts/);
     assert.match(finalCard?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
+  });
+
+  it('pins, normalizes, validates, preserves across sync/moves, and explicitly clears prUrl via API', async () => {
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'PR persistence API test', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    // Rejects invalid PR URL
+    const badRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: 'javascript:alert(1)' }),
+    });
+    assert.equal(badRes.status, 400);
+
+    // Pins and canonicalizes GitHub PR URL
+    const pinRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: 'https://github.com/acme/board/pull/51/files?w=1' }),
+    });
+    assert.equal(pinRes.status, 200);
+    const pinned = (await pinRes.json()) as { prUrl?: string };
+    assert.equal(pinned.prUrl, 'https://github.com/acme/board/pull/51');
+
+    // Preserves prUrl when moving columns
+    const moveRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'done' }),
+    });
+    assert.equal(moveRes.status, 200);
+    const moved = (await moveRes.json()) as { column: string; prUrl?: string };
+    assert.equal(moved.column, 'done');
+    assert.equal(moved.prUrl, 'https://github.com/acme/board/pull/51');
+
+    // Preserves prUrl across POST /api/sync and GET /api/state
+    const syncRes = await fetch(`${baseUrl}/api/sync`, { method: 'POST' });
+    assert.equal(syncRes.status, 200);
+    const syncBody = (await syncRes.json()) as { state: BoardState };
+    assert.equal(
+      syncBody.state.cards.find((c) => c.id === created.id)?.prUrl,
+      'https://github.com/acme/board/pull/51',
+    );
+
+    const stateRes = await fetch(`${baseUrl}/api/state`);
+    const state = (await stateRes.json()) as BoardState;
+    assert.equal(
+      state.cards.find((c) => c.id === created.id)?.prUrl,
+      'https://github.com/acme/board/pull/51',
+    );
+
+    // Explicitly clears prUrl with null
+    const clearRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: null }),
+    });
+    assert.equal(clearRes.status, 200);
+    const cleared = (await clearRes.json()) as { prUrl?: string };
+    assert.equal(cleared.prUrl, undefined);
+
+    // Captures explicit PR_URL posted in a comment
+    const commentRes = await fetch(`${baseUrl}/api/cards/${created.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Linked PR\nPR_URL: https://github.com/acme/board/pull/52' }),
+    });
+    assert.equal(commentRes.status, 201);
+    const afterCommentState = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+    assert.equal(
+      afterCommentState.cards.find((c) => c.id === created.id)?.prUrl,
+      'https://github.com/acme/board/pull/52',
+    );
+  });
+
+  it('retains pinned PR URL and hydrates comment PR URLs across a full server restart', async () => {
+    const restartTempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-restart-test-'));
+    const restartDataFile = path.join(restartTempDir, 'state.json');
+    const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
+    let restartedChild: ChildProcess | undefined;
+
+    try {
+      const seedState: BoardState = {
+        config: {
+          repoPath: restartTempDir,
+          repoPrompt: '',
+          agentCommand: 'node -e process.exit(0)',
+          autoPickDelaySec: 60,
+        },
+        cards: [
+          {
+            id: 'card_pinned',
+            title: 'Pinned PR card',
+            description: '',
+            column: 'pr_review',
+            prUrl: 'https://github.com/acme/board/pull/61',
+            agentStatus: 'idle',
+            comments: [],
+            createdAt: '2026-12-28T02:00:00.000Z',
+            updatedAt: '2026-12-28T02:00:00.000Z',
+          },
+          {
+            id: 'card_comment_only',
+            title: 'Comment PR card',
+            description: '',
+            column: 'done',
+            agentStatus: 'idle',
+            comments: [
+              {
+                id: 'cmt_1',
+                author: 'agent',
+                text: 'Finished!\nPR_URL: https://github.com/acme/board/pull/62',
+                createdAt: '2026-12-28T02:01:00.000Z',
+              },
+            ],
+            createdAt: '2026-12-28T02:00:00.000Z',
+            updatedAt: '2026-12-28T02:01:00.000Z',
+          },
+        ],
+      };
+      fs.writeFileSync(restartDataFile, JSON.stringify(seedState, null, 2), 'utf8');
+
+      const restartPort = await getFreePort();
+      const restartBaseUrl = `http://127.0.0.1:${restartPort}`;
+      restartedChild = spawn(tsxBin, ['server/index.ts'], {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          PORT: String(restartPort),
+          IDEAS_BOARD_DATA_FILE: restartDataFile,
+          IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
+        },
+        stdio: 'pipe',
+      });
+      await waitForServer(restartBaseUrl);
+
+      const stateRes = await fetch(`${restartBaseUrl}/api/state`);
+      assert.equal(stateRes.status, 200);
+      const state = (await stateRes.json()) as BoardState;
+      assert.equal(
+        state.cards.find((c) => c.id === 'card_pinned')?.prUrl,
+        'https://github.com/acme/board/pull/61',
+      );
+      assert.equal(
+        state.cards.find((c) => c.id === 'card_comment_only')?.prUrl,
+        'https://github.com/acme/board/pull/62',
+      );
+
+      // Verify initial WebSocket snapshot also includes both PR URLs
+      const wsState = await new Promise<BoardState>((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${restartPort}/ws`);
+        const timer = setTimeout(() => {
+          ws.close();
+          reject(new Error('Timed out waiting for initial WS state'));
+        }, 3000);
+        ws.once('error', (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+        ws.once('message', (raw) => {
+          clearTimeout(timer);
+          ws.close();
+          const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+          resolve(msg.data);
+        });
+      });
+
+      assert.equal(
+        wsState.cards.find((c) => c.id === 'card_pinned')?.prUrl,
+        'https://github.com/acme/board/pull/61',
+      );
+      assert.equal(
+        wsState.cards.find((c) => c.id === 'card_comment_only')?.prUrl,
+        'https://github.com/acme/board/pull/62',
+      );
+    } finally {
+      restartedChild?.kill('SIGTERM');
+      fs.rmSync(restartTempDir, { recursive: true, force: true });
+    }
   });
 });

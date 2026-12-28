@@ -1,3 +1,18 @@
+/**
+ * System Diagram (Merged PR Auto-Sync & Backfill)
+ *
+ *   [5s Timer / POST /api/sync]
+ *               |
+ *               v
+ *         syncMergedPrs() (server/pr-sync.ts)
+ *               |
+ *               +--> For EVERY card (including `done`):
+ *               |      extractPrUrl() -> backfill/normalize card.prUrl in Store
+ *               |
+ *               +--> For non-`done` cards with GitHub PR URLs:
+ *                      group by owner/repo -> fetchMerged() (`gh pr list --state merged`)
+ *                      -> if merged: onBeforeMarkDone() -> move to `done` (preserving prUrl)
+ */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -204,5 +219,36 @@ describe('PR merge sync helpers', () => {
     assert.deepEqual(result.mergedCardIds, []);
     assert.deepEqual(stoppedIds, []);
     assert.equal(store.getCard(card.id), undefined);
+  });
+
+  it('backfills prUrl for done cards and preserves non-GitHub prUrl without querying GitHub', async () => {
+    const doneMissingPr = createTestCard({ column: 'done' });
+    store.addComment(doneMissingPr.id, 'agent', 'PR_URL: https://github.com/acme/done-repo/pull/55');
+
+    const gitlabCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://gitlab.com/acme/app/-/merge_requests/14',
+    });
+
+    const calledRepos: string[] = [];
+    const result = await syncMergedPrs({
+      store,
+      fetchMerged: async (ownerRepo) => {
+        calledRepos.push(ownerRepo);
+        return new Set();
+      },
+    });
+
+    assert.deepEqual(calledRepos, []);
+    assert.equal(result.checkedRepos, 0);
+    assert.deepEqual(result.updatedPrUrlCardIds, [doneMissingPr.id]);
+    assert.equal(
+      store.getCard(doneMissingPr.id)?.prUrl,
+      'https://github.com/acme/done-repo/pull/55',
+    );
+    assert.equal(
+      store.getCard(gitlabCard.id)?.prUrl,
+      'https://gitlab.com/acme/app/-/merge_requests/14',
+    );
   });
 });

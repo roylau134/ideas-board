@@ -11,6 +11,8 @@ import {
 } from './agent.js';
 import { syncMergedPrs } from './pr-sync.js';
 import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
+import { extractExplicitPrUrl, normalizePrUrl } from '../src/pr.js';
+import type { CardUpdatePatch } from './store.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');
@@ -72,11 +74,29 @@ const server = http.createServer(async (req, res) => {
       const id = cardMatch[1];
       if (req.method === 'PATCH') {
         const body = await readBody(req);
-        const card = store.updateCard(id, body);
+        const patch: CardUpdatePatch = {};
+        if (typeof body.title === 'string') patch.title = body.title;
+        if (typeof body.description === 'string') patch.description = body.description;
+        if (typeof body.column === 'string') patch.column = body.column as never;
+        if (typeof body.agentStatus === 'string') patch.agentStatus = body.agentStatus as never;
+        if ('prUrl' in body && body.prUrl !== undefined) {
+          if (body.prUrl === null || (typeof body.prUrl === 'string' && !body.prUrl.trim())) {
+            patch.prUrl = null;
+          } else if (typeof body.prUrl === 'string') {
+            const normalized = normalizePrUrl(body.prUrl);
+            if (!normalized) {
+              return sendJson(res, 400, { error: 'Invalid PR URL' });
+            }
+            patch.prUrl = normalized;
+          } else {
+            return sendJson(res, 400, { error: 'Invalid PR URL' });
+          }
+        }
+        const card = store.updateCard(id, patch);
         if (!card) return sendJson(res, 404, { error: 'Card not found' });
-        if (body.column === 'done') {
+        if (patch.column === 'done') {
           stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
-        } else if (body.column) {
+        } else if (patch.column) {
           scheduleCardIfEligible(card.id);
         }
         return sendJson(res, 200, card);
@@ -94,8 +114,13 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.text !== 'string' || !body.text.trim()) {
         return sendJson(res, 400, { error: 'text is required' });
       }
-      const comment = store.addComment(commentMatch[1], 'user', body.text.trim());
+      const trimmedText = body.text.trim();
+      const comment = store.addComment(commentMatch[1], 'user', trimmedText);
       if (!comment) return sendJson(res, 404, { error: 'Card not found' });
+      const explicitPrUrl = extractExplicitPrUrl(trimmedText);
+      if (explicitPrUrl) {
+        store.updateCard(commentMatch[1], { prUrl: explicitPrUrl });
+      }
       return sendJson(res, 201, comment);
     }
 

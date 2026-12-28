@@ -1,19 +1,12 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { Card } from '../src/types.js';
+import { parseGithubPrUrl, resolveCardPrUrl, type ParsedGithubPr } from '../src/pr.js';
 import { store as defaultStore } from './store.js';
 
 const execFileAsync = promisify(execFile);
 
-const GITHUB_PR_URL_RE = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/i;
-const EXPLICIT_PR_URL_RE = /PR_URL:\s*(https?:\/\/github\.com\/[^\s)\]>'"]+)/gi;
-
-export interface ParsedGithubPr {
-  owner: string;
-  repo: string;
-  number: number;
-  canonicalUrl: string;
-}
+export { parseGithubPrUrl, type ParsedGithubPr };
 
 export interface SyncResult {
   checkedRepos: number;
@@ -28,41 +21,8 @@ export interface SyncOptions {
   onBeforeMarkDone?: (cardId: string, pr: ParsedGithubPr) => void;
 }
 
-export function parseGithubPrUrl(rawUrl: string): ParsedGithubPr | null {
-  const match = rawUrl.match(GITHUB_PR_URL_RE);
-  if (!match) return null;
-  const [, owner, repo, numStr] = match;
-  const number = Number(numStr);
-  if (!Number.isInteger(number) || number <= 0) return null;
-  return {
-    owner,
-    repo,
-    number,
-    canonicalUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
-  };
-}
-
 export function extractPrUrl(card: Card): string | undefined {
-  if (card.prUrl) {
-    const parsed = parseGithubPrUrl(card.prUrl);
-    if (parsed) return parsed.canonicalUrl;
-  }
-
-  for (let i = card.comments.length - 1; i >= 0; i--) {
-    const matches = Array.from(card.comments[i].text.matchAll(EXPLICIT_PR_URL_RE));
-    for (let j = matches.length - 1; j >= 0; j--) {
-      const parsed = parseGithubPrUrl(matches[j][1]);
-      if (parsed) return parsed.canonicalUrl;
-    }
-  }
-
-  for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author !== 'agent') continue;
-    const parsed = parseGithubPrUrl(card.comments[i].text);
-    if (parsed) return parsed.canonicalUrl;
-  }
-
-  return undefined;
+  return resolveCardPrUrl(card);
 }
 
 export async function fetchMergedPrNumbers(ownerRepo: string): Promise<Set<number>> {
@@ -98,16 +58,18 @@ async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
   const byRepo = new Map<string, Array<{ cardId: string; pr: ParsedGithubPr }>>();
 
   for (const card of targetStore.getState().cards) {
-    if (card.column === 'done') continue;
     const url = extractPrUrl(card);
     if (!url) continue;
-    const pr = parseGithubPrUrl(url);
-    if (!pr) continue;
 
-    if (card.prUrl !== pr.canonicalUrl) {
-      targetStore.updateCard(card.id, { prUrl: pr.canonicalUrl });
+    if (card.prUrl !== url) {
+      targetStore.updateCard(card.id, { prUrl: url });
       result.updatedPrUrlCardIds.push(card.id);
     }
+
+    if (card.column === 'done') continue;
+
+    const pr = parseGithubPrUrl(url);
+    if (!pr) continue;
 
     const ownerRepo = `${pr.owner}/${pr.repo}`;
     const list = byRepo.get(ownerRepo) ?? [];

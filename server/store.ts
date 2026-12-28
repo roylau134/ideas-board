@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../src/types.js';
 import { DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
+import { normalizePrUrl, resolveCardPrUrl } from '../src/pr.js';
 
 const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
 
@@ -17,23 +18,50 @@ const DEFAULT_STATE: BoardState = {
 
 type Listener = (state: BoardState) => void;
 
-class Store {
+export type CardUpdatePatch = Partial<
+  Pick<Card, 'title' | 'description' | 'column' | 'agentStatus'>
+> & {
+  prUrl?: string | null;
+};
+
+export class Store {
   private state: BoardState;
   private listeners = new Set<Listener>();
+  private readonly dataFile: string;
 
-  constructor() {
+  constructor(dataFile: string = DATA_FILE) {
+    this.dataFile = dataFile;
     this.state = this.load();
   }
 
   private load(): BoardState {
     try {
-      if (fs.existsSync(DATA_FILE)) {
-        const raw = fs.readFileSync(DATA_FILE, 'utf8');
+      if (fs.existsSync(this.dataFile)) {
+        const raw = fs.readFileSync(this.dataFile, 'utf8');
         const parsed = JSON.parse(raw) as Partial<BoardState>;
-        return {
+        let hydrated = false;
+        const cards = Array.isArray(parsed.cards)
+          ? parsed.cards.map((card) => {
+              const resolvedPrUrl = resolveCardPrUrl(card);
+              if (resolvedPrUrl && card.prUrl !== resolvedPrUrl) {
+                hydrated = true;
+                return { ...card, prUrl: resolvedPrUrl };
+              }
+              return card;
+            })
+          : [];
+        const loaded: BoardState = {
           config: { ...DEFAULT_STATE.config, ...(parsed.config ?? {}) },
-          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          cards,
         };
+        if (hydrated) {
+          try {
+            fs.writeFileSync(this.dataFile, JSON.stringify(loaded, null, 2), 'utf8');
+          } catch (persistErr) {
+            console.error('Failed to persist hydrated PR URLs on load:', persistErr);
+          }
+        }
+        return loaded;
       }
     } catch (err) {
       console.error('Failed to load .ideas-board.json, using default state:', err);
@@ -42,7 +70,7 @@ class Store {
   }
 
   private save() {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(this.state, null, 2), 'utf8');
+    fs.writeFileSync(this.dataFile, JSON.stringify(this.state, null, 2), 'utf8');
     for (const listener of this.listeners) {
       listener(this.state);
     }
@@ -84,13 +112,24 @@ class Store {
     return card;
   }
 
-  updateCard(
-    id: string,
-    patch: Partial<Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus'>>,
-  ): Card | undefined {
+  updateCard(id: string, patch: CardUpdatePatch): Card | undefined {
     const card = this.getCard(id);
     if (!card) return undefined;
-    Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+
+    if (patch.title !== undefined) card.title = patch.title;
+    if (patch.description !== undefined) card.description = patch.description;
+    if (patch.column !== undefined) card.column = patch.column;
+    if (patch.agentStatus !== undefined) card.agentStatus = patch.agentStatus;
+
+    if ('prUrl' in patch && patch.prUrl !== undefined) {
+      if (patch.prUrl === null || !patch.prUrl.trim()) {
+        delete card.prUrl;
+      } else {
+        card.prUrl = normalizePrUrl(patch.prUrl) ?? patch.prUrl.trim();
+      }
+    }
+
+    card.updatedAt = new Date().toISOString();
     this.save();
     return card;
   }

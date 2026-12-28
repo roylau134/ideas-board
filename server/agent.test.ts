@@ -1,3 +1,19 @@
+/**
+ * System Diagram (Agent Runner, Queueing, Live PR Capture & Stop/Kill)
+ *
+ *   [Card Created / Column Changed / Run / Resolve Conflict]
+ *                           |
+ *                           v
+ *     scheduleCardIfEligible() / runAgentForCard() (server/agent.ts)
+ *       - Triage -> (delay) -> TODO -> In Progress
+ *       - buildPrompt(): injects PR URL (direct or comment fallback) + PR_URL instruction
+ *       - spawn() detached CLI process:
+ *           stdout/stderr chunks -> overlap PR scanner -> immediate store.updateCard({ prUrl })
+ *                                -> truncated 8KB logBuffer -> store.updateComment()
+ *       - stopAgentForCard(): SIGTERM -> (forceKillAfterMs) -> SIGKILL (preserves prUrl)
+ *       - close(0): move to `pr_review`, persist & preserve prUrl
+ *       - close(!=0): mark `error`, preserve any captured/existing prUrl
+ */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -483,6 +499,150 @@ describe('resolve conflict helpers and runner', () => {
     assert.equal(startComments?.length, 1);
     assert.equal(updated?.column, 'pr_review');
     assert.equal(updated?.agentStatus, 'idle');
+  });
+});
+
+describe('PR URL capture and persistence in agent runner', () => {
+  beforeEach(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+      store.deleteCard(id);
+    }
+    store.updateConfig({
+      repoPath: tempDir,
+      repoPrompt: '',
+      agentCommand: 'node -e process.exit(0)',
+      autoPickDelaySec: 5,
+    });
+  });
+
+  after(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+    }
+  });
+
+  it('includes PR_URL instructions and falls back to comment PR URL in buildPrompt', () => {
+    const todoCard = createTestCard('todo');
+    const implPrompt = buildPrompt(todoCard, '');
+    assert.match(implPrompt, /PR_URL: <url>/);
+
+    const cardWithCommentPr = createTestCard('request_ai_update');
+    store.addComment(
+      cardWithCommentPr.id,
+      'agent',
+      'PR_URL: https://github.com/acme/ideas-board/pull/77',
+    );
+    const updatePrompt = buildPrompt(store.getCard(cardWithCommentPr.id)!, '');
+    assert.match(updatePrompt, /PR URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/77/);
+    assert.match(updatePrompt, /PR_URL: <url>/);
+  });
+
+  it('captures PR_URL from stdout even when output exceeds 8000-char log truncation', async () => {
+    const scriptPath = path.join(tempDir, 'emit-long-pr.mjs');
+    fs.writeFileSync(
+      scriptPath,
+      [
+        "console.log('PR_URL: https://github.com/roylau134/ideas-board/pull/101');",
+        "console.log('x'.repeat(10000));",
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${scriptPath}` });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.agentStatus, 'idle');
+    assert.equal(updated?.prUrl, 'https://github.com/roylau134/ideas-board/pull/101');
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /https:\/\/github\.com\/roylau134\/ideas-board\/pull\/101/,
+    );
+  });
+
+  it('captures PR URL split across multiple stdout chunks', async () => {
+    const scriptPath = path.join(tempDir, 'emit-split-pr.mjs');
+    fs.writeFileSync(
+      scriptPath,
+      [
+        "process.stdout.write('Opened https://github.com/roylau134/ideas-');",
+        "setTimeout(() => { process.stdout.write('board/pull/202\\n'); }, 20);",
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${scriptPath}` });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.prUrl, 'https://github.com/roylau134/ideas-board/pull/202');
+  });
+
+  it('persists PR URL immediately even if agent exits non-zero or is stopped mid-run', async () => {
+    const failScript = path.join(tempDir, 'emit-pr-then-fail.mjs');
+    fs.writeFileSync(
+      failScript,
+      [
+        "console.log('PR_URL: https://github.com/roylau134/ideas-board/pull/303');",
+        'process.exit(1);',
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${failScript}` });
+
+    const failingCard = createTestCard('todo');
+    await runAgentForCard(failingCard.id);
+    assert.equal(store.getCard(failingCard.id)?.agentStatus, 'error');
+    assert.equal(
+      store.getCard(failingCard.id)?.prUrl,
+      'https://github.com/roylau134/ideas-board/pull/303',
+    );
+
+    const hangScript = path.join(tempDir, 'emit-pr-then-hang.mjs');
+    fs.writeFileSync(
+      hangScript,
+      [
+        "console.log('PR_URL: https://github.com/roylau134/ideas-board/pull/304');",
+        'setInterval(() => {}, 1000);',
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${hangScript}` });
+
+    const killedCard = createTestCard('todo');
+    const runPromise = runAgentForCard(killedCard.id);
+    await waitFor(
+      () => store.getCard(killedCard.id)?.prUrl === 'https://github.com/roylau134/ideas-board/pull/304',
+      3000,
+      'live PR URL capture during agent run',
+    );
+    stopAgentForCard(killedCard.id, { reason: 'Stopped after PR opened.' });
+    await runPromise;
+
+    assert.equal(store.getCard(killedCard.id)?.agentStatus, 'idle');
+    assert.equal(
+      store.getCard(killedCard.id)?.prUrl,
+      'https://github.com/roylau134/ideas-board/pull/304',
+    );
+  });
+
+  it('preserves existing card.prUrl across subsequent runs that do not print a PR URL', async () => {
+    store.updateConfig({ agentCommand: 'node -e process.exit(0)' });
+    const card = createTestCard(
+      'request_ai_update',
+      'https://github.com/roylau134/ideas-board/pull/404',
+    );
+
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.prUrl, 'https://github.com/roylau134/ideas-board/pull/404');
   });
 });
 
