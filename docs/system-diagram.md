@@ -66,17 +66,20 @@ sequenceDiagram
 
     UI->>API: POST /api/cards/:id/run or /resolve-conflict (or auto-pickup)
     API->>Runner: runAgentForCard(cardId, { mode })
-    alt Invalid or missing repoPath
+    alt Invalid repoPath or empty agentCommand
         Runner->>Store: updateCard(error) + add error comment
         API-->>UI: 400 { ok: false, error, card }
         Note over UI: Immediately applies card + shows pinned error banner above modal footer
+    else Already running
+        API-->>UI: 409 { error, card }
+        Note over UI: Syncs running card state + surfaces conflict message
     else Agent starts
         Runner->>Tracker: buildAgentInvocation(agentCommand, prompt)
         Note over Tracker: Auto-enables --output-format stream-json<br/>for agy -p / claude -p when unspecified
-        Runner->>CLI: spawn(cmd, args)
+        Runner->>CLI: spawn(cmd, args) (guarded against sync spawn errors)
         Runner->>Store: updateCard(in_progress, running, agentProgress + PID)
         API-->>UI: 202 { ok: true, mode, card }
-        Note over UI: Immediately applies card via onCardUpdated(), keeps Resolve Conflict button<br/>visible & spinning ("Resolving Conflicts..."), updates modal header pill & pinned footer banner
+        Note over UI: Immediately applies card via monotonic onCardUpdated() (even without WS),<br/>keeps Resolve Conflict button visible & spinning ("Starting..." -> "Resolving Conflicts..."),<br/>updates modal header pill, pinned footer banner & wrapping board card badges
         Store-->>UI: WS { type: "state" } (initial progress + PID)
     end
 
@@ -182,6 +185,7 @@ sequenceDiagram
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
+| `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E tests against built frontend (`dist/`) + live Node/WS server — immediate `Starting...` -> `Resolving Conflicts...` button/header/pinned-banner transitions, live `stream-json` progress, board card layout & non-clipping geometry (`Resolving conflicts` badge + `Kill` button inside card bounds), modal close/reopen completion banner preservation, cards without `prUrl`, offline/blocked WebSocket HTTP `202` fallback, killing active conflict runs, `400`/non-zero error banners, and manual conflict resolution while LLM auto-pickup is paused |
 | `server/resolve-conflict.test.ts` | `src/resolveConflict.ts` — task mode labels, active conflict-resolution detection, Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl`), pinned modal feedback banner states, and board/header status badges |
 | `server/progress.test.ts` | `src/progress.ts` & `server/agent-progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
 | `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, and missing PR link detection on `PR Review` cards |

@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "server": "tsx server/index.ts",
     "start": "npm run build && npm run server",
-    "test": "tsx --test server/*.test.ts"
+    "test": "tsx --test server/*.test.ts",
+    "test:e2e": "npm run build && playwright test",
+    "test:all": "npm test && npm run test:e2e"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",
@@ -17,6 +19,7 @@
     "ws": "^8.18.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "@types/ws": "^8.5.14",

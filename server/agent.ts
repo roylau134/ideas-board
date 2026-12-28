@@ -290,6 +290,14 @@ export function validateAgentRepoPath(repoPath: string): string | null {
   return null;
 }
 
+export function validateAgentCommand(agentCommand: string): string | null {
+  const trimmed = agentCommand.trim();
+  if (!trimmed) {
+    return 'Cannot run agent: local agent CLI command is empty. Configure it in Repo Settings.';
+  }
+  return null;
+}
+
 export async function runAgentForCard(
   cardId: string,
   options?: { mode?: AgentTaskMode; heartbeatIntervalMs?: number },
@@ -307,6 +315,13 @@ export async function runAgentForCard(
   if (repoPathError) {
     store.updateCard(cardId, { agentStatus: 'error' });
     store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
+    return;
+  }
+
+  const commandError = validateAgentCommand(config.agentCommand);
+  if (commandError) {
+    store.updateCard(cardId, { agentStatus: 'error' });
+    store.addComment(cardId, 'agent', `❌ ${commandError}`);
     return;
   }
 
@@ -337,12 +352,36 @@ export async function runAgentForCard(
   const heartbeatIntervalMs = resolveHeartbeatIntervalMs(options?.heartbeatIntervalMs);
 
   await new Promise<void>((resolve) => {
-    const child = spawn(invocation.cmd, invocation.args, {
-      cwd: repoPath,
-      shell: false,
-      env: process.env,
-      detached: process.platform !== 'win32',
-    });
+    let child: ChildProcess;
+    try {
+      child = spawn(invocation.cmd, invocation.args, {
+        cwd: repoPath,
+        shell: false,
+        env: process.env,
+        detached: process.platform !== 'win32',
+      });
+    } catch (err) {
+      runningCards.delete(cardId);
+      const message = err instanceof Error ? err.message : String(err);
+      const failSummary = `Failed to launch ${invocation.cmd}: ${message}`;
+      tracker.finalize('error', failSummary);
+      if (store.getCard(cardId)) {
+        store.updateCardProgress(
+          cardId,
+          progressComment?.id,
+          tracker.getCommentText(),
+          tracker.getSnapshot(),
+        );
+        store.updateCard(cardId, { agentStatus: 'error' });
+        store.addComment(
+          cardId,
+          'agent',
+          `❌ Failed to launch \`${invocation.cmd}\`: ${message}. Check your Agent CLI Command in Repo Settings.`,
+        );
+      }
+      resolve();
+      return;
+    }
 
     runningProcesses.set(cardId, child);
     tracker.setPid(child.pid);

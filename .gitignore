@@ -2,3 +2,5 @@ node_modules/
 dist/
 tsconfig.tsbuildinfo
 .ideas-board.json
+test-results/
+playwright-report/
