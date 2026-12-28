@@ -11,6 +11,7 @@ const DEFAULT_STATE: BoardState = {
     repoPrompt: '',
     agentCommand: 'agy',
     autoPickDelaySec: 5,
+    autoPickupPaused: false,
   },
   cards: [],
 };
@@ -58,7 +59,15 @@ class Store {
   }
 
   updateConfig(patch: Partial<RepoConfig>): RepoConfig {
-    this.state.config = { ...this.state.config, ...patch };
+    this.state.config = {
+      ...this.state.config,
+      ...patch,
+      autoPickupPaused: Boolean(
+        patch.autoPickupPaused !== undefined
+          ? patch.autoPickupPaused
+          : this.state.config.autoPickupPaused,
+      ),
+    };
     this.save();
     return this.state.config;
   }

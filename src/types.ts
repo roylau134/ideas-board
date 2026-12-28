@@ -78,6 +78,15 @@ export interface RepoConfig {
   repoPrompt: string;
   agentCommand: string;
   autoPickDelaySec: number;
+  autoPickupPaused: boolean;
+}
+
+export interface PickupToggleResponse {
+  ok: boolean;
+  autoPickupPaused: boolean;
+  cancelledCardIds: string[];
+  scheduledCardIds: string[];
+  config: RepoConfig;
 }
 
 export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict';

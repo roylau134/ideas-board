@@ -226,6 +226,12 @@ select {
   color: #bbf7d0;
 }
 
+.sync-banner-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-bottom-color: rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+}
+
 .btn-sm {
   padding: 4px 8px;
   font-size: 0.78rem;
@@ -332,6 +338,50 @@ select {
   border: 1px solid var(--border);
   border-radius: 10px;
   min-height: 0;
+  transition: border-color 0.2s;
+}
+
+.column-pickup-paused {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.04);
+}
+
+.column-pickup-paused .column-header {
+  border-bottom-color: rgba(245, 158, 11, 0.3);
+}
+
+.column-pickup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.column-pickup-btn:hover:not(:disabled) {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.column-pickup-btn.paused {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: var(--warning);
+}
+
+.column-pickup-btn.paused:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.28);
+}
+
+.column-pickup-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .column-header {
@@ -562,6 +612,23 @@ select {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-muted);
+}
+
+.field label.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.field label.checkbox-label input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--warning);
+  cursor: pointer;
 }
 
 .input,
