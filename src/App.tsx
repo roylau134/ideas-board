@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
+  Clock,
   ExternalLink,
   FolderGit2,
   GitMerge,
@@ -17,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatLogTimestamp } from './date';
+import { formatBytes, getAgentProgressSummary } from './progress';
 import {
   computeRefreshDisplayState,
   extractPrNumber,
@@ -57,6 +60,15 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+
+  const hasRunningCard = state.cards.some((c) => c.agentStatus === 'running');
+
+  useEffect(() => {
+    if (!hasRunningCard || autoRefreshEnabled) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasRunningCard, autoRefreshEnabled]);
 
   const lastMergedNoticeKeyRef = useRef<string | null>(null);
   const refreshPulseTimerRef = useRef<number | undefined>(undefined);
@@ -430,6 +442,10 @@ export default function App() {
                 {cards.map((card) => {
                   const prNumber = extractPrNumber(card.prUrl);
                   const missingPrLink = isCardMissingPrLink(card);
+                  const runningSummary =
+                    card.agentStatus === 'running' && card.agentProgress
+                      ? getAgentProgressSummary(card.agentProgress, card.agentStatus, nowMs)
+                      : null;
 
                   return (
                     <div
@@ -440,6 +456,31 @@ export default function App() {
                       onClick={() => setSelectedCardId(card.id)}
                     >
                       <div className="card-title">{card.title}</div>
+                      {runningSummary && card.agentProgress && (
+                        <div className={`card-progress card-progress-${runningSummary.health}`}>
+                          <div className="card-progress-row">
+                            <span className="card-progress-status">
+                              <span
+                                className={`progress-dot progress-dot-${runningSummary.health}`}
+                              />
+                              <span>{runningSummary.phaseLabel}</span>
+                            </span>
+                            <span className="card-progress-timer">
+                              <Clock size={11} />
+                              {runningSummary.elapsedLabel}
+                            </span>
+                          </div>
+                          <div
+                            className="card-progress-activity"
+                            title={card.agentProgress.currentActivity}
+                          >
+                            {card.agentProgress.currentActivity}
+                          </div>
+                          <div className="card-progress-sub">
+                            {runningSummary.activityStatusText}
+                          </div>
+                        </div>
+                      )}
                       <div className="card-meta">
                         <span className="card-meta-left">
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -657,6 +698,8 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [resolving, setResolving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+  const commentsRef = useRef<HTMLDivElement | null>(null);
+  const stepsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActionError(null);
@@ -667,9 +710,25 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   }, [card.id, card.prUrl]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    const intervalMs = card.agentStatus === 'running' ? 1000 : 60_000;
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), intervalMs);
     return () => window.clearInterval(id);
-  }, []);
+  }, [card.agentStatus]);
+
+  useEffect(() => {
+    if (card.agentStatus !== 'running') return;
+    if (commentsRef.current) {
+      commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
+    }
+    if (stepsRef.current) {
+      stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
+    }
+  }, [card.agentStatus, card.updatedAt, card.comments.length]);
+
+  const progressSummary = card.agentProgress
+    ? getAgentProgressSummary(card.agentProgress, card.agentStatus, now.getTime())
+    : null;
 
   async function updateField(patch: Partial<Card>) {
     await fetch(`/api/cards/${card.id}`, {
@@ -789,9 +848,72 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             </div>
           )}
 
+          {card.agentProgress && progressSummary && (
+            <div className={`progress-panel progress-panel-${progressSummary.health}`}>
+              <div className="progress-panel-header">
+                <span className="progress-panel-title">
+                  <Activity size={14} />
+                  <strong>
+                    {card.agentStatus === 'running' ? 'Live Agent Progress' : 'Last Agent Run'}
+                  </strong>
+                  <span className={`progress-badge progress-badge-${progressSummary.health}`}>
+                    {card.agentStatus === 'running' && (
+                      <span className={`progress-dot progress-dot-${progressSummary.health}`} />
+                    )}
+                    {progressSummary.healthLabel}
+                  </span>
+                </span>
+                <span className="progress-panel-tags">
+                  <span className="progress-tag">{progressSummary.phaseLabel}</span>
+                  {card.agentProgress.streamFormat === 'stream-json' && (
+                    <span className="progress-tag">stream-json</span>
+                  )}
+                </span>
+              </div>
+
+              <div className="progress-metrics">
+                <div className="progress-metric">
+                  <span className="progress-metric-label">Elapsed</span>
+                  <strong>{progressSummary.elapsedLabel}</strong>
+                </div>
+                <div className="progress-metric">
+                  <span className="progress-metric-label">Activity</span>
+                  <strong>{progressSummary.activityStatusText}</strong>
+                </div>
+                <div className="progress-metric">
+                  <span className="progress-metric-label">Output</span>
+                  <strong>
+                    {card.agentProgress.eventCount} events ·{' '}
+                    {formatBytes(card.agentProgress.outputBytes)}
+                  </strong>
+                </div>
+                {card.agentProgress.pid !== undefined && (
+                  <div className="progress-metric">
+                    <span className="progress-metric-label">Process</span>
+                    <strong>PID {card.agentProgress.pid}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="progress-current" title={card.agentProgress.currentActivity}>
+                {card.agentProgress.currentActivity}
+              </div>
+
+              {card.agentProgress.recentSteps.length > 0 && (
+                <div className="progress-steps" ref={stepsRef}>
+                  {card.agentProgress.recentSteps.map((step, idx) => (
+                    <div key={`${idx}-${step}`} className="progress-step">
+                      {step}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="field">
             <label>Comments & Agent Updates ({card.comments.length})</label>
-            <div className="comments">
+            <div className="comments" ref={commentsRef}>
               {card.comments.map((c) => (
                 <div
                   key={c.id}

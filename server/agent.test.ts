@@ -486,6 +486,120 @@ describe('resolve conflict helpers and runner', () => {
   });
 });
 
+describe('card progress tracking and heartbeats', () => {
+  beforeEach(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+      store.deleteCard(id);
+    }
+    store.updateConfig({
+      repoPath: tempDir,
+      repoPrompt: '',
+      agentCommand: 'node -e process.exit(0)',
+      autoPickDelaySec: 5,
+    });
+  });
+
+  after(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+    }
+  });
+
+  it('parses live stream-json events into card.agentProgress and formatted logs', async () => {
+    const streamScript = path.join(tempDir, 'stream-agent.mjs');
+    fs.writeFileSync(
+      streamScript,
+      [
+        `console.log(JSON.stringify({ type: 'init', model: 'Gemini Neon' }));`,
+        `console.log(JSON.stringify({ type: 'tool_use', tool_name: 'run_command', parameters: { CommandLine: 'npm test' } }));`,
+        `console.log(JSON.stringify({ type: 'tool_result', tool_name: 'run_command', status: 'success' }));`,
+        `console.log(JSON.stringify({ type: 'result', status: 'success', result: 'All done\\nPR_URL: https://github.com/acme/ideas-board/pull/42', stats: { input_tokens: 300, output_tokens: 90 } }));`,
+      ].join('\n'),
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${streamScript}` });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id, { heartbeatIntervalMs: 0 });
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.agentStatus, 'idle');
+    assert.ok(updated?.agentProgress);
+    assert.equal(updated.agentProgress.phase, 'completed');
+    assert.equal(updated.agentProgress.eventCount, 4);
+    assert.ok(updated.agentProgress.outputBytes > 0);
+    assert.ok(typeof updated.agentProgress.pid === 'number');
+    assert.ok(updated.agentProgress.finishedAt);
+    assert.ok(
+      updated.agentProgress.recentSteps.some((s) => s.includes('run_command: npm test')),
+      `expected tool step in ${JSON.stringify(updated.agentProgress.recentSteps)}`,
+    );
+
+    const progressLog = updated.comments[0]?.text ?? '';
+    assert.match(progressLog, /Session started \(Gemini Neon\)/);
+    assert.match(progressLog, /🔧 run_command: npm test/);
+    assert.match(progressLog, /PR_URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/42/);
+  });
+
+  it('updates heartbeat status while a silent agent is running and clears it on exit', async () => {
+    const quietScript = path.join(tempDir, 'quiet-agent.mjs');
+    fs.writeFileSync(quietScript, 'setTimeout(() => process.exit(0), 220);\n', 'utf8');
+    store.updateConfig({ agentCommand: `node ${quietScript}` });
+
+    const card = createTestCard('todo');
+    let sawHeartbeatFooter = false;
+    let initialHeartbeat = '';
+    let heartbeatUpdated = false;
+
+    const unsubscribe = store.subscribe((state) => {
+      const current = state.cards.find((c) => c.id === card.id);
+      if (!current?.agentProgress) return;
+      if (!initialHeartbeat) {
+        initialHeartbeat = current.agentProgress.lastHeartbeatAt;
+      } else if (current.agentProgress.lastHeartbeatAt !== initialHeartbeat) {
+        heartbeatUpdated = true;
+      }
+      if (current.comments.some((c) => c.text.includes('⏳'))) {
+        sawHeartbeatFooter = true;
+      }
+    });
+
+    await runAgentForCard(card.id, { heartbeatIntervalMs: 45 });
+    unsubscribe();
+
+    assert.equal(heartbeatUpdated, true, 'expected heartbeat timestamp to advance');
+    assert.equal(sawHeartbeatFooter, true, 'expected live heartbeat footer in progress comment');
+
+    const finalCard = store.getCard(card.id);
+    assert.equal(finalCard?.agentProgress?.phase, 'completed');
+    assert.doesNotMatch(finalCard?.comments[0]?.text ?? '', /⏳/);
+  });
+
+  it('marks agentProgress phase as stopped when killed and error on non-zero exit', async () => {
+    store.updateConfig({ agentCommand: 'node -e setInterval(()=>{},1000)' });
+    const killedCard = createTestCard('todo');
+    const runPromise = runAgentForCard(killedCard.id, { heartbeatIntervalMs: 0 });
+    await waitFor(() => isAgentRunning(killedCard.id), 3000, 'agent to start');
+    stopAgentForCard(killedCard.id, { reason: 'Stopped for test' });
+    await runPromise;
+
+    const stoppedState = store.getCard(killedCard.id);
+    assert.equal(stoppedState?.agentProgress?.phase, 'stopped');
+    assert.ok(stoppedState?.agentProgress?.finishedAt);
+
+    store.updateConfig({ agentCommand: 'node -e process.exit(3)' });
+    const failingCard = createTestCard('todo');
+    await runAgentForCard(failingCard.id, { heartbeatIntervalMs: 0 });
+
+    const failedState = store.getCard(failingCard.id);
+    assert.equal(failedState?.agentStatus, 'error');
+    assert.equal(failedState?.agentProgress?.phase, 'error');
+    assert.match(failedState?.agentProgress?.currentActivity ?? '', /Exited with code 3/);
+  });
+});
+
 after(() => {
   for (const id of createdCardIds.splice(0)) {
     stopAgentForCard(id);

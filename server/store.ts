@@ -86,7 +86,9 @@ class Store {
 
   updateCard(
     id: string,
-    patch: Partial<Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus'>>,
+    patch: Partial<
+      Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus' | 'agentProgress'>
+    >,
   ): Card | undefined {
     const card = this.getCard(id);
     if (!card) return undefined;
@@ -126,6 +128,25 @@ class Store {
     const comment = card.comments.find((c) => c.id === commentId);
     if (!comment) return;
     comment.text = text;
+    card.updatedAt = new Date().toISOString();
+    this.save();
+  }
+
+  updateCardProgress(
+    cardId: string,
+    commentId: string | undefined,
+    commentText: string | undefined,
+    agentProgress: Card['agentProgress'],
+  ): void {
+    const card = this.getCard(cardId);
+    if (!card) return;
+    if (commentId && commentText !== undefined) {
+      const comment = card.comments.find((c) => c.id === commentId);
+      if (comment) {
+        comment.text = commentText;
+      }
+    }
+    card.agentProgress = agentProgress;
     card.updatedAt = new Date().toISOString();
     this.save();
   }

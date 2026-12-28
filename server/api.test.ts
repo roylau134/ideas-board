@@ -447,4 +447,91 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.match(finalCard?.comments[0]?.text ?? '', /Resolving merge conflicts/);
     assert.match(finalCard?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
   });
+
+  it('streams live agentProgress updates over WebSocket and persists them in /api/state', async () => {
+    const progressScript = path.join(tempDir, 'progress-api-agent.mjs');
+    fs.writeFileSync(
+      progressScript,
+      [
+        `console.log(JSON.stringify({ type: 'init', model: 'Gemini Neon' }));`,
+        `setTimeout(() => {`,
+        `  console.log(JSON.stringify({ type: 'tool_use', tool_name: 'edit_file', parameters: { Path: 'src/App.tsx' } }));`,
+        `}, 40);`,
+        `setTimeout(() => {`,
+        `  console.log(JSON.stringify({ type: 'result', status: 'success', result: 'Updated UI' }));`,
+        `  process.exit(0);`,
+        `}, 100);`,
+      ].join('\n'),
+      'utf8',
+    );
+
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `node ${progressScript}`,
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Progress streaming card', column: 'todo' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    const seenPhases: string[] = [];
+    let sawToolActivity = false;
+
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('error', reject);
+    });
+
+    const done = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('Timed out waiting for progress streaming completion'));
+      }, 6000);
+
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+        if (msg.type !== 'state') return;
+        const card = msg.data.cards.find((c) => c.id === created.id);
+        const progress = card?.agentProgress;
+        if (progress) {
+          if (seenPhases.at(-1) !== progress.phase) {
+            seenPhases.push(progress.phase);
+          }
+          if (progress.currentActivity.includes('edit_file: src/App.tsx')) {
+            sawToolActivity = true;
+          }
+        }
+        if (card?.column === 'pr_review' && card.agentStatus === 'idle') {
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
+    });
+
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+    await done;
+    ws.close();
+
+    assert.equal(sawToolActivity, true, 'expected tool_use activity over WebSocket');
+    assert.ok(seenPhases.includes('tool_use'), `expected tool_use phase in ${JSON.stringify(seenPhases)}`);
+    assert.equal(seenPhases.at(-1), 'completed');
+
+    const finalState = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+    const finalCard = finalState.cards.find((c) => c.id === created.id);
+    assert.ok(finalCard?.agentProgress);
+    assert.equal(finalCard.agentProgress.phase, 'completed');
+    assert.equal(finalCard.agentProgress.eventCount, 3);
+    assert.ok(finalCard.agentProgress.finishedAt);
+    assert.match(finalCard.comments[0]?.text ?? '', /🔧 edit_file: src\/App\.tsx/);
+  });
 });
