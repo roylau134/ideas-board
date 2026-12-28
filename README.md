@@ -10,6 +10,14 @@ npm start
 
 Then open `http://127.0.0.1:4173` in your browser.
 
+## Testing
+
+```bash
+npm test          # Unit & API integration tests
+npm run test:e2e  # Build app and run Playwright Web UI E2E tests
+npm run test:all  # Run all unit, API, and Playwright E2E tests
+```
+
 ## Architecture
 
 See [docs/system-diagram.md](docs/system-diagram.md) for the system architecture, auto-refresh/PR sync state flow, live card progress telemetry pipeline, and test coverage map.

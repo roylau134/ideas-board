@@ -17,12 +17,14 @@ const {
   isAutoPickupPaused,
   isCardRunning,
   pauseAutoPickup,
+  recoverStaleAgentRuns,
   resolveAgentTaskMode,
   resumeAutoPickup,
   runAgentForCard,
   scheduleCardIfEligible,
   setAutoPickupPaused,
   stopAgentForCard,
+  validateAgentCommand,
 } = await import('./agent.js');
 
 const createdCardIds: string[] = [];
@@ -466,6 +468,62 @@ describe('resolve conflict helpers and runner', () => {
     assert.equal(updated?.column, 'pr_review');
     assert.equal(updated?.agentStatus, 'error');
     assert.match(updated?.comments.at(-1)?.text ?? '', /invalid or missing local repo path/);
+  });
+
+  it('validates empty agentCommand without wedging card in running state', async () => {
+    assert.match(validateAgentCommand('   ') ?? '', /agent CLI command is empty/i);
+    assert.equal(validateAgentCommand('agy -p'), null);
+
+    store.updateConfig({ agentCommand: '   ' });
+    const card = createTestCard('pr_review');
+
+    await runAgentForCard(card.id, { mode: 'resolve_conflict' });
+
+    const updated = store.getCard(card.id);
+    assert.equal(isCardRunning(card.id), false);
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.agentStatus, 'error');
+    assert.match(updated?.comments.at(-1)?.text ?? '', /agent CLI command is empty/i);
+  });
+
+  it('recovers stale running/queued cards on startup and via stopAgentForCard', () => {
+    const staleRunning = createTestCard('in_progress');
+    store.updateCard(staleRunning.id, {
+      agentStatus: 'running',
+      agentProgress: {
+        pid: 999999,
+        mode: 'resolve_conflict',
+        command: 'agy -p',
+        streamFormat: 'stream-json',
+        startedAt: new Date().toISOString(),
+        lastActivityAt: new Date().toISOString(),
+        lastHeartbeatAt: new Date().toISOString(),
+        phase: 'running',
+        currentActivity: 'Resolving...',
+        eventCount: 1,
+        outputBytes: 12,
+        recentSteps: [],
+      },
+    });
+    const staleQueued = createTestCard('todo');
+    store.updateCard(staleQueued.id, { agentStatus: 'queued' });
+
+    const recovered = recoverStaleAgentRuns();
+    assert.ok(recovered.includes(staleRunning.id));
+    assert.ok(recovered.includes(staleQueued.id));
+
+    const fixedRunning = store.getCard(staleRunning.id);
+    assert.equal(fixedRunning?.agentStatus, 'idle');
+    assert.equal(fixedRunning?.agentProgress?.phase, 'stopped');
+    assert.ok(fixedRunning?.agentProgress?.finishedAt);
+    assert.match(fixedRunning?.comments.at(-1)?.text ?? '', /server restart/i);
+    assert.equal(store.getCard(staleQueued.id)?.agentStatus, 'idle');
+
+    // stopAgentForCard also clears stale running state if no live process exists
+    const staleManual = createTestCard('in_progress');
+    store.updateCard(staleManual.id, { agentStatus: 'running' });
+    assert.equal(stopAgentForCard(staleManual.id), true);
+    assert.equal(store.getCard(staleManual.id)?.agentStatus, 'idle');
   });
 
   it('cancels pending scheduled run and ignores duplicate concurrent calls', async () => {

@@ -7,11 +7,13 @@ import {
   isAutoPickupPaused,
   isCardRunning,
   pauseAutoPickup,
+  recoverStaleAgentRuns,
   resumeAutoPickup,
   runAgentForCard,
   scheduleCardIfEligible,
   setAutoPickupPaused,
   stopAgentForCard,
+  validateAgentCommand,
   validateAgentRepoPath,
 } from './agent.js';
 import { createSyncScheduler, parseGithubPrUrl, syncTracker } from './pr-sync.js';
@@ -61,6 +63,8 @@ const syncIntervalMs =
   process.env.IDEAS_BOARD_SYNC_INTERVAL_MS !== undefined
     ? Number(process.env.IDEAS_BOARD_SYNC_INTERVAL_MS)
     : AUTO_REFRESH_INTERVAL_MS;
+
+recoverStaleAgentRuns();
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`);
@@ -168,16 +172,23 @@ const server = http.createServer(async (req, res) => {
     const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
     if (runMatch && req.method === 'POST') {
       const id = runMatch[1];
-      if (!store.getCard(id)) {
+      const existing = store.getCard(id);
+      if (!existing) {
         return sendJson(res, 404, { error: 'Card not found' });
       }
       if (isCardRunning(id)) {
-        return sendJson(res, 409, { error: 'Agent is already running for this card' });
+        return sendJson(res, 409, {
+          error: 'Agent is already running for this card',
+          card: existing,
+        });
       }
       void runAgentForCard(id);
       if (!isCardRunning(id)) {
+        const cfg = store.getState().config;
         const error =
-          validateAgentRepoPath(store.getState().config.repoPath) ?? 'Failed to start agent';
+          validateAgentRepoPath(cfg.repoPath) ??
+          validateAgentCommand(cfg.agentCommand) ??
+          'Failed to start agent';
         return sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
       }
       return sendJson(res, 202, { ok: true, card: store.getCard(id) });
@@ -204,16 +215,22 @@ const server = http.createServer(async (req, res) => {
     const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
     if (resolveConflictMatch && req.method === 'POST') {
       const id = resolveConflictMatch[1];
-      if (!store.getCard(id)) {
+      const existing = store.getCard(id);
+      if (!existing) {
         return sendJson(res, 404, { error: 'Card not found' });
       }
       if (isCardRunning(id)) {
-        return sendJson(res, 409, { error: 'Agent is already running for this card' });
+        return sendJson(res, 409, {
+          error: 'Agent is already running for this card',
+          card: existing,
+        });
       }
       void runAgentForCard(id, { mode: 'resolve_conflict' });
       if (!isCardRunning(id)) {
+        const cfg = store.getState().config;
         const error =
-          validateAgentRepoPath(store.getState().config.repoPath) ??
+          validateAgentRepoPath(cfg.repoPath) ??
+          validateAgentCommand(cfg.agentCommand) ??
           'Failed to start conflict resolution';
         return sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
       }
@@ -228,14 +245,23 @@ const server = http.createServer(async (req, res) => {
     const filePath = path.join(DIST_DIR, pathname === '/' ? 'index.html' : pathname);
     if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
       const ext = path.extname(filePath);
-      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
+      const headers: http.OutgoingHttpHeaders = {
+        'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream',
+      };
+      if (ext === '.html') {
+        headers['Cache-Control'] = 'no-cache';
+      }
+      res.writeHead(200, headers);
       fs.createReadStream(filePath).pipe(res);
       return;
     }
 
     const indexHtml = path.join(DIST_DIR, 'index.html');
     if (fs.existsSync(indexHtml)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache',
+      });
       fs.createReadStream(indexHtml).pipe(res);
       return;
     }

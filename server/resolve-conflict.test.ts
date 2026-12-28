@@ -6,6 +6,7 @@ import {
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
   isResolvingConflict,
+  shouldApplyCardUpdate,
 } from '../src/resolveConflict.js';
 import type { AgentProgress, Card } from '../src/types.js';
 
@@ -347,5 +348,84 @@ describe('resolve conflict UI state helpers', () => {
       variant: 'error',
       spinning: false,
     });
+  });
+
+  it('keeps Resolve Conflict visible for retry when a conflict run fails or stops in in_progress without prUrl', () => {
+    const failedWithoutPrUrl = makeCard({
+      column: 'in_progress',
+      prUrl: undefined,
+      agentStatus: 'error',
+      agentProgress: makeProgress({
+        mode: 'resolve_conflict',
+        phase: 'error',
+        finishedAt: '2026-12-28T03:00:20.000Z',
+      }),
+    });
+    const retryBtn = getResolveConflictButtonState({
+      card: failedWithoutPrUrl,
+      isRequesting: false,
+      awaitingPickup: false,
+    });
+    assert.equal(retryBtn.visible, true);
+    assert.equal(retryBtn.disabled, false);
+    assert.equal(retryBtn.active, false);
+    assert.equal(retryBtn.label, 'Resolve Conflict');
+
+    const stoppedWithoutPrUrl = makeCard({
+      column: 'in_progress',
+      prUrl: undefined,
+      agentStatus: 'idle',
+      agentProgress: makeProgress({
+        mode: 'resolve_conflict',
+        phase: 'stopped',
+        finishedAt: '2026-12-28T03:00:25.000Z',
+      }),
+    });
+    const stoppedBtn = getResolveConflictButtonState({
+      card: stoppedWithoutPrUrl,
+      isRequesting: false,
+      awaitingPickup: false,
+    });
+    assert.equal(stoppedBtn.visible, true);
+    assert.equal(stoppedBtn.disabled, false);
+  });
+
+  it('rejects stale out-of-order card updates including same-millisecond running snapshots', () => {
+    const newerCompleted = makeCard({
+      column: 'pr_review',
+      agentStatus: 'idle',
+      updatedAt: '2026-12-28T03:00:10.005Z',
+      agentProgress: makeProgress({
+        phase: 'completed',
+        finishedAt: '2026-12-28T03:00:10.005Z',
+      }),
+    });
+    const olderRunning = makeCard({
+      column: 'in_progress',
+      agentStatus: 'running',
+      updatedAt: '2026-12-28T03:00:10.001Z',
+      agentProgress: makeProgress({ phase: 'starting', finishedAt: undefined }),
+    });
+    assert.equal(shouldApplyCardUpdate(newerCompleted, olderRunning), false);
+    assert.equal(shouldApplyCardUpdate(olderRunning, newerCompleted), true);
+
+    // Same-millisecond tie-breaker: never roll back a terminal error/completed card to running
+    const sameMsError = makeCard({
+      column: 'in_progress',
+      agentStatus: 'error',
+      updatedAt: '2026-12-28T03:00:10.005Z',
+      agentProgress: makeProgress({
+        phase: 'error',
+        finishedAt: '2026-12-28T03:00:10.005Z',
+      }),
+    });
+    const sameMsRunning = makeCard({
+      column: 'in_progress',
+      agentStatus: 'running',
+      updatedAt: '2026-12-28T03:00:10.005Z',
+      agentProgress: makeProgress({ phase: 'starting', finishedAt: undefined }),
+    });
+    assert.equal(shouldApplyCardUpdate(sameMsError, sameMsRunning), false);
+    assert.equal(shouldApplyCardUpdate(sameMsRunning, sameMsError), true);
   });
 });

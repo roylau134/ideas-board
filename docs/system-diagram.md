@@ -13,7 +13,7 @@ flowchart TD
         RefreshHelper["src/refreshState.ts\ncomputeRefreshDisplayState()\nextractPrNumber() / isCardMissingPrLink()"]
         PickupHelper["src/pickupState.ts\ncountPickupCards() / computePickupDisplayState()"]
         ProgressHelper["src/progress.ts\ngetAgentProgressSummary()\ngetAgentProgressHealth() / formatDuration()"]
-        ResolveHelper["src/resolveConflict.ts\ngetResolveConflictButtonState()\ngetResolveConflictFeedbackState() / getCardStatusBadge()"]
+        ResolveHelper["src/resolveConflict.ts\ngetResolveConflictButtonState() / shouldApplyCardUpdate()\ngetResolveConflictFeedbackState() / getCardStatusBadge()"]
         DateHelper["src/date.ts\nformatLogTimestamp()"]
         App --> RefreshHelper
         App --> PickupHelper
@@ -26,8 +26,8 @@ flowchart TD
     subgraph Server["Local Node Server (server/index.ts)"]
         HTTP["HTTP API\n/api/state, /api/config, /api/pickup, /api/cards, /api/sync, /api/sync/status"]
         WS["WebSocket Server (/ws)\nstate & sync broadcasts"]
-        Store["server/store.ts\n.ideas-board.json persistence (incl. autoPickupPaused)"]
-        Agent["server/agent.ts\nScheduler, Pause/Resume Queue & CLI Runner"]
+        Store["server/store.ts\n.ideas-board.json persistence (monotonic updatedAt, autoPickupPaused)"]
+        Agent["server/agent.ts\nScheduler, Startup Stale-Run Recovery, Pause/Resume Queue & CLI Runner"]
         AgentProgress["server/agent-progress.ts\nbuildAgentInvocation()\nAgentProgressTracker & stream-json parser"]
         PrSync["server/pr-sync.ts\nSyncStateTracker & createSyncScheduler"]
 
@@ -66,17 +66,20 @@ sequenceDiagram
 
     UI->>API: POST /api/cards/:id/run or /resolve-conflict (or auto-pickup)
     API->>Runner: runAgentForCard(cardId, { mode })
-    alt Invalid or missing repoPath
+    alt Invalid repoPath or empty agentCommand
         Runner->>Store: updateCard(error) + add error comment
         API-->>UI: 400 { ok: false, error, card }
         Note over UI: Immediately applies card + shows pinned error banner above modal footer
+    else Agent already running
+        API-->>UI: 409 { error, card }
+        Note over UI: Resyncs card state from response without stale rollback
     else Agent starts
         Runner->>Tracker: buildAgentInvocation(agentCommand, prompt)
         Note over Tracker: Auto-enables --output-format stream-json<br/>for agy -p / claude -p when unspecified
-        Runner->>CLI: spawn(cmd, args)
+        Runner->>CLI: spawn(cmd, args) (guarded against sync throw)
         Runner->>Store: updateCard(in_progress, running, agentProgress + PID)
         API-->>UI: 202 { ok: true, mode, card }
-        Note over UI: Immediately applies card via onCardUpdated(), keeps Resolve Conflict button<br/>visible & spinning ("Resolving Conflicts..."), updates modal header pill & pinned footer banner
+        Note over UI: Applies monotonic card update via shouldApplyCardUpdate(), keeps Resolve Conflict<br/>button visible for active & retryable failed/stopped runs, updates modal header & banner
         Store-->>UI: WS { type: "state" } (initial progress + PID)
     end
 
@@ -182,11 +185,12 @@ sequenceDiagram
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
-| `server/resolve-conflict.test.ts` | `src/resolveConflict.ts` — task mode labels, active conflict-resolution detection, Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl`), pinned modal feedback banner states, and board/header status badges |
+| `e2e/resolve-conflict.spec.ts` | Real Chromium Playwright Web UI E2E — clicking **Resolve Conflict** against live built UI + Node/WebSocket server: immediate button/header/banner/board feedback, modal close/reopen session continuity, kill + retry without `prUrl`, non-zero exit + retry, invalid `repoPath` / empty `agentCommand` / `ENOENT` binary error handling, stale running-card recovery after server restart, paused auto-pickup manual trigger, and narrow-viewport layout checks |
+| `server/resolve-conflict.test.ts` | `src/resolveConflict.ts` — task mode labels, active conflict-resolution detection, Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl` and failed/stopped retryability), out-of-order/same-ms `shouldApplyCardUpdate` guards, pinned modal feedback banner states, and board/header status badges |
 | `server/progress.test.ts` | `src/progress.ts` & `server/agent-progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
 | `server/refresh-state.test.ts` | `src/refreshState.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, and missing PR link detection on `PR Review` cards |
 | `server/pickup-state.test.ts` | `src/pickupState.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `server/pr-sync.test.ts` | `server/pr-sync.ts` — GitHub PR URL parsing & extraction, `countPrTracking`, merged PR auto-move, `SyncStateTracker` state transitions & concurrency deduplication, `createSyncScheduler` lifecycle |
-| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath`, `409` duplicate rejection) |
-| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
+| `server/api.test.ts` | `server/index.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync` + WebSocket `sync` broadcasts, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath` / empty `agentCommand`, `409` duplicate rejection with live `card` resync) |
+| `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), startup stale-run recovery (`recoverStaleAgentRuns`) & stale `stopAgentForCard` cleanup, `validateAgentCommand`, stream-json live progress updates, silent-process heartbeat updates, process stop/SIGKILL escalation, conflict-resolution prompt & execution |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |

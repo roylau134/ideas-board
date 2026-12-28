@@ -16,6 +16,14 @@ const DEFAULT_STATE: BoardState = {
   cards: [],
 };
 
+function nextTimestamp(previousIso?: string): string {
+  const nowMs = Date.now();
+  if (!previousIso) return new Date(nowMs).toISOString();
+  const prevMs = Date.parse(previousIso);
+  if (Number.isNaN(prevMs)) return new Date(nowMs).toISOString();
+  return new Date(Math.max(nowMs, prevMs + 1)).toISOString();
+}
+
 type Listener = (state: BoardState) => void;
 
 class Store {
@@ -101,7 +109,7 @@ class Store {
   ): Card | undefined {
     const card = this.getCard(id);
     if (!card) return undefined;
-    Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+    Object.assign(card, patch, { updatedAt: nextTimestamp(card.updatedAt) });
     this.save();
     return card;
   }
@@ -126,7 +134,7 @@ class Store {
       createdAt: new Date().toISOString(),
     };
     card.comments.push(comment);
-    card.updatedAt = new Date().toISOString();
+    card.updatedAt = nextTimestamp(card.updatedAt);
     this.save();
     return comment;
   }
@@ -137,7 +145,7 @@ class Store {
     const comment = card.comments.find((c) => c.id === commentId);
     if (!comment) return;
     comment.text = text;
-    card.updatedAt = new Date().toISOString();
+    card.updatedAt = nextTimestamp(card.updatedAt);
     this.save();
   }
 
@@ -156,7 +164,7 @@ class Store {
       }
     }
     card.agentProgress = agentProgress;
-    card.updatedAt = new Date().toISOString();
+    card.updatedAt = nextTimestamp(card.updatedAt);
     this.save();
   }
 }

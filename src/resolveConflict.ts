@@ -91,6 +91,27 @@ export function getCardStatusBadge(
   return null;
 }
 
+export function shouldApplyCardUpdate(current: Card, incoming: Card): boolean {
+  const prevMs = Date.parse(current.updatedAt);
+  const nextMs = Date.parse(incoming.updatedAt);
+  if (!Number.isNaN(prevMs) && !Number.isNaN(nextMs)) {
+    if (nextMs < prevMs) return false;
+    if (nextMs > prevMs) return true;
+  }
+
+  // Same-millisecond tie-breaker: never roll back a completed/failed/stopped run to a still-running snapshot.
+  const currentFinished = Boolean(current.agentProgress?.finishedAt);
+  const incomingFinished = Boolean(incoming.agentProgress?.finishedAt);
+  if (currentFinished && !incomingFinished && incoming.agentStatus === 'running') {
+    return false;
+  }
+  if (incoming.comments.length < current.comments.length && incoming.agentStatus === 'running') {
+    return false;
+  }
+
+  return true;
+}
+
 export function getResolveConflictButtonState(input: {
   card: Pick<Card, 'column' | 'prUrl' | 'agentStatus' | 'agentProgress'>;
   isRequesting: boolean;
@@ -100,7 +121,9 @@ export function getResolveConflictButtonState(input: {
   const runningConflictFix = isResolvingConflict(card);
   const starting = isRequesting || awaitingPickup;
   const active = starting || runningConflictFix;
-  const visible = canResolveConflict(card) || active;
+  const retryableConflictRun =
+    card.column === 'in_progress' && card.agentProgress?.mode === 'resolve_conflict';
+  const visible = canResolveConflict(card) || active || retryableConflictRun;
   const otherAgentRunning = card.agentStatus === 'running' && !runningConflictFix;
 
   if (starting && !runningConflictFix) {

@@ -33,6 +33,7 @@ import {
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
   isResolvingConflict,
+  shouldApplyCardUpdate,
 } from './resolveConflict';
 import {
   AUTO_REFRESH_INTERVAL_MS,
@@ -82,7 +83,10 @@ export default function App() {
     stateVersionRef.current += 1;
     setState((prev) => ({
       ...prev,
-      cards: prev.cards.map((c) => (c.id === updated.id ? updated : c)),
+      cards: prev.cards.map((c) => {
+        if (c.id !== updated.id) return c;
+        return shouldApplyCardUpdate(c, updated) ? updated : c;
+      }),
     }));
     setLastUpdatedAt(new Date());
   }, []);
@@ -842,8 +846,11 @@ function CardModal({
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [awaitingResolvePickup, setAwaitingResolvePickup] = useState(false);
-  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(false);
+  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(() =>
+    isResolvingConflict(card),
+  );
   const [startingRun, setStartingRun] = useState(false);
+  const [stoppingAgent, setStoppingAgent] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const commentsRef = useRef<HTMLDivElement | null>(null);
@@ -853,9 +860,19 @@ function CardModal({
     setActionError(null);
     setResolving(false);
     setAwaitingResolvePickup(false);
-    setResolveTriggeredInSession(false);
+    setResolveTriggeredInSession(isResolvingConflict(card));
     setStartingRun(false);
+    setStoppingAgent(false);
   }, [card.id]);
+
+  useEffect(() => {
+    if (isResolvingConflict(card)) {
+      setResolveTriggeredInSession(true);
+    }
+    if (card.agentStatus !== 'running' && card.agentStatus !== 'queued') {
+      setStoppingAgent(false);
+    }
+  }, [card]);
 
   useEffect(() => {
     if (!awaitingResolvePickup) return;
@@ -962,7 +979,18 @@ function CardModal({
 
   async function stopNow() {
     setActionError(null);
-    await fetch(`/api/cards/${card.id}/stop`, { method: 'POST' });
+    setStoppingAgent(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/stop`, { method: 'POST' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to stop agent (${res.status}).`);
+        setStoppingAgent(false);
+      }
+    } catch {
+      setActionError('Failed to stop agent.');
+      setStoppingAgent(false);
+    }
   }
 
   async function resolveConflict() {
@@ -1027,7 +1055,7 @@ function CardModal({
               </span>
             )}
           </div>
-          <button className="btn" onClick={onClose}><X size={15} /></button>
+          <button type="button" className="btn" onClick={onClose} aria-label="Close card modal"><X size={15} /></button>
         </div>
         <div className="modal-body">
           <div className="field">
@@ -1200,18 +1228,32 @@ function CardModal({
         )}
 
         <div className="modal-footer">
-          <button className="btn btn-danger" onClick={deleteCard}>
+          <button type="button" className="btn btn-danger" onClick={deleteCard}>
             <Trash2 size={14} /> Delete
           </button>
           <div className="modal-footer-actions">
             {(card.agentStatus === 'running' || card.agentStatus === 'queued') && (
-              <button className="btn btn-danger" onClick={stopNow}>
-                <Square size={13} fill="currentColor" />
-                {card.agentStatus === 'running' ? 'Kill Agent' : 'Cancel Queue'}
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={stopNow}
+                disabled={stoppingAgent}
+              >
+                {stoppingAgent ? (
+                  <RefreshCw size={13} className="spin" />
+                ) : (
+                  <Square size={13} fill="currentColor" />
+                )}
+                {stoppingAgent
+                  ? 'Stopping...'
+                  : card.agentStatus === 'running'
+                    ? 'Kill Agent'
+                    : 'Cancel Queue'}
               </button>
             )}
             {resolveButton.visible && (
               <button
+                type="button"
                 className={`btn btn-warning ${resolveButton.active ? 'btn-warning-active' : ''}`}
                 onClick={resolveConflict}
                 disabled={resolveButton.disabled}
@@ -1227,6 +1269,7 @@ function CardModal({
               </button>
             )}
             <button
+              type="button"
               className="btn btn-primary"
               onClick={runNow}
               disabled={
