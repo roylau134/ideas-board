@@ -1,6 +1,21 @@
-import type { Card, SyncStatus } from './types.js';
+import type { Card, CardPrStatus, SyncStatus } from './types.js';
 
 export type RefreshPhase = 'syncing' | 'active' | 'paused' | 'error' | 'offline';
+
+export type PrStatusBadgeTone =
+  | 'merged'
+  | 'closed'
+  | 'conflict'
+  | 'approved'
+  | 'changes'
+  | 'draft'
+  | 'open';
+
+export interface PrStatusBadge {
+  tone: PrStatusBadgeTone;
+  label: string;
+  title: string;
+}
 
 export interface RefreshDisplayInput {
   connected: boolean;
@@ -37,6 +52,77 @@ export function extractPrNumber(prUrl?: string): number | null {
 
 export function isCardMissingPrLink(card: Pick<Card, 'column' | 'prUrl'>): boolean {
   return card.column === 'pr_review' && extractPrNumber(card.prUrl) === null;
+}
+
+export function getPrStatusBadge(prStatus?: CardPrStatus): PrStatusBadge | null {
+  if (!prStatus) return null;
+  const checkedSuffix = prStatus.checkedAt
+    ? ` (checked ${new Date(prStatus.checkedAt).toLocaleTimeString()})`
+    : '';
+
+  if (prStatus.state === 'merged') {
+    return {
+      tone: 'merged',
+      label: 'Merged',
+      title: `PR #${prStatus.number} is merged${checkedSuffix}`,
+    };
+  }
+  if (prStatus.state === 'closed') {
+    return {
+      tone: 'closed',
+      label: 'Closed',
+      title: `PR #${prStatus.number} was closed without merging${checkedSuffix}`,
+    };
+  }
+  if (prStatus.mergeable === 'conflicting') {
+    return {
+      tone: 'conflict',
+      label: 'Conflicts',
+      title: `PR #${prStatus.number} has merge conflicts${checkedSuffix}`,
+    };
+  }
+  if (prStatus.reviewDecision === 'changes_requested') {
+    return {
+      tone: 'changes',
+      label: 'Changes Req',
+      title: `PR #${prStatus.number} has changes requested${checkedSuffix}`,
+    };
+  }
+  if (prStatus.reviewDecision === 'approved') {
+    return {
+      tone: 'approved',
+      label: 'Approved',
+      title: `PR #${prStatus.number} is approved and ready to merge${checkedSuffix}`,
+    };
+  }
+  if (prStatus.state === 'draft') {
+    return {
+      tone: 'draft',
+      label: 'Draft',
+      title: `PR #${prStatus.number} is a draft PR${checkedSuffix}`,
+    };
+  }
+  return {
+    tone: 'open',
+    label: 'Open',
+    title: `PR #${prStatus.number} is open${checkedSuffix}`,
+  };
+}
+
+export function formatSyncNotice(syncStatus: SyncStatus | null | undefined): string | null {
+  if (!syncStatus) return null;
+  const mergedCount = syncStatus.lastMergedCount ?? 0;
+  const closedCount = syncStatus.lastClosedCount ?? 0;
+  if (mergedCount === 0 && closedCount === 0) return null;
+
+  const parts: string[] = [];
+  if (mergedCount > 0) {
+    parts.push(`moved ${mergedCount} merged PR${mergedCount === 1 ? '' : 's'} to Done`);
+  }
+  if (closedCount > 0) {
+    parts.push(`moved ${closedCount} closed PR${closedCount === 1 ? '' : 's'} to Triage`);
+  }
+  return `Auto-synced: ${parts.join(' and ')}.`;
 }
 
 function formatClock(dateOrIso: Date | string | null, locale?: string): string | null {
@@ -109,6 +195,10 @@ function buildTooltip(input: RefreshDisplayInput, errorSummary: string | null): 
 
     if (syncStatus.lastMergedCount > 0) {
       lines.push(`Last sync moved ${syncStatus.lastMergedCount} merged PR(s) to Done`);
+    }
+
+    if ((syncStatus.lastClosedCount ?? 0) > 0) {
+      lines.push(`Last sync moved ${syncStatus.lastClosedCount} closed PR(s) to Triage`);
     }
   }
 

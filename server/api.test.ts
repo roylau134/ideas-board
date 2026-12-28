@@ -713,4 +713,68 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(cfgResumeRes.status, 200);
     assert.equal(((await cfgResumeRes.json()) as { autoPickupPaused: boolean }).autoPickupPaused, false);
   });
+
+  it('backfills prUrl from PR_URL comments, clears prStatus when prUrl is cleared, and supports POST /api/cards/:id/sync', async () => {
+    const missingSync = await fetch(`${baseUrl}/api/cards/nonexistent/sync`, { method: 'POST' });
+    assert.equal(missingSync.status, 404);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Per-card sync API test', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    const commentRes = await fetch(`${baseUrl}/api/cards/${created.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: 'Linked PR_URL: https://github.com/acme/ideas-board/pull/91/files',
+      }),
+    });
+    assert.equal(commentRes.status, 201);
+
+    const stateAfterComment = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+    const cardAfterComment = stateAfterComment.cards.find((c) => c.id === created.id);
+    assert.equal(cardAfterComment?.prUrl, 'https://github.com/acme/ideas-board/pull/91');
+
+    // Clear prUrl -> resets prUrl and prStatus
+    const clearRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prUrl: '' }),
+    });
+    assert.equal(clearRes.status, 200);
+    const cleared = (await clearRes.json()) as { prUrl?: string; prStatus?: unknown };
+    assert.equal(cleared.prUrl, undefined);
+    assert.equal(cleared.prStatus, undefined);
+
+    // Sync a clean card without PR references succeeds cleanly with card & state payload
+    const cleanCreateRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Clean single-card sync test', column: 'pr_review' }),
+    });
+    assert.equal(cleanCreateRes.status, 201);
+    const cleanCard = (await cleanCreateRes.json()) as { id: string };
+
+    const syncRes = await fetch(`${baseUrl}/api/cards/${cleanCard.id}/sync`, { method: 'POST' });
+    assert.equal(syncRes.status, 200);
+    const syncBody = (await syncRes.json()) as {
+      ok: boolean;
+      checkedRepos: number;
+      card: BoardState['cards'][number];
+      syncStatus: SyncStatus;
+      state: BoardState;
+    };
+    assert.equal(syncBody.ok, true);
+    assert.equal(syncBody.checkedRepos, 0);
+    assert.equal(syncBody.card.id, cleanCard.id);
+    assert.equal(syncBody.syncStatus.status, 'ok');
+    assert.ok(Array.isArray(syncBody.state.cards));
+
+    await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
+    await fetch(`${baseUrl}/api/cards/${cleanCard.id}`, { method: 'DELETE' });
+  });
 });

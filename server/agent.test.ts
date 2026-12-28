@@ -22,6 +22,7 @@ const {
   runAgentForCard,
   scheduleCardIfEligible,
   setAutoPickupPaused,
+  setOnCardReadyForReview,
   stopAgentForCard,
 } = await import('./agent.js');
 
@@ -406,6 +407,7 @@ describe('resolve conflict helpers and runner', () => {
 
     const todoCard = createTestCard('todo');
     assert.match(buildPrompt(todoCard, ''), /Implement this task on a branch/);
+    assert.match(buildPrompt(todoCard, ''), /PR_URL: <url>/);
   });
 
   it('runs conflict resolution, passes prompt to agent, logs progress, and returns to pr_review', async () => {
@@ -547,6 +549,50 @@ describe('card progress tracking and heartbeats', () => {
     assert.match(progressLog, /Session started \(Gemini Neon\)/);
     assert.match(progressLog, /🔧 run_command: npm test/);
     assert.match(progressLog, /PR_URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/42/);
+    assert.equal(updated.prUrl, 'https://github.com/acme/ideas-board/pull/42');
+  });
+
+  it('captures detected PR URL, fires onCardReadyForReview, and blocks headless permission-denied exit 0', async () => {
+    const readyCardIds: string[] = [];
+    setOnCardReadyForReview((id) => readyCardIds.push(id));
+
+    try {
+      const prScript = path.join(tempDir, 'pr-output-agent.mjs');
+      fs.writeFileSync(
+        prScript,
+        `console.log('Opened PR_URL: https://github.com/acme/ideas-board/pull/55/files'); process.exit(0);\n`,
+        'utf8',
+      );
+      store.updateConfig({ agentCommand: `node ${prScript}` });
+
+      const prCard = createTestCard('todo');
+      await runAgentForCard(prCard.id, { heartbeatIntervalMs: 0 });
+      const updatedPr = store.getCard(prCard.id);
+      assert.equal(updatedPr?.column, 'pr_review');
+      assert.equal(updatedPr?.prUrl, 'https://github.com/acme/ideas-board/pull/55');
+      assert.deepEqual(readyCardIds, [prCard.id]);
+
+      const deniedScript = path.join(tempDir, 'headless-denied-agent.mjs');
+      fs.writeFileSync(
+        deniedScript,
+        `console.log('agy: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'); process.exit(0);\n`,
+        'utf8',
+      );
+      store.updateConfig({ agentCommand: `node ${deniedScript}` });
+
+      const deniedCard = createTestCard('todo');
+      await runAgentForCard(deniedCard.id, { heartbeatIntervalMs: 0 });
+      const updatedDenied = store.getCard(deniedCard.id);
+      assert.equal(updatedDenied?.column, 'in_progress');
+      assert.equal(updatedDenied?.agentStatus, 'error');
+      assert.match(
+        updatedDenied?.comments.at(-1)?.text ?? '',
+        /tool permission auto-denied in headless mode/i,
+      );
+      assert.deepEqual(readyCardIds, [prCard.id]);
+    } finally {
+      setOnCardReadyForReview(null);
+    }
   });
 
   it('updates heartbeat status while a silent agent is running and clears it on exit', async () => {

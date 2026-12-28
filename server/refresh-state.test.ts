@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import {
   computeRefreshDisplayState,
   extractPrNumber,
+  formatSyncNotice,
+  getPrStatusBadge,
   isCardMissingPrLink,
 } from '../src/refreshState.js';
 import type { SyncStatus } from '../src/types.js';
@@ -230,5 +232,64 @@ describe('auto-refresh visual state helpers', () => {
     });
     assert.equal(farFuture.countdownSec, 5);
     assert.equal(farFuture.progressPct, 0);
+  });
+
+  it('maps CardPrStatus to visual PR status badges across all PR states', () => {
+    assert.equal(getPrStatusBadge(undefined), null);
+
+    const checkedAt = '2026-12-28T02:30:00.000Z';
+    assert.equal(getPrStatusBadge({ number: 1, state: 'merged', checkedAt })?.tone, 'merged');
+    assert.equal(getPrStatusBadge({ number: 2, state: 'closed', checkedAt })?.tone, 'closed');
+    assert.equal(
+      getPrStatusBadge({ number: 3, state: 'open', mergeable: 'conflicting', checkedAt })?.label,
+      'Conflicts',
+    );
+    assert.equal(
+      getPrStatusBadge({
+        number: 4,
+        state: 'open',
+        reviewDecision: 'changes_requested',
+        checkedAt,
+      })?.label,
+      'Changes Req',
+    );
+    assert.equal(
+      getPrStatusBadge({ number: 5, state: 'open', reviewDecision: 'approved', checkedAt })?.label,
+      'Approved',
+    );
+    assert.equal(getPrStatusBadge({ number: 6, state: 'draft', checkedAt })?.label, 'Draft');
+    assert.equal(getPrStatusBadge({ number: 7, state: 'open', checkedAt })?.label, 'Open');
+  });
+
+  it('formats auto-sync notices and tooltip lines for merged and closed PRs', () => {
+    assert.equal(formatSyncNotice(null), null);
+    assert.equal(formatSyncNotice(makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 0 })), null);
+    assert.equal(
+      formatSyncNotice(makeSyncStatus({ lastMergedCount: 1, lastClosedCount: 0 })),
+      'Auto-synced: moved 1 merged PR to Done.',
+    );
+    assert.equal(
+      formatSyncNotice(makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 2 })),
+      'Auto-synced: moved 2 closed PRs to Triage.',
+    );
+    assert.equal(
+      formatSyncNotice(makeSyncStatus({ lastMergedCount: 2, lastClosedCount: 1 })),
+      'Auto-synced: moved 2 merged PRs to Done and moved 1 closed PR to Triage.',
+    );
+
+    const state = computeRefreshDisplayState({
+      connected: true,
+      autoRefreshEnabled: true,
+      isRefreshing: false,
+      lastUpdatedAt: new Date(baseNow),
+      nextRefreshAt: baseNow + 3000,
+      nowMs: baseNow,
+      intervalMs: 5000,
+      syncStatus: makeSyncStatus({ lastMergedCount: 1, lastClosedCount: 2 }),
+      lastFetchError: null,
+      locale,
+    });
+    assert.match(state.tooltip, /Last sync moved 1 merged PR\(s\) to Done/);
+    assert.match(state.tooltip, /Last sync moved 2 closed PR\(s\) to Triage/);
   });
 });

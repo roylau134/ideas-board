@@ -96,7 +96,10 @@ class Store {
   updateCard(
     id: string,
     patch: Partial<
-      Pick<Card, 'title' | 'description' | 'column' | 'prUrl' | 'agentStatus' | 'agentProgress'>
+      Pick<
+        Card,
+        'title' | 'description' | 'column' | 'prUrl' | 'prStatus' | 'agentStatus' | 'agentProgress'
+      >
     >,
   ): Card | undefined {
     const card = this.getCard(id);
