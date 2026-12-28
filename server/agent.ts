@@ -1,12 +1,51 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import type { Card } from '../src/types.js';
+import type { AgentTaskMode, Card } from '../src/types.js';
 import { store } from './store.js';
 
 const pendingTimers = new Map<string, NodeJS.Timeout>();
 const runningCards = new Set<string>();
 
-function buildPrompt(card: Card, repoPrompt: string): string {
+export function isCardRunning(cardId: string): boolean {
+  return runningCards.has(cardId);
+}
+
+export function resolveAgentTaskMode(
+  card: Pick<Card, 'column'>,
+  explicitMode?: AgentTaskMode,
+): AgentTaskMode {
+  if (explicitMode) return explicitMode;
+  return card.column === 'request_ai_update' ? 'update' : 'implement';
+}
+
+function getStartActionLabel(mode: AgentTaskMode): string {
+  switch (mode) {
+    case 'resolve_conflict':
+      return 'Resolving merge conflicts';
+    case 'update':
+      return 'Updating PR';
+    case 'implement':
+      return 'Starting task';
+  }
+}
+
+function getInstruction(mode: AgentTaskMode): string {
+  switch (mode) {
+    case 'resolve_conflict':
+      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, and stop once the PR has no conflicts and is ready for review.';
+    case 'update':
+      return 'Instruction: Apply the requested updates to the existing PR/branch and stop once the PR is updated and ready for review.';
+    case 'implement':
+      return 'Instruction: Implement this task on a branch, prepare/open a PR, and stop once the PR is ready for review.';
+  }
+}
+
+export function buildPrompt(
+  card: Card,
+  repoPrompt: string,
+  explicitMode?: AgentTaskMode,
+): string {
+  const mode = resolveAgentTaskMode(card, explicitMode);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
     .join('\n');
@@ -15,10 +54,9 @@ function buildPrompt(card: Card, repoPrompt: string): string {
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
     `Task Title: ${card.title}`,
     card.description ? `Task Description:\n${card.description}` : '',
+    card.prUrl?.trim() ? `PR URL: ${card.prUrl.trim()}` : '',
     commentsText ? `Comment History:\n${commentsText}` : '',
-    card.column === 'request_ai_update'
-      ? 'Instruction: Apply the requested updates to the existing PR/branch and stop once the PR is updated and ready for review.'
-      : 'Instruction: Implement this task on a branch, prepare/open a PR, and stop once the PR is ready for review.',
+    getInstruction(mode),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -75,7 +113,10 @@ export function scheduleCardIfEligible(
   pendingTimers.set(cardId, timer);
 }
 
-export async function runAgentForCard(cardId: string): Promise<void> {
+export async function runAgentForCard(
+  cardId: string,
+  options?: { mode?: AgentTaskMode },
+): Promise<void> {
   if (runningCards.has(cardId)) return;
 
   cancelScheduledCard(cardId);
@@ -96,16 +137,16 @@ export async function runAgentForCard(cardId: string): Promise<void> {
   }
 
   runningCards.add(cardId);
-  const isUpdate = card.column === 'request_ai_update';
+  const mode = resolveAgentTaskMode(card, options?.mode);
   store.updateCard(cardId, { column: 'in_progress', agentStatus: 'running' });
 
   const progressComment = store.addComment(
     cardId,
     'agent',
-    `🤖 ${isUpdate ? 'Updating PR' : 'Starting task'} in \`${repoPath}\` using \`${config.agentCommand}\`...\n`,
+    `🤖 ${getStartActionLabel(mode)} in \`${repoPath}\` using \`${config.agentCommand}\`...\n`,
   );
 
-  const prompt = buildPrompt(card, config.repoPrompt);
+  const prompt = buildPrompt(card, config.repoPrompt, mode);
   const [cmd, ...baseArgs] = config.agentCommand.trim().split(/\s+/);
   const args = [...baseArgs, prompt];
 
@@ -146,11 +187,11 @@ export async function runAgentForCard(cardId: string): Promise<void> {
       runningCards.delete(cardId);
       if (code === 0) {
         store.updateCard(cardId, { column: 'pr_review', agentStatus: 'idle' });
-        store.addComment(
-          cardId,
-          'agent',
-          `✅ Agent finished (exit 0). Moved to **PR Review** for your review.`,
-        );
+        const doneMessage =
+          mode === 'resolve_conflict'
+            ? '✅ Merge conflicts resolved (exit 0). Moved to **PR Review** for your review.'
+            : '✅ Agent finished (exit 0). Moved to **PR Review** for your review.';
+        store.addComment(cardId, 'agent', doneMessage);
       } else {
         store.updateCard(cardId, { agentStatus: 'error' });
         store.addComment(

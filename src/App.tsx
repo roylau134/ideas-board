@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
-import { FolderGit2, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { FolderGit2, GitMerge, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
 import { formatLogTimestamp } from './date';
-import { BoardState, Card, COLUMNS, ColumnId, DEFAULT_NEW_CARD_COLUMN, RepoConfig } from './types';
+import {
+  BoardState,
+  canResolveConflict,
+  Card,
+  COLUMNS,
+  ColumnId,
+  DEFAULT_NEW_CARD_COLUMN,
+  RepoConfig,
+} from './types';
 
 export default function App() {
   const [state, setState] = useState<BoardState>({
@@ -271,7 +279,13 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
 
 function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
+  const [resolving, setResolving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    setActionError(null);
+  }, [card.id]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
@@ -298,7 +312,24 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   }
 
   async function runNow() {
+    setActionError(null);
     await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
+  }
+
+  async function resolveConflict() {
+    setActionError(null);
+    setResolving(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/resolve-conflict`, { method: 'POST' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
+      }
+    } catch {
+      setActionError('Failed to start conflict resolution.');
+    } finally {
+      setResolving(false);
+    }
   }
 
   async function deleteCard() {
@@ -363,18 +394,31 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             />
             <button type="submit" className="btn btn-primary">Send</button>
           </form>
+
+          {actionError && <div className="action-error">{actionError}</div>}
         </div>
         <div className="modal-footer">
           <button className="btn btn-danger" onClick={deleteCard}>
             <Trash2 size={14} /> Delete
           </button>
-          <button
-            className="btn btn-primary"
-            onClick={runNow}
-            disabled={card.agentStatus === 'running'}
-          >
-            <Play size={14} /> {card.agentStatus === 'running' ? 'Running...' : 'Run Agent Now'}
-          </button>
+          <div className="modal-footer-actions">
+            {canResolveConflict(card) && (
+              <button
+                className="btn btn-warning"
+                onClick={resolveConflict}
+                disabled={card.agentStatus === 'running' || resolving}
+              >
+                <GitMerge size={14} /> {resolving ? 'Starting...' : 'Resolve Conflict'}
+              </button>
+            )}
+            <button
+              className="btn btn-primary"
+              onClick={runNow}
+              disabled={card.agentStatus === 'running'}
+            >
+              <Play size={14} /> {card.agentStatus === 'running' ? 'Running...' : 'Run Agent Now'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
