@@ -420,8 +420,18 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
       method: 'POST',
     });
     assert.equal(firstRes.status, 202);
-    const firstBody = (await firstRes.json()) as { ok: boolean; mode: string };
-    assert.deepEqual(firstBody, { ok: true, mode: 'resolve_conflict' });
+    const firstBody = (await firstRes.json()) as {
+      ok: boolean;
+      mode: string;
+      card: BoardState['cards'][number];
+    };
+    assert.equal(firstBody.ok, true);
+    assert.equal(firstBody.mode, 'resolve_conflict');
+    assert.equal(firstBody.card.id, card.id);
+    assert.equal(firstBody.card.column, 'in_progress');
+    assert.equal(firstBody.card.agentStatus, 'running');
+    assert.equal(firstBody.card.agentProgress?.mode, 'resolve_conflict');
+    assert.match(firstBody.card.comments[0]?.text ?? '', /Resolving merge conflicts/);
 
     const duplicateRes = await fetch(`${baseUrl}/api/cards/${card.id}/resolve-conflict`, {
       method: 'POST',
@@ -446,6 +456,44 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(finalCard?.agentStatus, 'idle');
     assert.match(finalCard?.comments[0]?.text ?? '', /Resolving merge conflicts/);
     assert.match(finalCard?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
+  });
+
+  it('returns 400 with error details and updated card when resolving conflict with invalid repoPath', async () => {
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: path.join(tempDir, 'does-not-exist-repo'),
+        agentCommand: 'node -e process.exit(0)',
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Broken repo resolve conflict card', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string };
+
+    const res = await fetch(`${baseUrl}/api/cards/${created.id}/resolve-conflict`, {
+      method: 'POST',
+    });
+    assert.equal(res.status, 400);
+    const body = (await res.json()) as {
+      ok: boolean;
+      error: string;
+      card: BoardState['cards'][number];
+    };
+    assert.equal(body.ok, false);
+    assert.match(body.error, /invalid or missing local repo path/i);
+    assert.equal(body.card.id, created.id);
+    assert.equal(body.card.column, 'pr_review');
+    assert.equal(body.card.agentStatus, 'error');
+    assert.match(body.card.comments.at(-1)?.text ?? '', /invalid or missing local repo path/i);
+
+    await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
   });
 
   it('streams live agentProgress updates over WebSocket and persists them in /api/state', async () => {

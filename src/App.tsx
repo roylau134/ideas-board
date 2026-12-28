@@ -28,9 +28,15 @@ import {
   isCardMissingPrLink,
 } from './refreshState';
 import {
+  getAgentTaskModeLabel,
+  getCardStatusBadge,
+  getResolveConflictButtonState,
+  getResolveConflictFeedbackState,
+  isResolvingConflict,
+} from './resolveConflict';
+import {
   AUTO_REFRESH_INTERVAL_MS,
   BoardState,
-  canResolveConflict,
   Card,
   COLUMNS,
   ColumnId,
@@ -70,6 +76,16 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+  const stateVersionRef = useRef(0);
+
+  const applyCardUpdate = useCallback((updated: Card) => {
+    stateVersionRef.current += 1;
+    setState((prev) => ({
+      ...prev,
+      cards: prev.cards.map((c) => (c.id === updated.id ? updated : c)),
+    }));
+    setLastUpdatedAt(new Date());
+  }, []);
 
   const hasRunningCard = state.cards.some((c) => c.agentStatus === 'running');
 
@@ -114,6 +130,7 @@ export default function App() {
   }, []);
 
   const fetchState = useCallback(async () => {
+    const requestVersion = stateVersionRef.current;
     const startedAt = Date.now();
     setIsRefreshing(true);
     try {
@@ -123,6 +140,7 @@ export default function App() {
         return;
       }
       const data = (await res.json()) as BoardState;
+      if (requestVersion !== stateVersionRef.current) return;
       setState(data);
       applySyncStatus(data.syncStatus);
       setLastUpdatedAt(new Date());
@@ -150,6 +168,7 @@ export default function App() {
       }
       const payload = (await res.json()) as { state?: BoardState; syncStatus?: SyncStatus };
       if (payload.state) {
+        stateVersionRef.current += 1;
         setState(payload.state);
         applySyncStatus(payload.syncStatus ?? payload.state.syncStatus);
       } else {
@@ -240,6 +259,7 @@ export default function App() {
           | { type: 'state'; data: BoardState }
           | { type: 'sync'; data: SyncStatus };
         if (msg.type === 'state') {
+          stateVersionRef.current += 1;
           setState(msg.data);
           applySyncStatus(msg.data.syncStatus);
           setLastUpdatedAt(new Date());
@@ -318,6 +338,7 @@ export default function App() {
       }
       const data = (await res.json()) as PickupToggleResponse;
       if (data.config) {
+        stateVersionRef.current += 1;
         setState((prev) => ({ ...prev, config: data.config }));
       }
       setLastFetchError(null);
@@ -332,11 +353,15 @@ export default function App() {
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
 
   async function moveCard(cardId: string, column: ColumnId) {
-    await fetch(`/api/cards/${cardId}`, {
+    const res = await fetch(`/api/cards/${cardId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ column }),
     });
+    if (res.ok) {
+      const updated = (await res.json()) as Card;
+      applyCardUpdate(updated);
+    }
   }
 
   async function stopAgent(cardId: string) {
@@ -532,6 +557,7 @@ export default function App() {
                 {cards.map((card) => {
                   const prNumber = extractPrNumber(card.prUrl);
                   const missingPrLink = isCardMissingPrLink(card);
+                  const statusBadge = getCardStatusBadge(card);
                   const runningSummary =
                     card.agentStatus === 'running' && card.agentProgress
                       ? getAgentProgressSummary(card.agentProgress, card.agentStatus, nowMs)
@@ -554,6 +580,13 @@ export default function App() {
                                 className={`progress-dot progress-dot-${runningSummary.health}`}
                               />
                               <span>{runningSummary.phaseLabel}</span>
+                              {card.agentProgress.mode !== 'implement' && (
+                                <span
+                                  className={`card-mode-tag card-mode-${card.agentProgress.mode}`}
+                                >
+                                  {getAgentTaskModeLabel(card.agentProgress.mode)}
+                                </span>
+                              )}
                             </span>
                             <span className="card-progress-timer">
                               <Clock size={11} />
@@ -598,9 +631,12 @@ export default function App() {
                           )}
                         </span>
                         <span className="card-status-group">
-                          {card.agentStatus !== 'idle' && (
-                            <span className={`status-pill status-${card.agentStatus}`}>
-                              {card.agentStatus}
+                          {statusBadge && (
+                            <span className={`status-pill status-${statusBadge.variant}`}>
+                              {statusBadge.spinning && (
+                                <RefreshCw size={10} className="spin" />
+                              )}
+                              {statusBadge.label}
                             </span>
                           )}
                           {card.agentStatus === 'running' && (
@@ -642,6 +678,7 @@ export default function App() {
       {selectedCard && (
         <CardModal
           card={selectedCard}
+          onCardUpdated={applyCardUpdate}
           onClose={() => setSelectedCardId(null)}
         />
       )}
@@ -791,11 +828,22 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
   );
 }
 
-function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
+function CardModal({
+  card,
+  onCardUpdated,
+  onClose,
+}: {
+  card: Card;
+  onCardUpdated: (updated: Card) => void;
+  onClose: () => void;
+}) {
   const [commentText, setCommentText] = useState('');
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [awaitingResolvePickup, setAwaitingResolvePickup] = useState(false);
+  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(false);
+  const [startingRun, setStartingRun] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const commentsRef = useRef<HTMLDivElement | null>(null);
@@ -803,7 +851,18 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
 
   useEffect(() => {
     setActionError(null);
+    setResolving(false);
+    setAwaitingResolvePickup(false);
+    setResolveTriggeredInSession(false);
+    setStartingRun(false);
   }, [card.id]);
+
+  useEffect(() => {
+    if (!awaitingResolvePickup) return;
+    if (isResolvingConflict(card) || card.agentStatus === 'running' || card.agentStatus === 'error') {
+      setAwaitingResolvePickup(false);
+    }
+  }, [awaitingResolvePickup, card]);
 
   useEffect(() => {
     setPrUrlDraft(card.prUrl ?? '');
@@ -830,12 +889,34 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
     ? getAgentProgressSummary(card.agentProgress, card.agentStatus, now.getTime())
     : null;
 
+  const resolvingNow = isResolvingConflict(card);
+  const headerStatusBadge = getCardStatusBadge(card, {
+    resolvingStarting: resolving || awaitingResolvePickup,
+  });
+  const resolveButton = getResolveConflictButtonState({
+    card,
+    isRequesting: resolving,
+    awaitingPickup: awaitingResolvePickup,
+  });
+  const resolveFeedback = getResolveConflictFeedbackState({
+    card,
+    isRequesting: resolving,
+    awaitingPickup: awaitingResolvePickup,
+    triggeredInSession: resolveTriggeredInSession,
+    actionError,
+    nowMs: now.getTime(),
+  });
+
   async function updateField(patch: Partial<Card>) {
-    await fetch(`/api/cards/${card.id}`, {
+    const res = await fetch(`/api/cards/${card.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
+    if (res.ok) {
+      const updated = (await res.json()) as Card;
+      onCardUpdated(updated);
+    }
   }
 
   async function savePrUrl(e: React.FormEvent) {
@@ -861,7 +942,22 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
 
   async function runNow() {
     setActionError(null);
-    await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
+    setResolveTriggeredInSession(false);
+    setStartingRun(true);
+    try {
+      const res = await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; card?: Card };
+      if (data.card) {
+        onCardUpdated(data.card);
+      }
+      if (!res.ok) {
+        setActionError(data.error ?? `Failed to start agent (${res.status}).`);
+      }
+    } catch {
+      setActionError('Failed to start agent.');
+    } finally {
+      setStartingRun(false);
+    }
   }
 
   async function stopNow() {
@@ -872,13 +968,27 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   async function resolveConflict() {
     setActionError(null);
     setResolving(true);
+    setResolveTriggeredInSession(true);
     try {
       const res = await fetch(`/api/cards/${card.id}/resolve-conflict`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        card?: Card;
+      };
+      if (data.card) {
+        onCardUpdated(data.card);
+      }
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setAwaitingResolvePickup(false);
+        setResolveTriggeredInSession(false);
         setActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
+      } else if (!data.card || data.card.agentStatus !== 'running') {
+        setAwaitingResolvePickup(true);
       }
     } catch {
+      setAwaitingResolvePickup(false);
+      setResolveTriggeredInSession(false);
       setActionError('Failed to start conflict resolution.');
     } finally {
       setResolving(false);
@@ -891,12 +1001,32 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   }
 
   const prUrlDirty = prUrlDraft.trim() !== (card.prUrl ?? '').trim();
+  const progressTitle =
+    card.agentProgress?.mode === 'resolve_conflict'
+      ? card.agentStatus === 'running'
+        ? 'Resolving Merge Conflicts'
+        : 'Last Conflict Resolution'
+      : card.agentProgress?.mode === 'update'
+        ? card.agentStatus === 'running'
+          ? 'Updating Pull Request'
+          : 'Last PR Update'
+        : card.agentStatus === 'running'
+          ? 'Live Agent Progress'
+          : 'Last Agent Run';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <strong>{card.title}</strong>
+          <div className="modal-header-title">
+            <strong>{card.title}</strong>
+            {headerStatusBadge && (
+              <span className={`status-pill status-${headerStatusBadge.variant}`}>
+                {headerStatusBadge.spinning && <RefreshCw size={10} className="spin" />}
+                {headerStatusBadge.label}
+              </span>
+            )}
+          </div>
           <button className="btn" onClick={onClose}><X size={15} /></button>
         </div>
         <div className="modal-body">
@@ -953,9 +1083,7 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
               <div className="progress-panel-header">
                 <span className="progress-panel-title">
                   <Activity size={14} />
-                  <strong>
-                    {card.agentStatus === 'running' ? 'Live Agent Progress' : 'Last Agent Run'}
-                  </strong>
+                  <strong>{progressTitle}</strong>
                   <span className={`progress-badge progress-badge-${progressSummary.health}`}>
                     {card.agentStatus === 'running' && (
                       <span className={`progress-dot progress-dot-${progressSummary.health}`} />
@@ -964,6 +1092,13 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                   </span>
                 </span>
                 <span className="progress-panel-tags">
+                  {card.agentProgress.mode !== 'implement' && (
+                    <span
+                      className={`progress-tag progress-tag-mode-${card.agentProgress.mode}`}
+                    >
+                      {getAgentTaskModeLabel(card.agentProgress.mode)}
+                    </span>
+                  )}
                   <span className="progress-tag">{progressSummary.phaseLabel}</span>
                   {card.agentProgress.streamFormat === 'stream-json' && (
                     <span className="progress-tag">stream-json</span>
@@ -1040,9 +1175,30 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
             />
             <button type="submit" className="btn btn-primary">Send</button>
           </form>
-
-          {actionError && <div className="action-error">{actionError}</div>}
         </div>
+
+        {resolveFeedback && (
+          <div
+            className={`modal-feedback-banner modal-feedback-${resolveFeedback.tone}`}
+            role={resolveFeedback.tone === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            <span className="modal-feedback-icon">
+              {resolveFeedback.spinning ? (
+                <RefreshCw size={15} className="spin" />
+              ) : resolveFeedback.tone === 'success' ? (
+                <CheckCircle2 size={15} />
+              ) : (
+                <AlertTriangle size={15} />
+              )}
+            </span>
+            <div className="modal-feedback-copy">
+              <strong className="modal-feedback-title">{resolveFeedback.title}</strong>
+              <span className="modal-feedback-detail">{resolveFeedback.detail}</span>
+            </div>
+          </div>
+        )}
+
         <div className="modal-footer">
           <button className="btn btn-danger" onClick={deleteCard}>
             <Trash2 size={14} /> Delete
@@ -1054,21 +1210,42 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                 {card.agentStatus === 'running' ? 'Kill Agent' : 'Cancel Queue'}
               </button>
             )}
-            {canResolveConflict(card) && (
+            {resolveButton.visible && (
               <button
-                className="btn btn-warning"
+                className={`btn btn-warning ${resolveButton.active ? 'btn-warning-active' : ''}`}
                 onClick={resolveConflict}
-                disabled={card.agentStatus === 'running' || resolving}
+                disabled={resolveButton.disabled}
+                title={resolveButton.title}
+                aria-busy={resolveButton.active}
               >
-                <GitMerge size={14} /> {resolving ? 'Starting...' : 'Resolve Conflict'}
+                {resolveButton.active ? (
+                  <RefreshCw size={14} className="spin" />
+                ) : (
+                  <GitMerge size={14} />
+                )}
+                {resolveButton.label}
               </button>
             )}
             <button
               className="btn btn-primary"
               onClick={runNow}
-              disabled={card.agentStatus === 'running'}
+              disabled={
+                card.agentStatus === 'running' ||
+                resolving ||
+                awaitingResolvePickup ||
+                startingRun
+              }
             >
-              <Play size={14} /> {card.agentStatus === 'running' ? 'Running...' : 'Run Agent Now'}
+              {startingRun || (card.agentStatus === 'running' && !resolvingNow) ? (
+                <>
+                  <RefreshCw size={14} className="spin" />
+                  {startingRun ? 'Starting...' : 'Running...'}
+                </>
+              ) : (
+                <>
+                  <Play size={14} /> Run Agent Now
+                </>
+              )}
             </button>
           </div>
         </div>
