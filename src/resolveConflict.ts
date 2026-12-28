@@ -100,7 +100,9 @@ export function getResolveConflictButtonState(input: {
   const runningConflictFix = isResolvingConflict(card);
   const starting = isRequesting || awaitingPickup;
   const active = starting || runningConflictFix;
-  const visible = canResolveConflict(card) || active;
+  const retryableConflictFix =
+    card.column !== 'done' && card.agentProgress?.mode === 'resolve_conflict';
+  const visible = canResolveConflict(card) || active || retryableConflictFix;
   const otherAgentRunning = card.agentStatus === 'running' && !runningConflictFix;
 
   if (starting && !runningConflictFix) {
