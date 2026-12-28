@@ -4,10 +4,11 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { store } from './store.js';
 import {
+  detachAllActiveAgents,
   isAutoPickupPaused,
   isCardRunning,
   pauseAutoPickup,
-  reconcileStaleAgentState,
+  recoverAgentsOnStartup,
   resumeAutoPickup,
   runAgentForCard,
   scheduleCardIfEligible,
@@ -336,7 +337,17 @@ syncTracker.subscribe((syncStatus) => {
   }
 });
 
-reconcileStaleAgentState();
+const recovery = recoverAgentsOnStartup();
+if (recovery.reattached.length > 0) {
+  console.log(
+    `Reattached to ${recovery.reattached.length} running agent(s) after server restart: ${recovery.reattached.join(', ')}`,
+  );
+}
+if (recovery.finalized.length > 0) {
+  console.log(
+    `Finalized ${recovery.finalized.length} agent(s) that finished during server restart: ${recovery.finalized.join(', ')}`,
+  );
+}
 
 const syncScheduler = createSyncScheduler({
   intervalMs: syncIntervalMs,
@@ -344,6 +355,30 @@ const syncScheduler = createSyncScheduler({
   syncOptions,
 });
 server.on('close', () => syncScheduler.stop());
+
+let shuttingDown = false;
+function handleGracefulShutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  syncScheduler.stop();
+  detachAllActiveAgents();
+  for (const client of wss.clients) {
+    try {
+      client.terminate();
+    } catch {
+      // ignore
+    }
+  }
+  wss.close();
+  server.close(() => {
+    process.exit(0);
+  });
+  server.closeAllConnections?.();
+  setTimeout(() => process.exit(0), 500).unref();
+}
+
+process.on('SIGTERM', handleGracefulShutdown);
+process.on('SIGINT', handleGracefulShutdown);
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`IDEAS.md board running at http://127.0.0.1:${PORT}`);

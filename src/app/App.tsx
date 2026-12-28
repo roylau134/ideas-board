@@ -257,6 +257,7 @@ export default function App() {
     let disposed = false;
     let ws: WebSocket | null = null;
     let reconnectTimer: number | undefined;
+    let reconnectDelayMs = 500;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const connectWs = () => {
@@ -264,6 +265,7 @@ export default function App() {
       ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
       ws.onopen = () => {
         if (!disposed) {
+          reconnectDelayMs = 500;
           setConnected(true);
           setLastFetchError(null);
         }
@@ -271,7 +273,9 @@ export default function App() {
       ws.onclose = () => {
         if (disposed) return;
         setConnected(false);
-        reconnectTimer = window.setTimeout(connectWs, AUTO_REFRESH_INTERVAL_MS);
+        const delay = reconnectDelayMs;
+        reconnectDelayMs = Math.min(AUTO_REFRESH_INTERVAL_MS, reconnectDelayMs * 2);
+        reconnectTimer = window.setTimeout(connectWs, delay);
       };
       ws.onmessage = (ev) => {
         if (disposed) return;
@@ -1331,6 +1335,14 @@ function CardModal({
                   <span className="progress-tag">{progressSummary.phaseLabel}</span>
                   {card.agentProgress.streamFormat === 'stream-json' && (
                     <span className="progress-tag">stream-json</span>
+                  )}
+                  {card.agentProgress.reattachedAt && (
+                    <span
+                      className="progress-tag"
+                      title={`Reattached to detached agent after server reload at ${new Date(card.agentProgress.reattachedAt).toLocaleString()}`}
+                    >
+                      reattached
+                    </span>
                   )}
                 </span>
               </div>

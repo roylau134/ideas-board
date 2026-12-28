@@ -33,9 +33,10 @@ flowchart TD
 
     subgraph Server["Local Node Server (src/server/server.ts)"]
         HTTP["HTTP API\n/api/state, /api/config, /api/pickup, /api/cards,\n/api/cards/:id/comments, /api/cards/:id/sync, /api/sync, /api/sync/status"]
-        WS["WebSocket Server (/ws)\nstate & sync broadcasts"]
-        Store["src/server/store.ts\n.ideas-board.json persistence (prUrl, prStatus, autoPickupPaused)"]
-        Agent["src/server/agent.ts\nScheduler, Pause/Resume Queue & CLI Runner\nLive PR_URL capture & permission-denial guard"]
+        WS["WebSocket Server (/ws)\nstate & sync broadcasts (fast reconnect backoff on reload)"]
+        Store["src/server/store.ts\nAtomic .ideas-board.json persistence (prUrl, prStatus, autoPickupPaused, runId)"]
+        Agent["src/server/agent.ts\nScheduler, Pause/Resume Queue, Startup Recovery & Run Watcher\nLive PR_URL capture, permission-denial guard & graceful detach on SIGTERM/SIGINT"]
+        AgentRunner["src/server/agent-runner.mjs\nDetached Sidecar Runner (survives server hot reload)\nPersists spec/runner/output.ndjson/stop/exit in .ideas-board-runs/"]
         AgentProgress["src/server/agent-progress.ts\nbuildAgentInvocation()\nAgentProgressTracker, stream-json parser & PR signal scanner"]
         PrSync["src/server/pr-sync.ts\nSyncStateTracker & createSyncScheduler\nPR discovery (URL, PR #N, branch), gh status/conflict sync (mergeable + mergeStateStatus) & local git fallback"]
 
@@ -43,6 +44,7 @@ flowchart TD
         HTTP --> Agent
         HTTP --> PrSync
         Agent --> AgentProgress
+        Agent <-->|detached spawn, output.ndjson tail, stop.json & startup reattach| AgentRunner
         Agent -->|ready-for-review trigger| PrSync
         AgentProgress -->|agentProgress + rolling logs + detected PR_URL| Store
         Store -->|state updates| WS
@@ -65,7 +67,7 @@ flowchart TD
     App <-->|Live state & sync events| WS
     PrSync --> GH
     PrSync --> Git
-    Agent --> AgentCLI
+    AgentRunner --> AgentCLI
 ```
 
 ## Live Card Progress & Stuck-Detection Pipeline
@@ -117,6 +119,46 @@ sequenceDiagram
     Runner->>Tracker: finalize(completed / stopped / error)
     Runner->>Store: updateCardProgress + move column / final comment
     Store-->>UI: WS { type: "state" } (final status & elapsed duration)
+```
+
+## Server Hot-Reload & Detached Agent Recovery
+
+```mermaid
+sequenceDiagram
+    participant UI as Browser (src/app/App.tsx)
+    participant S1 as Server #1 (src/server/server.ts)
+    participant RunDir as .ideas-board-runs/<runId>/
+    participant Runner as Detached Runner (agent-runner.mjs)
+    participant CLI as Agent CLI (agy / claude / custom)
+    participant S2 as Reloaded Server #2 (src/server/server.ts)
+
+    S1->>RunDir: Write spec.json + persist card.agentProgress.runId
+    S1->>Runner: spawn(node, agent-runner.mjs, detached + stdio ignore + unref)
+    Runner->>CLI: spawn(cmd, args, detached)
+    Runner->>RunDir: Write runner.json (runnerPid, childPid)
+    CLI-->>Runner: stdout / stderr chunks
+    Runner->>RunDir: Append framed JSON chunks to output.ndjson
+    S1->>RunDir: Tail output.ndjson -> update Store & WS
+
+    Note over S1: Hot reload triggered (tsx watch sends SIGTERM)
+    S1->>S1: detachAllActiveAgents() + stop sync + close HTTP/WS + exit(0)
+    Note over Runner,CLI: Detached runner & CLI keep running uninterrupted!
+    CLI-->>Runner: Output emitted while server restarts
+    Runner->>RunDir: Continue appending to output.ndjson (and exit.json if finished)
+
+    Note over S2: Reloaded Server #2 boots on same port & store file
+    S2->>RunDir: recoverAgentsOnStartup() scans running cards & runId
+    alt Agent finished during restart (exit.json exists)
+        S2->>RunDir: Replay output.ndjson -> capture PR_URL & finalize card (pr_review / error / stopped)
+        S2->>RunDir: Clean up runDir
+    else Detached runner / CLI still alive
+        S2->>RunDir: Replay output.ndjson -> mark reattachedAt -> resume tailing, heartbeats & stop support
+        UI-->>S2: WebSocket auto-reconnects (500ms backoff)
+        S2-->>UI: WS { type: "state" } (running + reattached + live progress)
+        Note over UI,S2: User can still stream live output, reject duplicate runs (409), or click Kill Agent (stop.json + SIGUSR2)
+    else Process dead without exit.json
+        S2->>RunDir: Remove dead runDir & reconcile card to idle (Interrupted by server restart)
+    end
 ```
 
 ## Card Progress Health States
@@ -208,6 +250,7 @@ sequenceDiagram
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
+| `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` — launches the built UI & Node server with a mocked `gh` CLI to verify `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards vs non-conflicting cards, clicking the compact card-level **Resolve Conflict** button (error banner handling & live run to `In Progress` -> `PR Review` -> cleared conflict state), and `CardModal` **Check Status** immediate auto-move & missing-PR warning feedback |
 | `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels, active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl` and retry after failure/stop), pinned modal feedback banner states, and board/header status badges |
@@ -217,5 +260,5 @@ sequenceDiagram
 | `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text across active/quiet/stuck/finished states |
 | `src/server/agent-progress.test.ts` | `src/server/agent-progress.ts` — `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
 | `src/server/pr-sync.test.ts` | `src/server/pr-sync.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` (`mergeable` + `mergeStateStatus: DIRTY` conflict detection), git log merged-PR extraction, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage` (without fighting manual moves), live `prStatus` persistence & reset on `prUrl` change, local git fallback on `gh` failure, single-card sync (`cardId`), `SyncStateTracker`, and `createSyncScheduler` |
-| `src/server/server.test.ts` | `src/server/server.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath` or empty `agentCommand`, `409` duplicate rejection with `card`), and Chalice-style repository layout & entrypoint checks |
-| `src/server/agent.test.ts` | `src/server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, stale running/queued state reconciliation, `validateAgentCommand`, comment PR URL fallback in prompts, and conflict-resolution prompt & execution |
+| `src/server/server.test.ts` | `src/server/server.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath` or empty `agentCommand`, `409` duplicate rejection with `card`), server restart & real `tsx watch` hot-reload agent catch-back (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion), and Chalice-style repository layout & entrypoint checks |
+| `src/server/agent.test.ts` | `src/server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, stale running/queued state reconciliation, detached hot-reload recovery (`detachAllActiveAgents`, `recoverAgentsOnStartup` reattach, mid-restart finalization, kill after reload, dead runDir cleanup), `validateAgentCommand`, comment PR URL fallback in prompts, and conflict-resolution prompt & execution |

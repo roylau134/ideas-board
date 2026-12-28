@@ -46,6 +46,7 @@ export type AgentProgressHealth = 'active' | 'quiet' | 'possibly_stuck';
 
 export interface AgentProgress {
   pid?: number;
+  runId?: string;
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
@@ -58,6 +59,7 @@ export interface AgentProgress {
   outputBytes: number;
   recentSteps: string[];
   finishedAt?: string;
+  reattachedAt?: string;
 }
 
 export type PrLifecycleState = 'open' | 'draft' | 'merged' | 'closed';

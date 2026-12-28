@@ -5,6 +5,10 @@ import { DEFAULT_NEW_CARD_COLUMN } from '../shared/types.js';
 
 const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
 
+export function getDataFilePath(): string {
+  return DATA_FILE;
+}
+
 const DEFAULT_STATE: BoardState = {
   config: {
     repoPath: '',
@@ -43,7 +47,9 @@ class Store {
   }
 
   private save() {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(this.state, null, 2), 'utf8');
+    const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(this.state, null, 2), 'utf8');
+    fs.renameSync(tmpFile, DATA_FILE);
     for (const listener of this.listeners) {
       listener(this.state);
     }

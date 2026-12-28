@@ -550,6 +550,7 @@ export function parseProgressLine(
 
 export interface AgentProgressTrackerOptions {
   pid?: number;
+  runId?: string;
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
@@ -575,6 +576,7 @@ export class AgentProgressTracker {
     const initialActivity = options.initialActivity ?? 'Starting agent process...';
     this.progress = {
       pid: options.pid,
+      runId: options.runId,
       mode: options.mode,
       command: options.command,
       streamFormat: options.streamFormat,
@@ -592,6 +594,13 @@ export class AgentProgressTracker {
 
   setPid(pid: number | undefined): void {
     this.progress.pid = pid;
+  }
+
+  markReattached(now: Date = new Date()): void {
+    const iso = now.toISOString();
+    this.progress.reattachedAt = iso;
+    this.progress.lastHeartbeatAt = iso;
+    this.pushStep(`[${formatClock(now)}] 🔄 Reattached after server reload`);
   }
 
   private scanTextForSignals(text: string): void {
