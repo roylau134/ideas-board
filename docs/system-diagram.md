@@ -192,6 +192,22 @@ sequenceDiagram
     API-->>UI: WS { type: "sync", data: SyncStatus }
 ```
 
+## Testing Architecture (Chalice Approach)
+
+`ideas-board` follows the **Chalice Testing Approach** documented in [docs/testing.md](testing.md) and enforced via [AGENTS.md](../AGENTS.md):
+
+```mermaid
+flowchart TB
+    Rim["4. Rim — Selective E2E / Browser UI (Playwright)\nnpm run test:e2e -> e2e/resolve-conflict.spec.ts\n+ embedded Playwright check in server/ui.test.ts"]
+    Bowl["3. Wide Bowl — Integration & Contract Tests (Primary Focus)\nnpm test -> server/api.test.ts, server/agent.test.ts, server/pr-sync.test.ts\nReal HTTP/WS + Store + Agent + PR Sync in isolated temp sandboxes"]
+    Stem["2. Stem — Focused Unit Tests\nnpm test -> server/resolve-conflict.test.ts, server/progress.test.ts,\nserver/refresh-state.test.ts, server/pickup-state.test.ts,\nserver/date.test.ts, server/testing-doc.test.ts"]
+    Base["1. Base — Static Analysis & Build\nnpm run build -> tsc -b && vite build\nStrict TypeScript checks across src/ + Vite bundle verification"]
+
+    Rim --> Bowl
+    Bowl --> Stem
+    Stem --> Base
+```
+
 ## Test Coverage Map
 
 | Test Suite | Covered Components & Flows |
@@ -206,3 +222,4 @@ sequenceDiagram
 | `server/agent.test.ts` | `server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, stale running/queued state reconciliation, `validateAgentCommand`, comment PR URL fallback in prompts, and conflict-resolution prompt & execution |
 | `server/ui.test.ts` | End-to-end Playwright browser test — launches the built UI & Node server with a mocked `gh` CLI to verify `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, `Conflicts` badge rendering, and `CardModal` **Check Status** immediate auto-move & missing-PR warning feedback |
 | `server/date.test.ts` | `src/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
+| `server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, & `docs/system-diagram.md` — verifies Chalice testing documentation structure, required LLM operating rules, local markdown link integrity, valid `package.json` script references, and complete test suite coverage (`server/*.test.ts` & `e2e/*.spec.ts`) in `docs/system-diagram.md` and `docs/testing.md` |
