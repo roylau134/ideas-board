@@ -270,6 +270,104 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.match(finalCard?.comments.at(-1)?.text ?? '', /moved to Done/);
   });
 
+  it('stops a running agent when moving a card to cancelled and blocks running or resolving conflicts on cancelled cards', async () => {
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: 'node -e setInterval(()=>{},1000)',
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Cancel while running', column: 'todo' }),
+    });
+    const created = (await createRes.json()) as { id: string };
+
+    await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    const startedDeadline = Date.now() + 4000;
+    while (Date.now() < startedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      if (s.cards.find((c) => c.id === created.id)?.agentStatus === 'running') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    const patchRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'cancelled' }),
+    });
+    assert.equal(patchRes.status, 200);
+
+    const stoppedDeadline = Date.now() + 4000;
+    let finalCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < stoppedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      finalCard = s.cards.find((c) => c.id === created.id);
+      if (finalCard?.agentStatus === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(finalCard?.column, 'cancelled');
+    assert.equal(finalCard?.agentStatus, 'idle');
+    assert.match(finalCard?.comments.at(-1)?.text ?? '', /moved to Cancelled/);
+
+    // Running or resolving conflicts on a cancelled card returns 400
+    const runCancelledRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+      method: 'POST',
+    });
+    assert.equal(runCancelledRes.status, 400);
+    const runCancelledBody = (await runCancelledRes.json()) as { ok: boolean; error: string };
+    assert.equal(runCancelledBody.ok, false);
+    assert.match(runCancelledBody.error, /cancelled/i);
+
+    const resolveCancelledRes = await fetch(
+      `${baseUrl}/api/cards/${created.id}/resolve-conflict`,
+      { method: 'POST' },
+    );
+    assert.equal(resolveCancelledRes.status, 400);
+    const resolveCancelledBody = (await resolveCancelledRes.json()) as {
+      ok: boolean;
+      error: string;
+    };
+    assert.equal(resolveCancelledBody.ok, false);
+    assert.match(resolveCancelledBody.error, /cancelled/i);
+
+    // Moving a queued card to cancelled immediately resets it to idle
+    const queuedCreateRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Cancel while queued', column: 'todo' }),
+    });
+    const queuedCard = (await queuedCreateRes.json()) as BoardState['cards'][number];
+    assert.equal(queuedCard.column, 'todo');
+
+    const cancelQueuedRes = await fetch(`${baseUrl}/api/cards/${queuedCard.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'cancelled' }),
+    });
+    assert.equal(cancelQueuedRes.status, 200);
+    const cancelledQueuedCard = (await cancelQueuedRes.json()) as BoardState['cards'][number];
+    assert.equal(cancelledQueuedCard.column, 'cancelled');
+    assert.equal(cancelledQueuedCard.agentStatus, 'idle');
+
+    // Creating a card directly in cancelled stays idle and does not move forward
+    const directCancelledRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Created cancelled', column: 'cancelled' }),
+    });
+    assert.equal(directCancelledRes.status, 201);
+    const directCancelled = (await directCancelledRes.json()) as BoardState['cards'][number];
+    assert.equal(directCancelled.column, 'cancelled');
+    assert.equal(directCancelled.agentStatus, 'idle');
+  });
+
   it('responds to POST /api/sync with sync summary, syncStatus, and WebSocket sync events', async () => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     await new Promise<void>((resolve, reject) => {

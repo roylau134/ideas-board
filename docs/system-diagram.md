@@ -9,7 +9,7 @@ This document visualizes the `ideas-board` architecture, the auto-refresh and PR
 ```mermaid
 flowchart TD
     subgraph UI["Frontend (React + Vite — src/app/)"]
-        App["src/app/App.tsx\nBoard, Header Refresh & Pickup Controls, Conflict-Colored PR Badges & Cards,\nCard Resolve Conflict Button, PR Review Sync Button, Live Card Progress, Card Modal"]
+        App["src/app/App.tsx\n7-Column Board (incl. Cancelled), Header Refresh & Pickup Controls,\nConflict-Colored PR Badges & Cards, Card Resolve Conflict Button,\nPR Review Sync Button, Live Card Progress, Card Modal & Cancel Card Action"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState() / getPrStatusBadge()\nhasPrConflict() / isPrConflicting() / formatSyncNotice()\nformatCardSyncFeedback() / extractPrNumber() / isCardMissingPrLink()"]
         PickupHelper["src/app/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]
         ResolveHelper["src/app/resolve-conflict.ts\ngetResolveConflictButtonState() / getCardResolveConflictButtonState()\ngetResolveConflictFeedbackState() / getCardStatusBadge()"]
@@ -22,7 +22,7 @@ flowchart TD
     end
 
     subgraph Shared["Shared Domain & Progress Helpers (src/shared/)"]
-        Types["src/shared/types.ts\nBoardState, Card, ColumnId, SyncStatus, AgentProgress"]
+        Types["src/shared/types.ts\nBoardState, Card, ColumnId, isTerminalColumn(), SyncStatus, AgentProgress"]
         ProgressHelper["src/shared/progress.ts\ngetAgentProgressSummary()\ngetAgentProgressHealth() / formatDuration() / formatBytes()"]
         ProgressHelper --> Types
     end
@@ -49,7 +49,7 @@ flowchart TD
         AgentProgress -->|agentProgress + rolling logs + detected PR_URL| Store
         Store -->|state updates| WS
         PrSync -->|sync status events| WS
-        PrSync -->|auto-move merged->Done, closed->Triage, persist prStatus| Store
+        PrSync -->|auto-move merged->Done, closed->Triage, skip Done & Cancelled, persist prStatus| Store
         PrSync -->|stop agent on merge| Agent
     end
 
@@ -161,6 +161,28 @@ sequenceDiagram
     end
 ```
 
+## Card Status Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Triage: New card (default)
+    Triage --> TODO: Auto-promote timer / manual move
+    TODO --> InProgress: Auto-pickup or Run Agent Now
+    InProgress --> PRReview: Agent exits 0 (PR ready)
+    PRReview --> RequestAIUpdate: Needs follow-up changes
+    RequestAIUpdate --> InProgress: Auto-pickup / Run Agent Now
+    PRReview --> InProgress: Resolve Conflict
+    PRReview --> Done: PR merged (auto-sync) or manual move
+    PRReview --> Triage: PR closed unmerged (auto-sync)
+
+    Triage --> Cancelled: Cancel Card / drag / select
+    TODO --> Cancelled: Cancel Card (cancels queued timer)
+    InProgress --> Cancelled: Cancel Card (stops running agent)
+    PRReview --> Cancelled: Cancel Card (skips PR sync & conflict actions)
+    RequestAIUpdate --> Cancelled: Cancel Card (stops/cancels agent)
+    Cancelled --> Triage: Manual reopen (blocks agent runs while Cancelled)
+```
+
 ## Card Progress Health States
 
 ```mermaid
@@ -173,9 +195,9 @@ stateDiagram-v2
     Active --> Completed: Exit code 0
     Quiet --> Completed: Exit code 0
     PossiblyStuck --> Completed: Exit code 0
-    Active --> Stopped: User kills agent / card moved to Done
-    Quiet --> Stopped: User kills agent / card moved to Done
-    PossiblyStuck --> Stopped: User kills agent / card moved to Done
+    Active --> Stopped: User kills agent / card moved to Done or Cancelled
+    Quiet --> Stopped: User kills agent / card moved to Done or Cancelled
+    PossiblyStuck --> Stopped: User kills agent / card moved to Done or Cancelled
     Active --> Error: Non-zero exit or spawn error
     Quiet --> Error: Non-zero exit or spawn error
     PossiblyStuck --> Error: Non-zero exit or spawn error
@@ -250,15 +272,16 @@ sequenceDiagram
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
+| `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` — launches the built UI & Node server with a mocked `gh` CLI to verify `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards vs non-conflicting cards, clicking the compact card-level **Resolve Conflict** button (error banner handling & live run to `In Progress` -> `PR Review` -> cleared conflict state), and `CardModal` **Check Status** immediate auto-move & missing-PR warning feedback |
-| `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels, active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl` and retry after failure/stop), pinned modal feedback banner states, and board/header status badges |
-| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict`, `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
+| `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels, active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including `in_progress` without `prUrl`, retry after failure/stop, and hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
+| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
 | `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text across active/quiet/stuck/finished states |
 | `src/server/agent-progress.test.ts` | `src/server/agent-progress.ts` — `buildAgentInvocation` stream-json auto-injection for `agy -p` / `claude -p`, NDJSON & plain-text line parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation |
-| `src/server/pr-sync.test.ts` | `src/server/pr-sync.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` (`mergeable` + `mergeStateStatus: DIRTY` conflict detection), git log merged-PR extraction, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage` (without fighting manual moves), live `prStatus` persistence & reset on `prUrl` change, local git fallback on `gh` failure, single-card sync (`cardId`), `SyncStateTracker`, and `createSyncScheduler` |
-| `src/server/server.test.ts` | `src/server/server.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath` or empty `agentCommand`, `409` duplicate rejection with `card`), server restart & real `tsx watch` hot-reload agent catch-back (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion), and Chalice-style repository layout & entrypoint checks |
-| `src/server/agent.test.ts` | `src/server/agent.ts` — triage auto-promotion, agent pickup, auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, stale running/queued state reconciliation, detached hot-reload recovery (`detachAllActiveAgents`, `recoverAgentsOnStartup` reattach, mid-restart finalization, kill after reload, dead runDir cleanup), `validateAgentCommand`, comment PR URL fallback in prompts, and conflict-resolution prompt & execution |
+| `src/server/pr-sync.test.ts` | `src/server/pr-sync.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` (`mergeable` + `mergeStateStatus: DIRTY` conflict detection), git log merged-PR extraction, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage` (without fighting manual moves), skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence & reset on `prUrl` change, local git fallback on `gh` failure, single-card sync (`cardId`), `SyncStateTracker`, and `createSyncScheduler` |
+| `src/server/server.test.ts` | `src/server/server.ts` — `GET /api/state`, `GET /api/sync/status`, `POST /api/sync`, `POST /api/cards/:id/sync` + WebSocket `sync` broadcasts, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, live `agentProgress` WebSocket streaming, `POST /api/pickup` & `PUT /api/config` pause/resume flows, `PATCH /api/cards/:id` `prUrl` canonicalization & untracked count updates, triage -> agent -> PR review flow, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run` and `/resolve-conflict` with `400` on `Cancelled`), resolve conflict (immediate `card` payload on `202`, `400` on invalid `repoPath` or empty `agentCommand`, `409` duplicate rejection with `card`), server restart & real `tsx watch` hot-reload agent catch-back (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion), and Chalice-style repository layout & entrypoint checks |
+| `src/server/agent.test.ts` | `src/server/agent.ts` — triage auto-promotion, agent pickup, terminal `Cancelled` column guards (`isTerminalColumn`, `canResolveConflict`, skipping scheduling/resume/runs), auto-pickup pause/resume (cancelling queued cards, preserving running agents, allowing manual runs), stream-json live progress updates, live `PR_URL` capture across log truncation & ready-for-review hook, headless permission-denial error guard, silent-process heartbeat updates, process stop/SIGKILL escalation, stale running/queued state reconciliation, detached hot-reload recovery (`detachAllActiveAgents`, `recoverAgentsOnStartup` reattach, mid-restart finalization, kill after reload, dead runDir cleanup), `validateAgentCommand`, comment PR URL fallback in prompts, and conflict-resolution prompt & execution |

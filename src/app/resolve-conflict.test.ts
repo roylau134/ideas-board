@@ -178,6 +178,20 @@ describe('resolve conflict UI state helpers', () => {
       awaitingPickup: false,
     });
     assert.equal(doneBtn.visible, false);
+
+    // Cancelled card keeps button hidden even with prUrl or prior resolve_conflict progress
+    const cancelledConflictCard = makeCard({
+      column: 'cancelled',
+      prUrl: 'https://github.com/org/repo/pull/55',
+      agentStatus: 'idle',
+      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'stopped' }),
+    });
+    const cancelledBtn = getResolveConflictButtonState({
+      card: cancelledConflictCard,
+      isRequesting: false,
+      awaitingPickup: false,
+    });
+    assert.equal(cancelledBtn.visible, false);
   });
 
   it('hides Resolve Conflict for non-eligible cards and disables it when another agent mode is running', () => {
@@ -463,6 +477,13 @@ describe('resolve conflict UI state helpers', () => {
     assert.equal(
       getCardResolveConflictButtonState({
         card: makeCard({ column: 'done', prStatus: conflictingStatus }),
+        isRequesting: false,
+      }).visible,
+      false,
+    );
+    assert.equal(
+      getCardResolveConflictButtonState({
+        card: makeCard({ column: 'cancelled', prStatus: conflictingStatus }),
         isRequesting: false,
       }).visible,
       false,

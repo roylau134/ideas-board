@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, formatDuration } from '../shared/progress.js';
-import type { AgentTaskMode, Card, RepoConfig } from '../shared/types.js';
+import { isTerminalColumn, type AgentTaskMode, type Card, type RepoConfig } from '../shared/types.js';
 import { AgentProgressTracker, buildAgentInvocation } from './agent-progress.js';
 import { extractPrUrl } from './pr-sync.js';
 import { getDataFilePath, store } from './store.js';
@@ -567,7 +567,7 @@ export function scheduleCardIfEligible(
   const timer = setTimeout(() => {
     pendingTimers.delete(cardId);
     const latest = store.getCard(cardId);
-    if (!latest) return;
+    if (!latest || isTerminalColumn(latest.column)) return;
     if (store.getState().config.autoPickupPaused) {
       if (latest.agentStatus === 'queued') {
         store.updateCard(cardId, { agentStatus: 'idle' });
@@ -870,8 +870,9 @@ function attachToRun(params: AttachToRunParams): 'running' | 'finalized' {
           tracker.getCommentText(),
           tracker.getSnapshot(),
         );
+        const nextColumn = isTerminalColumn(latestCard.column) ? latestCard.column : 'pr_review';
         store.updateCard(cardId, {
-          column: 'pr_review',
+          column: nextColumn,
           agentStatus: 'idle',
           ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
         });
@@ -1084,7 +1085,7 @@ export async function runAgentForCard(
   cancelScheduledCard(cardId);
 
   const card = store.getCard(cardId);
-  if (!card) return;
+  if (!card || card.column === 'cancelled') return;
 
   const { config } = store.getState();
   const repoPath = config.repoPath.trim();

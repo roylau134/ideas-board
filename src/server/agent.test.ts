@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it, mock } from 'node:test';
-import { canResolveConflict, DEFAULT_NEW_CARD_COLUMN, type ColumnId } from '../shared/types.js';
+import {
+  canResolveConflict,
+  COLUMNS,
+  DEFAULT_NEW_CARD_COLUMN,
+  isTerminalColumn,
+  type ColumnId,
+} from '../shared/types.js';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-test-'));
 const dataFile = path.join(tempDir, 'state.json');
@@ -386,6 +392,43 @@ describe('resolve conflict helpers and runner', () => {
     assert.equal(canResolveConflict({ column: 'todo', prUrl: '   ' }), false);
     assert.equal(canResolveConflict({ column: 'in_progress' }), false);
     assert.equal(canResolveConflict({ column: 'done' }), false);
+    assert.equal(canResolveConflict({ column: 'cancelled' }), false);
+    assert.equal(
+      canResolveConflict({ column: 'cancelled', prUrl: 'https://github.com/org/repo/pull/99' }),
+      false,
+    );
+  });
+
+  it('defines cancelled as a terminal column that does not auto-schedule or run', async () => {
+    const cancelledCol = COLUMNS.find((c) => c.id === 'cancelled');
+    assert.ok(cancelledCol);
+    assert.equal(cancelledCol.title, 'Cancelled');
+    assert.equal(isTerminalColumn('done'), true);
+    assert.equal(isTerminalColumn('cancelled'), true);
+    assert.equal(isTerminalColumn('triage'), false);
+    assert.equal(isTerminalColumn('todo'), false);
+    assert.equal(isTerminalColumn('in_progress'), false);
+    assert.equal(isTerminalColumn('pr_review'), false);
+    assert.equal(isTerminalColumn('request_ai_update'), false);
+
+    const card = store.createCard({ title: 'Cancelled task', column: 'cancelled' });
+    scheduleCardIfEligible(card.id, { promoteFromTriage: true });
+    assert.equal(store.getCard(card.id)?.agentStatus, 'idle');
+    assert.equal(store.getCard(card.id)?.column, 'cancelled');
+
+    await runAgentForCard(card.id);
+    assert.equal(store.getCard(card.id)?.agentStatus, 'idle');
+    assert.equal(store.getCard(card.id)?.column, 'cancelled');
+    assert.equal(store.getCard(card.id)?.comments.length, 0);
+
+    // Moving a queued card to cancelled resets it to idle
+    const queuedCard = store.createCard({ title: 'Will be cancelled', column: 'todo' });
+    scheduleCardIfEligible(queuedCard.id);
+    assert.equal(store.getCard(queuedCard.id)?.agentStatus, 'queued');
+    store.updateCard(queuedCard.id, { column: 'cancelled' });
+    scheduleCardIfEligible(queuedCard.id);
+    assert.equal(store.getCard(queuedCard.id)?.agentStatus, 'idle');
+    assert.equal(store.getCard(queuedCard.id)?.column, 'cancelled');
   });
 
   it('resolves agent task mode correctly', () => {
@@ -839,6 +882,7 @@ describe('auto-pickup pause and resume', () => {
     store.updateCard(todoError.id, { agentStatus: 'error' });
     const triageIdle = createTestCard('triage');
     const doneIdle = createTestCard('done');
+    const cancelledIdle = createTestCard('cancelled');
 
     mock.timers.enable({ apis: ['setTimeout'] });
     try {
@@ -854,6 +898,7 @@ describe('auto-pickup pause and resume', () => {
       assert.equal(store.getCard(todoError.id)?.agentStatus, 'error');
       assert.equal(store.getCard(triageIdle.id)?.agentStatus, 'idle');
       assert.equal(store.getCard(doneIdle.id)?.agentStatus, 'idle');
+      assert.equal(store.getCard(cancelledIdle.id)?.agentStatus, 'idle');
 
       // Calling setAutoPickupPaused(false) again when already unpaused is a no-op
       cancelScheduledCard(todoIdle.id);

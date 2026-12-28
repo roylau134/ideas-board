@@ -179,6 +179,11 @@ describe('PR merge sync helpers', () => {
       prUrl: 'https://github.com/acme/other/pull/99',
     });
 
+    const cancelledCard = createTestCard({
+      column: 'cancelled',
+      prUrl: 'https://github.com/acme/app/pull/5',
+    });
+
     const calledRepos: string[] = [];
     const stoppedIds: string[] = [];
 
@@ -210,6 +215,39 @@ describe('PR merge sync helpers', () => {
 
     assert.equal(store.getCard(openCard.id)?.column, 'request_ai_update');
     assert.equal(store.getCard(alreadyDoneCard.id)?.column, 'done');
+    assert.equal(store.getCard(cancelledCard.id)?.column, 'cancelled');
+    assert.equal(store.getCard(cancelledCard.id)?.prStatus, undefined);
+  });
+
+  it('ignores cancelled cards during PR sync even when their PR is merged or closed', async () => {
+    const cancelledMerged = createTestCard({
+      column: 'cancelled',
+      prUrl: 'https://github.com/acme/app/pull/81',
+    });
+    const cancelledClosed = createTestCard({
+      column: 'cancelled',
+      prUrl: 'https://github.com/acme/app/pull/82',
+    });
+
+    const calledRepos: string[] = [];
+    const result = await syncMergedPrs({
+      store,
+      fetchPrStates: async (ownerRepo) => {
+        calledRepos.push(ownerRepo);
+        return new Map([
+          [81, { number: 81, state: 'merged' }],
+          [82, { number: 82, state: 'closed' }],
+        ]);
+      },
+    });
+
+    assert.deepEqual(calledRepos, []);
+    assert.equal(result.checkedRepos, 0);
+    assert.equal(result.trackedPrCards, 0);
+    assert.deepEqual(result.mergedCardIds, []);
+    assert.deepEqual(result.closedCardIds, []);
+    assert.equal(store.getCard(cancelledMerged.id)?.column, 'cancelled');
+    assert.equal(store.getCard(cancelledClosed.id)?.column, 'cancelled');
   });
 
   it('continues syncing other repos when one repo lookup fails', async () => {
@@ -266,6 +304,7 @@ describe('PR merge sync helpers', () => {
     createTestCard({ column: 'pr_review' }); // untracked
     createTestCard({ column: 'todo' }); // not in pr_review, not counted as untracked
     createTestCard({ column: 'done', prUrl: 'https://github.com/acme/app/pull/12' });
+    createTestCard({ column: 'cancelled', prUrl: 'https://github.com/acme/app/pull/13' });
 
     assert.deepEqual(countPrTracking(store.getState().cards), {
       trackedPrCards: 2,

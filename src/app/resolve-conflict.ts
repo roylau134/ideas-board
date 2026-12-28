@@ -2,6 +2,7 @@ import { getAgentProgressSummary } from '../shared/progress.js';
 import { hasPrConflict } from './refresh-state.js';
 import {
   canResolveConflict,
+  isTerminalColumn,
   type AgentTaskMode,
   type Card,
 } from '../shared/types.js';
@@ -110,7 +111,7 @@ export function getResolveConflictButtonState(input: {
   const starting = isRequesting || awaitingPickup;
   const active = starting || runningConflictFix;
   const retryableConflictFix =
-    card.column !== 'done' && card.agentProgress?.mode === 'resolve_conflict';
+    !isTerminalColumn(card.column) && card.agentProgress?.mode === 'resolve_conflict';
   const visible = canResolveConflict(card) || active || retryableConflictFix;
   const otherAgentRunning = card.agentStatus === 'running' && !runningConflictFix;
 
