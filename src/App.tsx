@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FolderGit2, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { formatLogTimestamp } from './date';
 import { BoardState, Card, COLUMNS, ColumnId, DEFAULT_NEW_CARD_COLUMN, RepoConfig } from './types';
 
 export default function App() {
@@ -270,6 +271,12 @@ function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () =>
 
 function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   async function updateField(patch: Partial<Card>) {
     await fetch(`/api/cards/${card.id}`, {
@@ -337,7 +344,9 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                 >
                   <div className="comment-header">
                     <strong>{c.author === 'agent' ? '🤖 Agent' : '👤 You'}</strong>
-                    <span>{new Date(c.createdAt).toLocaleTimeString()}</span>
+                    <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
+                      {formatLogTimestamp(c.createdAt, now)}
+                    </time>
                   </div>
                   {c.text}
                 </div>
