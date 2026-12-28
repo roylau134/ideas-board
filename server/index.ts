@@ -9,7 +9,7 @@ import {
   scheduleCardIfEligible,
   stopAgentForCard,
 } from './agent.js';
-import { syncMergedPrs } from './pr-sync.js';
+import { createSyncScheduler, parseGithubPrUrl, syncTracker } from './pr-sync.js';
 import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../src/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
@@ -38,13 +38,36 @@ async function readBody(req: http.IncomingMessage): Promise<Record<string, unkno
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
 }
 
+function getBoardStatePayload() {
+  return {
+    ...store.getState(),
+    syncStatus: syncTracker.getStatus(store),
+  };
+}
+
+const syncOptions = {
+  store,
+  onBeforeMarkDone: (id: string) => {
+    stopAgentForCard(id, { reason: 'Agent stopped because PR was merged.' });
+  },
+};
+
+const syncIntervalMs =
+  process.env.IDEAS_BOARD_SYNC_INTERVAL_MS !== undefined
+    ? Number(process.env.IDEAS_BOARD_SYNC_INTERVAL_MS)
+    : AUTO_REFRESH_INTERVAL_MS;
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`);
   const { pathname } = url;
 
   try {
     if (pathname === '/api/state' && req.method === 'GET') {
-      return sendJson(res, 200, store.getState());
+      return sendJson(res, 200, getBoardStatePayload());
+    }
+
+    if (pathname === '/api/sync/status' && req.method === 'GET') {
+      return sendJson(res, 200, syncTracker.getStatus(store));
     }
 
     if (pathname === '/api/config' && req.method === 'PUT') {
@@ -72,12 +95,32 @@ const server = http.createServer(async (req, res) => {
       const id = cardMatch[1];
       if (req.method === 'PATCH') {
         const body = await readBody(req);
-        const card = store.updateCard(id, body);
+        const patch: Record<string, unknown> = { ...body };
+        let prUrlUpdated = false;
+        if (typeof body.prUrl === 'string') {
+          const trimmed = body.prUrl.trim();
+          if (!trimmed) {
+            patch.prUrl = undefined;
+          } else {
+            const parsed = parseGithubPrUrl(trimmed);
+            patch.prUrl = parsed ? parsed.canonicalUrl : trimmed;
+            prUrlUpdated = Boolean(parsed);
+          }
+        }
+        const card = store.updateCard(id, patch);
         if (!card) return sendJson(res, 404, { error: 'Card not found' });
         if (body.column === 'done') {
           stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
         } else if (body.column) {
           scheduleCardIfEligible(card.id);
+        }
+        if (
+          prUrlUpdated &&
+          card.column !== 'done' &&
+          Number.isFinite(syncIntervalMs) &&
+          syncIntervalMs > 0
+        ) {
+          void syncTracker.runSync(syncOptions);
         }
         return sendJson(res, 200, card);
       }
@@ -114,12 +157,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/sync' && req.method === 'POST') {
-      const result = await syncMergedPrs({
-        onBeforeMarkDone: (id) => {
-          stopAgentForCard(id, { reason: 'Agent stopped because PR was merged.' });
-        },
+      const result = await syncTracker.runSync(syncOptions);
+      return sendJson(res, 200, {
+        ok: true,
+        ...result,
+        syncStatus: syncTracker.getStatus(store),
+        state: getBoardStatePayload(),
       });
-      return sendJson(res, 200, { ok: true, ...result, state: store.getState() });
     }
 
     const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
@@ -161,11 +205,11 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws' });
 
 wss.on('connection', (ws) => {
-  ws.send(JSON.stringify({ type: 'state', data: store.getState() }));
+  ws.send(JSON.stringify({ type: 'state', data: getBoardStatePayload() }));
 });
 
-store.subscribe((state) => {
-  const payload = JSON.stringify({ type: 'state', data: state });
+store.subscribe(() => {
+  const payload = JSON.stringify({ type: 'state', data: getBoardStatePayload() });
   for (const client of wss.clients) {
     if (client.readyState === 1) {
       client.send(payload);
@@ -173,22 +217,21 @@ store.subscribe((state) => {
   }
 });
 
-const syncIntervalMs =
-  process.env.IDEAS_BOARD_SYNC_INTERVAL_MS !== undefined
-    ? Number(process.env.IDEAS_BOARD_SYNC_INTERVAL_MS)
-    : AUTO_REFRESH_INTERVAL_MS;
+syncTracker.subscribe((syncStatus) => {
+  const payload = JSON.stringify({ type: 'sync', data: syncStatus });
+  for (const client of wss.clients) {
+    if (client.readyState === 1) {
+      client.send(payload);
+    }
+  }
+});
 
-if (Number.isFinite(syncIntervalMs) && syncIntervalMs > 0) {
-  const syncTimer = setInterval(() => {
-    void syncMergedPrs({
-      onBeforeMarkDone: (id) => {
-        stopAgentForCard(id, { reason: 'Agent stopped because PR was merged.' });
-      },
-    });
-  }, syncIntervalMs);
-  syncTimer.unref();
-  server.on('close', () => clearInterval(syncTimer));
-}
+const syncScheduler = createSyncScheduler({
+  intervalMs: syncIntervalMs,
+  tracker: syncTracker,
+  syncOptions,
+});
+server.on('close', () => syncScheduler.stop());
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`IDEAS.md board running at http://127.0.0.1:${PORT}`);

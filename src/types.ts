@@ -61,7 +61,31 @@ export function canResolveConflict(card: Pick<Card, 'column' | 'prUrl'>): boolea
   );
 }
 
+export type SyncRunStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'disabled';
+
+export interface SyncError {
+  repo: string;
+  message: string;
+}
+
+export interface SyncStatus {
+  enabled: boolean;
+  intervalMs: number;
+  status: SyncRunStatus;
+  inFlight: boolean;
+  lastStartedAt: string | null;
+  lastCompletedAt: string | null;
+  nextSyncAt: string | null;
+  checkedRepos: number;
+  trackedPrCards: number;
+  untrackedPrReviewCards: number;
+  lastMergedCount: number;
+  lastMergedCardIds: string[];
+  errors: SyncError[];
+}
+
 export interface BoardState {
   config: RepoConfig;
   cards: Card[];
+  syncStatus?: SyncStatus;
 }

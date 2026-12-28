@@ -9,3 +9,7 @@ npm start
 ```
 
 Then open `http://127.0.0.1:4173` in your browser.
+
+## Architecture
+
+See [docs/system-diagram.md](docs/system-diagram.md) for the system architecture, auto-refresh/PR sync state flow, and test coverage map.
