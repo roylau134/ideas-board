@@ -32,6 +32,34 @@ export interface Comment {
   createdAt: string;
 }
 
+export type AgentProgressPhase =
+  | 'starting'
+  | 'thinking'
+  | 'tool_use'
+  | 'responding'
+  | 'running'
+  | 'completed'
+  | 'stopped'
+  | 'error';
+
+export type AgentProgressHealth = 'active' | 'quiet' | 'possibly_stuck';
+
+export interface AgentProgress {
+  pid?: number;
+  mode: AgentTaskMode;
+  command: string;
+  streamFormat: 'stream-json' | 'text';
+  startedAt: string;
+  lastActivityAt: string;
+  lastHeartbeatAt: string;
+  phase: AgentProgressPhase;
+  currentActivity: string;
+  eventCount: number;
+  outputBytes: number;
+  recentSteps: string[];
+  finishedAt?: string;
+}
+
 export interface Card {
   id: string;
   title: string;
@@ -39,6 +67,7 @@ export interface Card {
   column: ColumnId;
   prUrl?: string;
   agentStatus: 'idle' | 'queued' | 'running' | 'error';
+  agentProgress?: AgentProgress;
   comments: Comment[];
   createdAt: string;
   updatedAt: string;
