@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FolderGit2, GitMerge, MessageSquare, Play, Plus, Settings, Trash2, X } from 'lucide-react';
+import { formatLogTimestamp } from './date';
 import {
   BoardState,
   canResolveConflict,
@@ -280,10 +281,16 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
   const [commentText, setCommentText] = useState('');
   const [resolving, setResolving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     setActionError(null);
   }, [card.id]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   async function updateField(patch: Partial<Card>) {
     await fetch(`/api/cards/${card.id}`, {
@@ -368,7 +375,9 @@ function CardModal({ card, onClose }: { card: Card; onClose: () => void }) {
                 >
                   <div className="comment-header">
                     <strong>{c.author === 'agent' ? '🤖 Agent' : '👤 You'}</strong>
-                    <span>{new Date(c.createdAt).toLocaleTimeString()}</span>
+                    <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
+                      {formatLogTimestamp(c.createdAt, now)}
+                    </time>
                   </div>
                   {c.text}
                 </div>
