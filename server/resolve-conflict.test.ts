@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   getAgentTaskModeLabel,
+  getCardResolveConflictButtonState,
   getCardStatusBadge,
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
@@ -392,5 +393,89 @@ describe('resolve conflict UI state helpers', () => {
       variant: 'error',
       spinning: false,
     });
+  });
+
+  it('computes compact card-level Resolve Conflict button state when conflicts are detected', () => {
+    const conflictingStatus = {
+      number: 42,
+      state: 'open' as const,
+      mergeable: 'conflicting' as const,
+      checkedAt: '2026-12-28T03:00:00.000Z',
+    };
+
+    // Shown and enabled for conflicting PR cards in active columns
+    const conflictBtn = getCardResolveConflictButtonState({
+      card: makeCard({ column: 'pr_review', prStatus: conflictingStatus, agentStatus: 'idle' }),
+      isRequesting: false,
+    });
+    assert.equal(conflictBtn.visible, true);
+    assert.equal(conflictBtn.disabled, false);
+    assert.equal(conflictBtn.active, false);
+    assert.equal(conflictBtn.label, 'Resolve Conflict');
+
+    // Shows active spinning state while POST request is in flight
+    const startingBtn = getCardResolveConflictButtonState({
+      card: makeCard({ column: 'pr_review', prStatus: conflictingStatus, agentStatus: 'idle' }),
+      isRequesting: true,
+    });
+    assert.equal(startingBtn.visible, true);
+    assert.equal(startingBtn.disabled, true);
+    assert.equal(startingBtn.active, true);
+    assert.equal(startingBtn.label, 'Starting...');
+
+    // Hidden once conflict-resolution agent is running (status pill + Kill button take over)
+    const resolvingBtn = getCardResolveConflictButtonState({
+      card: makeCard({
+        column: 'in_progress',
+        prStatus: conflictingStatus,
+        agentStatus: 'running',
+        agentProgress: makeProgress({ mode: 'resolve_conflict' }),
+      }),
+      isRequesting: false,
+    });
+    assert.equal(resolvingBtn.visible, false);
+
+    // Visible but disabled when another agent mode is already running on the conflicting card
+    const otherRunningBtn = getCardResolveConflictButtonState({
+      card: makeCard({
+        column: 'in_progress',
+        prStatus: conflictingStatus,
+        agentStatus: 'running',
+        agentProgress: makeProgress({ mode: 'implement' }),
+      }),
+      isRequesting: false,
+    });
+    assert.equal(otherRunningBtn.visible, true);
+    assert.equal(otherRunningBtn.disabled, true);
+    assert.equal(otherRunningBtn.active, false);
+
+    // Hidden when no conflict is detected, or card is done, or PR is merged/closed
+    assert.equal(
+      getCardResolveConflictButtonState({
+        card: makeCard({
+          column: 'pr_review',
+          prStatus: { ...conflictingStatus, mergeable: 'mergeable' },
+        }),
+        isRequesting: false,
+      }).visible,
+      false,
+    );
+    assert.equal(
+      getCardResolveConflictButtonState({
+        card: makeCard({ column: 'done', prStatus: conflictingStatus }),
+        isRequesting: false,
+      }).visible,
+      false,
+    );
+    assert.equal(
+      getCardResolveConflictButtonState({
+        card: makeCard({
+          column: 'pr_review',
+          prStatus: { ...conflictingStatus, state: 'merged' },
+        }),
+        isRequesting: false,
+      }).visible,
+      false,
+    );
   });
 });

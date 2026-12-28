@@ -6,7 +6,9 @@ import {
   formatCardSyncFeedback,
   formatSyncNotice,
   getPrStatusBadge,
+  hasPrConflict,
   isCardMissingPrLink,
+  isPrConflicting,
 } from '../src/refreshState.js';
 import type { SyncStatus } from '../src/types.js';
 
@@ -281,6 +283,80 @@ describe('auto-refresh visual state helpers', () => {
     assert.equal(
       getPrStatusBadge({ number: 7, state: 'open', checkedAt: '2026-12-28T02:30:00.000Z' })?.tone,
       'open',
+    );
+  });
+
+  it('detects active PR conflicts only for non-done cards with open or draft conflicting PRs', () => {
+    assert.equal(isPrConflicting(undefined), false);
+    assert.equal(
+      isPrConflicting({
+        number: 10,
+        state: 'open',
+        mergeable: 'conflicting',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      }),
+      true,
+    );
+    assert.equal(
+      isPrConflicting({
+        number: 11,
+        state: 'draft',
+        mergeable: 'conflicting',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      }),
+      true,
+    );
+    assert.equal(
+      isPrConflicting({
+        number: 12,
+        state: 'merged',
+        mergeable: 'conflicting',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      }),
+      false,
+    );
+    assert.equal(
+      isPrConflicting({
+        number: 13,
+        state: 'closed',
+        mergeable: 'conflicting',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      }),
+      false,
+    );
+    assert.equal(
+      isPrConflicting({
+        number: 14,
+        state: 'open',
+        mergeable: 'mergeable',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      }),
+      false,
+    );
+
+    assert.equal(
+      hasPrConflict({
+        column: 'pr_review',
+        prStatus: {
+          number: 10,
+          state: 'open',
+          mergeable: 'conflicting',
+          checkedAt: '2026-12-28T02:30:00.000Z',
+        },
+      }),
+      true,
+    );
+    assert.equal(
+      hasPrConflict({
+        column: 'done',
+        prStatus: {
+          number: 10,
+          state: 'open',
+          mergeable: 'conflicting',
+          checkedAt: '2026-12-28T02:30:00.000Z',
+        },
+      }),
+      false,
     );
   });
 

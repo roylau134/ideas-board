@@ -24,7 +24,7 @@ const GITHUB_HTTPS_REMOTE_RE = /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-
 const GITHUB_SSH_REMOTE_RE = /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
 
 const PR_JSON_FIELDS =
-  'number,state,isDraft,url,headRefName,mergeable,reviewDecision,mergedAt';
+  'number,state,isDraft,url,headRefName,mergeable,mergeStateStatus,reviewDecision,mergedAt';
 
 export interface ParsedGithubPr {
   owner: string;
@@ -259,7 +259,14 @@ function normalizePrState(raw: Record<string, unknown>): PrLifecycleState {
   return 'open';
 }
 
-function normalizeMergeable(raw: unknown): PrMergeability | undefined {
+function normalizeMergeable(
+  raw: unknown,
+  rawMergeStateStatus?: unknown,
+): PrMergeability | undefined {
+  const mergeState =
+    typeof rawMergeStateStatus === 'string' ? rawMergeStateStatus.toUpperCase() : '';
+  if (mergeState === 'DIRTY') return 'conflicting';
+
   if (typeof raw !== 'string') return undefined;
   const upper = raw.toUpperCase();
   if (upper === 'MERGEABLE') return 'mergeable';
@@ -277,7 +284,7 @@ function normalizeReviewDecision(raw: unknown): PrReviewDecision | undefined {
   return 'none';
 }
 
-function parseRemotePrItem(item: unknown): RemotePrInfo | null {
+export function parseRemotePrItem(item: unknown): RemotePrInfo | null {
   if (!item || typeof item !== 'object') return null;
   const rec = item as Record<string, unknown>;
   if (typeof rec.number !== 'number' || !Number.isInteger(rec.number) || rec.number <= 0) {
@@ -288,7 +295,7 @@ function parseRemotePrItem(item: unknown): RemotePrInfo | null {
     state: normalizePrState(rec),
     url: typeof rec.url === 'string' ? rec.url : undefined,
     headRefName: typeof rec.headRefName === 'string' ? rec.headRefName : undefined,
-    mergeable: normalizeMergeable(rec.mergeable),
+    mergeable: normalizeMergeable(rec.mergeable, rec.mergeStateStatus),
     reviewDecision: normalizeReviewDecision(rec.reviewDecision),
   };
 }
@@ -331,9 +338,17 @@ export async function fetchRepoPrStates(
     }
   }
 
-  // If any tracked PR number was not returned in the latest 100 list (older PR), fetch it directly.
-  const missingNumbers = Array.from(new Set(trackedNumbers)).filter((num) => !map.has(num));
-  for (const num of missingNumbers) {
+  // Fetch tracked PRs directly via `gh pr view` when absent from the latest 100 list
+  // or when GitHub returned unknown mergeability for an active (open/draft) PR.
+  const numbersToInspect = Array.from(new Set(trackedNumbers)).filter((num) => {
+    const existing = map.get(num);
+    if (!existing) return true;
+    return (
+      (existing.state === 'open' || existing.state === 'draft') &&
+      (!existing.mergeable || existing.mergeable === 'unknown')
+    );
+  });
+  for (const num of numbersToInspect) {
     try {
       const { stdout: viewStdout } = await execFileAsync(
         'gh',

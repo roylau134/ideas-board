@@ -30,10 +30,12 @@ import {
   formatCardSyncFeedback,
   formatSyncNotice,
   getPrStatusBadge,
+  hasPrConflict,
   isCardMissingPrLink,
 } from './refreshState';
 import {
   getAgentTaskModeLabel,
+  getCardResolveConflictButtonState,
   getCardStatusBadge,
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
@@ -81,6 +83,8 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+  const [resolvingCardIds, setResolvingCardIds] = useState<Record<string, boolean>>({});
+  const [cardActionError, setCardActionError] = useState<string | null>(null);
   const stateVersionRef = useRef(0);
 
   const applyCardUpdate = useCallback((updated: Card) => {
@@ -384,6 +388,34 @@ export default function App() {
     await fetch(`/api/cards/${cardId}/stop`, { method: 'POST' });
   }
 
+  async function resolveConflictFromCard(cardId: string) {
+    setCardActionError(null);
+    setResolvingCardIds((prev) => ({ ...prev, [cardId]: true }));
+    try {
+      const res = await fetch(`/api/cards/${cardId}/resolve-conflict`, { method: 'POST' });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        card?: Card;
+      };
+      if (data.card) {
+        applyCardUpdate(data.card);
+      }
+      if (!res.ok) {
+        setCardActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
+      }
+    } catch {
+      setCardActionError('Failed to start conflict resolution.');
+    } finally {
+      setResolvingCardIds((prev) => {
+        if (!prev[cardId]) return prev;
+        const next = { ...prev };
+        delete next[cardId];
+        return next;
+      });
+    }
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -505,6 +537,25 @@ export default function App() {
         </div>
       )}
 
+      {cardActionError && (
+        <div className="sync-banner sync-banner-error" role="alert">
+          <div className="sync-banner-text">
+            <AlertTriangle size={15} />
+            <span>
+              <strong>Resolve conflict failed:</strong> {cardActionError}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setCardActionError(null)}
+            aria-label="Dismiss resolve conflict error"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
       {recentSyncNotice && (
         <div className="sync-banner sync-banner-success" role="status">
           <div className="sync-banner-text">
@@ -586,7 +637,15 @@ export default function App() {
                   const prNumber = extractPrNumber(card.prUrl);
                   const missingPrLink = isCardMissingPrLink(card);
                   const prStatusBadge = getPrStatusBadge(card.prStatus);
-                  const statusBadge = getCardStatusBadge(card);
+                  const cardHasConflict = hasPrConflict(card);
+                  const resolvingFromCard = Boolean(resolvingCardIds[card.id]);
+                  const statusBadge = getCardStatusBadge(card, {
+                    resolvingStarting: resolvingFromCard,
+                  });
+                  const cardResolveButton = getCardResolveConflictButtonState({
+                    card,
+                    isRequesting: resolvingFromCard,
+                  });
                   const runningSummary =
                     card.agentStatus === 'running' && card.agentProgress
                       ? getAgentProgressSummary(card.agentProgress, card.agentStatus, nowMs)
@@ -595,7 +654,7 @@ export default function App() {
                   return (
                     <div
                       key={card.id}
-                      className="card"
+                      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''}`}
                       draggable
                       onDragStart={() => setDraggedCardId(card.id)}
                       onClick={() => setSelectedCardId(card.id)}
@@ -640,7 +699,7 @@ export default function App() {
                           </span>
                           {prNumber !== null && card.prUrl && (
                             <a
-                              className="card-pr-pill"
+                              className={`card-pr-pill ${cardHasConflict ? 'card-pr-pill-conflict' : ''}`}
                               href={card.prUrl}
                               target="_blank"
                               rel="noreferrer"
@@ -655,6 +714,9 @@ export default function App() {
                               className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
                               title={prStatusBadge.title}
                             >
+                              {prStatusBadge.tone === 'conflict' && (
+                                <AlertTriangle size={10} aria-hidden="true" />
+                              )}
                               {prStatusBadge.label}
                             </span>
                           )}
@@ -675,6 +737,26 @@ export default function App() {
                               )}
                               {statusBadge.label}
                             </span>
+                          )}
+                          {cardResolveButton.visible && (
+                            <button
+                              type="button"
+                              className={`card-resolve-btn ${cardResolveButton.active ? 'card-resolve-btn-active' : ''}`}
+                              disabled={cardResolveButton.disabled}
+                              title={cardResolveButton.title}
+                              aria-busy={cardResolveButton.active}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void resolveConflictFromCard(card.id);
+                              }}
+                            >
+                              {cardResolveButton.active ? (
+                                <RefreshCw size={10} className="spin" aria-hidden="true" />
+                              ) : (
+                                <GitMerge size={10} aria-hidden="true" />
+                              )}
+                              {cardResolveButton.label}
+                            </button>
                           )}
                           {card.agentStatus === 'running' && (
                             <button
@@ -1112,6 +1194,7 @@ function CardModal({
 
   const prUrlDirty = prUrlDraft.trim() !== (card.prUrl ?? '').trim();
   const prStatusBadge = getPrStatusBadge(card.prStatus);
+  const cardHasConflict = hasPrConflict(card);
   const progressTitle =
     card.agentProgress?.mode === 'resolve_conflict'
       ? card.agentStatus === 'running'
@@ -1199,6 +1282,9 @@ function CardModal({
                     className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
                     title={prStatusBadge.title}
                   >
+                    {prStatusBadge.tone === 'conflict' && (
+                      <AlertTriangle size={10} aria-hidden="true" />
+                    )}
                     {prStatusBadge.label}
                   </span>
                 )}
@@ -1369,7 +1455,7 @@ function CardModal({
             {resolveButton.visible && (
               <button
                 type="button"
-                className={`btn btn-warning ${resolveButton.active ? 'btn-warning-active' : ''}`}
+                className={`btn btn-warning ${resolveButton.active ? 'btn-warning-active' : cardHasConflict ? 'btn-conflict' : ''}`}
                 onClick={resolveConflict}
                 disabled={resolveButton.disabled}
                 title={resolveButton.title}

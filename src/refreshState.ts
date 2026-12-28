@@ -67,6 +67,16 @@ export function isCardMissingPrLink(card: Pick<Card, 'column' | 'prUrl'>): boole
   return card.column === 'pr_review' && extractPrNumber(card.prUrl) === null;
 }
 
+export function isPrConflicting(prStatus?: CardPrStatus): boolean {
+  if (!prStatus) return false;
+  if (prStatus.state === 'merged' || prStatus.state === 'closed') return false;
+  return prStatus.mergeable === 'conflicting';
+}
+
+export function hasPrConflict(card: Pick<Card, 'column' | 'prStatus'>): boolean {
+  return card.column !== 'done' && isPrConflicting(card.prStatus);
+}
+
 export function getPrStatusBadge(prStatus?: CardPrStatus): PrStatusBadge | null {
   if (!prStatus) return null;
   const checkedSuffix = prStatus.checkedAt

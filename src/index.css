@@ -327,6 +327,18 @@ select {
   cursor: progress;
 }
 
+.btn-conflict {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #fecaca;
+}
+
+.btn-conflict:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.32);
+  border-color: rgba(239, 68, 68, 0.85);
+  color: #ffffff;
+}
+
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -470,11 +482,21 @@ select {
   border-radius: 8px;
   padding: 12px;
   cursor: pointer;
-  transition: border-color 0.15s, transform 0.1s;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.1s;
 }
 
 .card:hover {
   border-color: var(--accent);
+}
+
+.card-conflict {
+  border-color: rgba(239, 68, 68, 0.65);
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.11) 0%, rgba(30, 41, 59, 0.96) 100%);
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.card-conflict:hover {
+  border-color: var(--danger);
 }
 
 .card-title {
@@ -521,6 +543,16 @@ select {
   text-decoration: underline;
 }
 
+.card-pr-pill-conflict {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.card-pr-pill-conflict:hover {
+  background: rgba(239, 68, 68, 0.26);
+}
+
 .card-pr-missing {
   display: inline-flex;
   align-items: center;
@@ -537,6 +569,7 @@ select {
 .card-pr-status {
   display: inline-flex;
   align-items: center;
+  gap: 3px;
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 0.68rem;
@@ -563,17 +596,22 @@ select {
   color: #86efac;
 }
 
-.card-pr-status-changes,
-.card-pr-status-conflict {
+.card-pr-status-changes {
   background: rgba(245, 158, 11, 0.16);
   border-color: rgba(245, 158, 11, 0.4);
   color: #fcd34d;
 }
 
+.card-pr-status-conflict {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #fecaca;
+}
+
 .card-pr-status-closed {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
 }
 
 .pr-link-row {
@@ -658,6 +696,42 @@ select {
   flex-wrap: wrap;
   gap: 6px;
   max-width: 100%;
+}
+
+.card-resolve-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.card-resolve-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.32);
+  border-color: rgba(239, 68, 68, 0.8);
+  color: #ffffff;
+}
+
+.card-resolve-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.card-resolve-btn-active,
+.card-resolve-btn-active:disabled {
+  opacity: 1;
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(245, 158, 11, 0.75);
+  color: #fde68a;
+  cursor: progress;
 }
 
 .card-stop-btn {

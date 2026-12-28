@@ -1,4 +1,5 @@
 import { getAgentProgressSummary } from './progress.js';
+import { hasPrConflict } from './refreshState.js';
 import {
   canResolveConflict,
   type AgentTaskMode,
@@ -6,6 +7,14 @@ import {
 } from './types.js';
 
 export interface ResolveConflictButtonState {
+  visible: boolean;
+  disabled: boolean;
+  active: boolean;
+  label: string;
+  title: string;
+}
+
+export interface CardResolveConflictButtonState {
   visible: boolean;
   disabled: boolean;
   active: boolean;
@@ -141,6 +150,62 @@ export function getResolveConflictButtonState(input: {
     active: false,
     label: 'Resolve Conflict',
     title: 'Ask the AI agent to fetch the latest base branch, resolve merge conflicts, and push',
+  };
+}
+
+export function getCardResolveConflictButtonState(input: {
+  card: Pick<Card, 'column' | 'prStatus' | 'agentStatus' | 'agentProgress'>;
+  isRequesting: boolean;
+}): CardResolveConflictButtonState {
+  const { card, isRequesting } = input;
+  const runningConflictFix = isResolvingConflict(card);
+
+  if (runningConflictFix) {
+    return {
+      visible: false,
+      disabled: true,
+      active: true,
+      label: 'Resolving...',
+      title: 'Conflict resolution agent is currently running',
+    };
+  }
+
+  if (isRequesting) {
+    return {
+      visible: true,
+      disabled: true,
+      active: true,
+      label: 'Starting...',
+      title: 'Starting conflict resolution agent...',
+    };
+  }
+
+  if (!hasPrConflict(card)) {
+    return {
+      visible: false,
+      disabled: true,
+      active: false,
+      label: 'Resolve Conflict',
+      title: '',
+    };
+  }
+
+  if (card.agentStatus === 'running') {
+    return {
+      visible: true,
+      disabled: true,
+      active: false,
+      label: 'Resolve Conflict',
+      title: 'Another agent run is already in progress for this card',
+    };
+  }
+
+  return {
+    visible: true,
+    disabled: false,
+    active: false,
+    label: 'Resolve Conflict',
+    title: 'Merge conflicts detected — click to ask AI agent to resolve conflicts',
   };
 }
 
