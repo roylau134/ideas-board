@@ -24,7 +24,11 @@ import {
   parseGithubPrUrl,
   syncTracker,
 } from './pr-sync.js';
-import { AUTO_REFRESH_INTERVAL_MS, DEFAULT_NEW_CARD_COLUMN } from '../shared/types.js';
+import {
+  AUTO_REFRESH_INTERVAL_MS,
+  DEFAULT_NEW_CARD_COLUMN,
+  isTerminalColumn,
+} from '../shared/types.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');
@@ -149,18 +153,23 @@ const server = http.createServer(async (req, res) => {
         if (!card) return sendJson(res, 404, { error: 'Card not found' });
         if (body.column === 'done') {
           stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
+        } else if (body.column === 'cancelled') {
+          stopAgentForCard(card.id, {
+            reason: 'Agent stopped because card was moved to Cancelled.',
+          });
         } else if (body.column) {
           scheduleCardIfEligible(card.id);
         }
+        const latestCard = store.getCard(id) ?? card;
         if (
-          (prUrlUpdated || (body.column === 'pr_review' && Boolean(card.prUrl))) &&
-          card.column !== 'done' &&
+          (prUrlUpdated || (body.column === 'pr_review' && Boolean(latestCard.prUrl))) &&
+          !isTerminalColumn(latestCard.column) &&
           Number.isFinite(syncIntervalMs) &&
           syncIntervalMs > 0
         ) {
-          void syncTracker.runSync({ ...syncOptions, cardId: card.id });
+          void syncTracker.runSync({ ...syncOptions, cardId: latestCard.id });
         }
-        return sendJson(res, 200, card);
+        return sendJson(res, 200, latestCard);
       }
       if (req.method === 'DELETE') {
         stopAgentForCard(id);
@@ -183,7 +192,7 @@ const server = http.createServer(async (req, res) => {
         const updated = store.updateCard(commentMatch[1], { prUrl: explicitPrUrl });
         if (
           updated &&
-          updated.column !== 'done' &&
+          !isTerminalColumn(updated.column) &&
           Number.isFinite(syncIntervalMs) &&
           syncIntervalMs > 0
         ) {
@@ -215,6 +224,13 @@ const server = http.createServer(async (req, res) => {
       const existing = store.getCard(id);
       if (!existing) {
         return sendJson(res, 404, { error: 'Card not found' });
+      }
+      if (existing.column === 'cancelled') {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
+          card: existing,
+        });
       }
       if (isCardRunning(id)) {
         return sendJson(res, 409, {
@@ -258,6 +274,13 @@ const server = http.createServer(async (req, res) => {
       const existing = store.getCard(id);
       if (!existing) {
         return sendJson(res, 404, { error: 'Card not found' });
+      }
+      if (existing.column === 'cancelled') {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Cannot resolve conflicts on a cancelled card. Move it out of Cancelled first.',
+          card: existing,
+        });
       }
       if (isCardRunning(id)) {
         return sendJson(res, 409, {

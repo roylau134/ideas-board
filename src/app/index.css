@@ -339,6 +339,19 @@ select {
   color: #ffffff;
 }
 
+.btn-muted {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.btn-muted:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: var(--text);
+}
+
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -346,7 +359,8 @@ select {
 
 .board {
   display: grid;
-  grid-template-columns: repeat(6, minmax(240px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(220px, 1fr);
   gap: 14px;
   padding: 16px 20px;
   overflow-x: auto;
@@ -370,6 +384,25 @@ select {
 
 .column-pickup-paused .column-header {
   border-bottom-color: rgba(245, 158, 11, 0.3);
+}
+
+.column-cancelled {
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.column-cancelled .column-header {
+  border-bottom-color: rgba(148, 163, 184, 0.25);
+}
+
+.column-cancelled .column-title {
+  color: var(--text-muted);
+}
+
+.column-title-icon {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .column-pickup-btn {
@@ -415,6 +448,9 @@ select {
 }
 
 .column-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -497,6 +533,40 @@ select {
 
 .card-conflict:hover {
   border-color: var(--danger);
+}
+
+.card-cancelled {
+  opacity: 0.72;
+  background: rgba(30, 41, 59, 0.65);
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.card-cancelled:hover {
+  opacity: 0.95;
+  border-color: rgba(148, 163, 184, 0.55);
+}
+
+.card-cancelled .card-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.status-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cancelled-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  padding: 7px 10px;
 }
 
 .card-title {

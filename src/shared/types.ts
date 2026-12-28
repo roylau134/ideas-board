@@ -4,7 +4,12 @@ export type ColumnId =
   | 'in_progress'
   | 'pr_review'
   | 'request_ai_update'
-  | 'done';
+  | 'done'
+  | 'cancelled';
+
+export function isTerminalColumn(column: ColumnId): boolean {
+  return column === 'done' || column === 'cancelled';
+}
 
 export interface ColumnDef {
   id: ColumnId;
@@ -23,6 +28,7 @@ export const COLUMNS: ColumnDef[] = [
   { id: 'pr_review', title: 'PR Review', description: 'PR ready for human review' },
   { id: 'request_ai_update', title: 'Request AI Update', description: 'Needs follow-up changes' },
   { id: 'done', title: 'Done', description: 'Completed & merged' },
+  { id: 'cancelled', title: 'Cancelled', description: 'Cancelled — will not move forward' },
 ];
 
 export interface Comment {
@@ -110,6 +116,7 @@ export interface PickupToggleResponse {
 export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict';
 
 export function canResolveConflict(card: Pick<Card, 'column' | 'prUrl'>): boolean {
+  if (card.column === 'cancelled') return false;
   return (
     card.column === 'pr_review' ||
     card.column === 'request_ai_update' ||

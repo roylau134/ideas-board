@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Ban,
   BotOff,
   CheckCircle2,
   Clock,
@@ -48,6 +49,7 @@ import {
   COLUMNS,
   ColumnId,
   DEFAULT_NEW_CARD_COLUMN,
+  isTerminalColumn,
   PickupToggleResponse,
   RepoConfig,
   SyncStatus,
@@ -584,11 +586,12 @@ export default function App() {
             col.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
 
           const isTodoPaused = col.id === 'todo' && pickupDisplay.paused;
+          const isCancelledCol = col.id === 'cancelled';
 
           return (
             <section
               key={col.id}
-              className={`column ${isTodoPaused ? 'column-pickup-paused' : ''}`}
+              className={`column ${isTodoPaused ? 'column-pickup-paused' : ''} ${isCancelledCol ? 'column-cancelled' : ''}`}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => {
                 if (draggedCardId) {
@@ -598,7 +601,10 @@ export default function App() {
               }}
             >
               <div className="column-header" title={col.description}>
-                <span className="column-title">{col.title}</span>
+                <span className="column-title">
+                  {isCancelledCol && <Ban size={13} className="column-title-icon" aria-hidden="true" />}
+                  {col.title}
+                </span>
                 <span className="column-header-meta">
                   {col.id === 'todo' && (
                     <button
@@ -658,7 +664,7 @@ export default function App() {
                   return (
                     <div
                       key={card.id}
-                      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''}`}
+                      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''} ${card.column === 'cancelled' ? 'card-cancelled' : ''}`}
                       draggable
                       onDragStart={() => setDraggedCardId(card.id)}
                       onClick={() => setSelectedCardId(card.id)}
@@ -713,7 +719,7 @@ export default function App() {
                               <ExternalLink size={10} /> PR #{prNumber}
                             </a>
                           )}
-                          {prStatusBadge && (
+                          {prStatusBadge && card.column !== 'cancelled' && (
                             <span
                               className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
                               title={prStatusBadge.title}
@@ -1230,15 +1236,37 @@ function CardModal({
         <div className="modal-body">
           <div className="field">
             <label>Status Column</label>
-            <select
-              className="select"
-              value={card.column}
-              onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
-            >
-              {COLUMNS.map((c) => (
-                <option key={c.id} value={c.id}>{c.title}</option>
-              ))}
-            </select>
+            <div className="status-select-row">
+              <select
+                className="select"
+                value={card.column}
+                onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
+              >
+                {COLUMNS.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
+                ))}
+              </select>
+              {!isTerminalColumn(card.column) && (
+                <button
+                  type="button"
+                  className="btn btn-muted"
+                  onClick={() => void updateField({ column: 'cancelled' })}
+                  title="Mark this card as Cancelled so it will not move forward"
+                >
+                  <Ban size={14} />
+                  Cancel Card
+                </button>
+              )}
+            </div>
+            {card.column === 'cancelled' && (
+              <div className="cancelled-notice" role="status">
+                <Ban size={14} />
+                <span>
+                  This card is <strong>Cancelled</strong> and will not move forward. Change its status
+                  column above to reopen it.
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="field">
@@ -1255,7 +1283,7 @@ function CardModal({
                   {savingPrUrl ? 'Saving...' : 'Save'}
                 </button>
               )}
-              {card.column !== 'done' && (
+              {!isTerminalColumn(card.column) && (
                 <button
                   type="button"
                   className="btn"
@@ -1268,7 +1296,7 @@ function CardModal({
                 </button>
               )}
             </form>
-            {(card.prUrl || prStatusBadge) && (
+            {(card.prUrl || (prStatusBadge && card.column !== 'cancelled')) && (
               <div className="pr-link-row">
                 {card.prUrl && (
                   <a
@@ -1281,7 +1309,7 @@ function CardModal({
                     {card.prUrl}
                   </a>
                 )}
-                {prStatusBadge && (
+                {prStatusBadge && card.column !== 'cancelled' && (
                   <span
                     className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
                     title={prStatusBadge.title}
@@ -1485,7 +1513,13 @@ function CardModal({
               type="button"
               className="btn btn-primary"
               onClick={runNow}
+              title={
+                card.column === 'cancelled'
+                  ? 'Move card out of Cancelled to run the agent'
+                  : undefined
+              }
               disabled={
+                card.column === 'cancelled' ||
                 card.agentStatus === 'running' ||
                 resolving ||
                 awaitingResolvePickup ||

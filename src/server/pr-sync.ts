@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { promisify } from 'node:util';
 import {
   AUTO_REFRESH_INTERVAL_MS,
+  isTerminalColumn,
   type Card,
   type CardPrStatus,
   type PrLifecycleState,
@@ -233,7 +234,7 @@ export function countPrTracking(
   let untrackedPrReviewCards = 0;
 
   for (const card of cards) {
-    if (card.column === 'done') continue;
+    if (isTerminalColumn(card.column)) continue;
     const url = extractPrUrl(card, defaultRepo);
     if (url) {
       trackedPrCards += 1;
@@ -421,7 +422,7 @@ async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
   const untrackedWithBranches: Array<{ cardId: string; branches: string[] }> = [];
 
   for (const card of candidateCards) {
-    if (card.column === 'done') continue;
+    if (isTerminalColumn(card.column)) continue;
     const url = extractPrUrl(card, defaultRepo);
     if (!url) {
       if (card.column === 'pr_review' || card.column === 'request_ai_update') {
@@ -511,7 +512,7 @@ async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
         const [owner, repo] = ownerRepo.split('/');
         const canonicalUrl = `https://github.com/${owner}/${repo}/pull/${matchedPr.number}`;
         const latest = targetStore.getCard(cardId);
-        if (!latest || latest.column === 'done') continue;
+        if (!latest || isTerminalColumn(latest.column)) continue;
 
         targetStore.updateCard(cardId, { prUrl: canonicalUrl });
         result.updatedPrUrlCardIds.push(cardId);
@@ -534,7 +535,7 @@ async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
       if (!info) continue;
 
       const latest = targetStore.getCard(cardId);
-      if (!latest || latest.column === 'done') continue;
+      if (!latest || isTerminalColumn(latest.column)) continue;
 
       const nextPrStatus: CardPrStatus = {
         number: pr.number,
