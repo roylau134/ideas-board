@@ -17,6 +17,7 @@ const {
   extractPrUrl,
   parseGithubPrUrl,
   parseGithubRemoteUrl,
+  parseRemotePrItem,
   syncMergedPrs,
   SyncStateTracker,
 } = await import('./pr-sync.js');
@@ -73,6 +74,49 @@ describe('PR merge sync helpers', () => {
     assert.equal(parseGithubPrUrl('https://gitlab.com/acme/ideas/pull/42'), null);
     assert.equal(parseGithubPrUrl('https://github.com/acme/ideas/pull/0'), null);
     assert.equal(parseGithubPrUrl('not a url'), null);
+  });
+
+  it('detects PR merge conflicts from both mergeable=CONFLICTING and mergeStateStatus=DIRTY', () => {
+    assert.equal(
+      parseRemotePrItem({
+        number: 10,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'CONFLICTING',
+        mergeStateStatus: 'DIRTY',
+      })?.mergeable,
+      'conflicting',
+    );
+    assert.equal(
+      parseRemotePrItem({
+        number: 11,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'UNKNOWN',
+        mergeStateStatus: 'DIRTY',
+      })?.mergeable,
+      'conflicting',
+    );
+    assert.equal(
+      parseRemotePrItem({
+        number: 12,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'MERGEABLE',
+        mergeStateStatus: 'CLEAN',
+      })?.mergeable,
+      'mergeable',
+    );
+    assert.equal(
+      parseRemotePrItem({
+        number: 13,
+        state: 'OPEN',
+        isDraft: false,
+        mergeable: 'UNKNOWN',
+        mergeStateStatus: 'UNKNOWN',
+      })?.mergeable,
+      'unknown',
+    );
   });
 
   it('extracts PR URL with expected precedence and ignores bare user comment URLs', () => {
