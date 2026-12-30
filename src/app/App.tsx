@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { COLUMNS } from '../shared/types';
+import { COLUMNS, normalizeMaxConcurrentCards } from '../shared/types';
 import { BoardColumn } from './components/BoardColumn';
 import { BoardHeader } from './components/BoardHeader';
 import { CardModal } from './components/CardModal';
@@ -54,6 +54,8 @@ export default function App() {
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
   const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
+  const runningCount = state.cards.filter((c) => c.agentStatus === 'running').length;
+  const maxConcurrentCards = normalizeMaxConcurrentCards(state.config.maxConcurrentCards);
 
   return (
     <div className="app">
@@ -100,6 +102,8 @@ export default function App() {
             key={col.id}
             column={col}
             cards={state.cards.filter((c) => c.column === col.id)}
+            runningCount={runningCount}
+            maxConcurrentCards={maxConcurrentCards}
             nowMs={nowMs}
             pickupDisplay={pickupDisplay}
             togglingPickup={togglingPickup}

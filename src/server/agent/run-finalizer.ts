@@ -4,7 +4,7 @@ import { isTerminalColumn } from '../../shared/types.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
 import { readJsonSafe, removeRunDirSafe } from './run-files.js';
-import { notifyCardReadyForReview, stoppedCards } from './state.js';
+import { notifyCardReadyForReview, notifyRunSlotReleased, stoppedCards } from './state.js';
 import type { AgentRunSpec, ExitMeta, StopSpec } from './types.js';
 
 export interface FinalizeRunParams {
@@ -30,6 +30,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
   const latestCard = store.getCard(cardId);
   if (!latestCard) {
     removeRunDirSafe(runDir);
+    notifyRunSlotReleased();
     return;
   }
 
@@ -177,4 +178,5 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
   }
 
   removeRunDirSafe(runDir);
+  notifyRunSlotReleased();
 }

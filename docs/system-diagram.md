@@ -1,8 +1,8 @@
 # System Diagram
 
-This document visualizes the `ideas-board` architecture, the modular file layout across `src/app`, `src/server`, and `src/shared`, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, the Chalice testing architecture, and how each test suite maps to the system.
+This document visualizes the `ideas-board` architecture, the modular file layout across `src/app`, `src/server`, and `src/shared`, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, the Testing Trophy architecture, and how each test suite maps to the system.
 
-> Keep this diagram updated whenever adding or modifying tests and system behavior. See [docs/testing.md](testing.md) for the Chalice testing guide and [AGENTS.md](../AGENTS.md) for LLM instructions.
+> Keep this diagram updated whenever adding or modifying tests and system behavior. See [docs/testing.md](testing.md) for the Testing Trophy guide and [AGENTS.md](../AGENTS.md) for LLM instructions.
 
 ## Architecture Overview
 
@@ -12,7 +12,7 @@ flowchart TD
         App["src/app/App.tsx\n7-Column Board Shell (incl. Cancelled)"]
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
-        Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
+        Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards & Local Model Scan), CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
         Styles["src/app/index.css -> src/app/styles/\nbase.css, header.css, board.css, card.css, modal.css, modal-feedback.css, progress.css"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
@@ -37,7 +37,7 @@ flowchart TD
     end
 
     subgraph Shared["Shared Domain, Credit & Progress Helpers (src/shared/)"]
-        Types["src/shared/types.ts\nBoardState, Card, ColumnId, AgentStatus (incl. out_of_credit),\nCreditErrorInfo, RunMode, isTerminalColumn(), SyncStatus, AgentProgress, LocalModelsState"]
+        Types["src/shared/types.ts\nBoardState, Card, ColumnId, AgentStatus (incl. out_of_credit),\nCreditErrorInfo, RunMode, isTerminalColumn(),\nDEFAULT_MAX_CONCURRENT_CARDS, normalizeMaxConcurrentCards(),\nSyncStatus, AgentProgress, LocalModelsState"]
         ProgressHelper["src/shared/progress.ts\ngetAgentProgressSummary(), getAgentProgressHealth(),\nformatDuration(), formatBytes()"]
         CreditHelper["src/shared/credit-error.ts\ndetectOutOfCredit(), getCardCreditError(),\nisCardOutOfCredit(), getCardAction()"]
         ProgressHelper --> Types
@@ -54,7 +54,7 @@ flowchart TD
         Entry["src/server/server.ts\nComposition Root, Startup Recovery & Graceful Shutdown"]
         HTTP["src/server/http/\nroutes.ts, agent-routes.ts, utils.ts, websocket.ts\nREST API + Static Dist + /ws Broadcasts"]
         Store["src/server/store.ts\nAtomic .ideas-board.json Persistence"]
-        Agent["src/server/agent.ts -> src/server/agent/\ntypes, state, run-files, prompt, scheduler,\nexecutor, run-watcher, run-finalizer, recovery"]
+        Agent["src/server/agent.ts -> src/server/agent/\ntypes, state (incl. FIFO waitingQueue), run-files, prompt, scheduler,\nexecutor (maxConcurrentCards & drainQueue), run-watcher, run-finalizer, recovery"]
         AgentRunner["src/server/agent-runner.mjs\nDetached Sidecar Runner (survives server hot reload)\nPersists spec/runner/output.ndjson/stop/exit in .ideas-board-runs/"]
         AgentProgress["src/server/agent-progress.ts -> src/server/agent-progress/\ninvocation (stream-json + --model), text-utils, json-events, parser, tracker"]
         LocalModels["src/server/models.ts -> src/server/models/\nparsers.ts, scanner.ts\nLocal Machine LLM Model Discovery (agy / ollama / llm / opencode)"]
@@ -118,6 +118,10 @@ sequenceDiagram
     else Already running
         API-->>UI: 409 { error, card }
         Note over UI: Re-syncs latest running card state
+    else At maxConcurrentCards limit (default 2)
+        Runner->>Store: enqueue in FIFO waitingQueue + updateCard(queued)
+        API-->>UI: 202 { ok: true, queued: true, card }
+        Note over Runner: Drains automatically via drainQueue() when a slot frees up or PUT /api/config raises limit
     else Agent starts
         Runner->>Tracker: buildAgentInvocation(agentCommand, prompt, agentModel)
         Note over Tracker: Auto-enables --output-format stream-json<br/>and injects selected --model (or -m / ollama run) before -p
@@ -147,6 +151,7 @@ sequenceDiagram
     Runner->>Tracker: finalize(completed / stopped / out_of_credit / error)
     Note over Runner: Non-zero exits inspect raw output tail via detectOutOfCredit()<br/>Quota/429 failures set agentStatus="out_of_credit" + creditError (shows Continue instead of Retry)
     Runner->>Store: updateCardProgress + move column / final comment
+    Runner->>Runner: Release concurrency slot -> drainQueue() starts next FIFO card
     Store-->>UI: WS { type: "state" } (final status & elapsed duration)
 ```
 
@@ -263,6 +268,24 @@ stateDiagram-v2
     PossiblyStuck --> Error: Non-zero exit or spawn error (Retry button)
 ```
 
+## Agent Concurrency Limiter & FIFO Queue
+
+```mermaid
+flowchart LR
+    Trigger["Auto-pickup timer elapsed /<br/>POST /run / POST /resolve-conflict / POST /continue"] --> Validate{"Card valid &<br/>repoPath/cmd OK?"}
+    Validate -- No --> Err["Mark error + comment<br/>(400 on manual API)"]
+    Validate -- Yes --> Check{"runningCards.size <<br/>maxConcurrentCards (default 2)?"}
+    Check -- Yes --> Start["Add to runningCards<br/>Spawn detached runner<br/>Move to In Progress"]
+    Check -- No --> Queue["Enqueue in FIFO waitingQueue<br/>(preserves mode, triggerCommentId & queue order)<br/>Set agentStatus = queued"]
+    Start --> Finish["Run exits / killed /<br/>spawn fails"]
+    Finish --> Release["Remove from runningCards<br/>notifyRunSlotReleased() -> drainQueue()"]
+    Config["PUT /api/config<br/>(raise maxConcurrentCards)"] --> Drain["drainQueue()"]
+    Release --> Drain
+    Drain --> Check
+    Cancel["Cancel Queue / Stop / Move to<br/>ineligible column / Pause pickup"] --> Drop["Remove from waitingQueue<br/>Set agentStatus = idle"]
+    Queue -.-> Cancel
+```
+
 ## LLM Auto-Pickup State Machine
 
 ```mermaid
@@ -330,16 +353,16 @@ sequenceDiagram
     API-->>UI: WS { type: "sync", data: SyncStatus }
 ```
 
-## Testing Architecture (Chalice Approach)
+## Testing Architecture (Testing Trophy)
 
 ```mermaid
 flowchart TB
-    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/out-of-credit.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
-    Bowl["3. Wide Bowl — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{models-api,sync-and-pickup}.test.ts, src/server/agent/{scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
+    Top["4. Top — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/out-of-credit.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, Concurrency Queue, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
     Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/{credit-error,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
-    Base --> Stem --> Bowl --> Rim
+    Base --> Stem --> Body --> Top
 ```
 
 ## Test Coverage Map
@@ -350,8 +373,9 @@ flowchart TB
 | `e2e/out-of-credit.spec.ts` | Playwright real-browser E2E suite for out-of-credit handling — verifies `AGY_ERROR` / quota exhaustion pauses cards with `Out of credit` pill, `.credit-alert` reset hint banner, and **Continue** button (instead of **Retry**), verifies clicking **Continue** calls `POST /api/cards/:id/continue` with continuation prompt and completes to **PR Review**, verifies generic errors still show **Retry**, and verifies backwards-compatible legacy `error` cards with quota logs |
 | `e2e/comment-continue.spec.ts` | Playwright real-browser E2E suite for the post-comment **Continue with comment** action — verifies the button stays hidden for pre-existing comments, appears only directly after user submission, supports dismissing, triggers `POST /api/cards/:id/continue` with `User Comment to Continue From:` prompt & live `Continuing` progress, stays hidden after agent reply, and stays hidden on `Cancelled` or already-running cards |
 | `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
-| `e2e/local-models.spec.ts` | Playwright real-browser E2E suite for local LLM model discovery & selection — verifies scanning available local models via the header **Scan** button, selecting & persisting a model across page reloads, re-scanning inside **Repo Settings** to pick up newly available models, passing `--model <id>` & `IDEAS_BOARD_AGENT_MODEL` when running a card agent, and displaying clear error feedback when scanning an unavailable CLI binary |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
+| `e2e/local-models.spec.ts` | Playwright real-browser E2E suite for local LLM model discovery & selection — verifies scanning available local models via the header **Scan** button, selecting & persisting a model across page reloads, re-scanning inside **Repo Settings** to pick up newly available models, passing `--model <id>` & `IDEAS_BOARD_AGENT_MODEL` when running a card agent, and displaying clear error feedback when scanning an unavailable CLI binary |
+| `e2e/max-concurrent-cards.spec.ts` | Playwright real-browser E2E suite for **Max Concurrent Running Cards** — verifies default `0/2 max` indicator on **In Progress**, updating the limit via **Settings**, queueing excess runs with the `Queued` pill and **Cancel Queue** button, and immediately draining queued cards when the limit is raised in **Settings** |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
 | `src/app/comment-action.test.ts` | `src/app/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
@@ -369,11 +393,13 @@ flowchart TB
 | `src/server/pr-sync/parsers.test.ts` | `src/server/pr-sync/parsers.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts |
 | `src/server/pr-sync.test.ts` | `src/server/pr-sync/engine.ts` — repo batching, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage`, skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync |
 | `src/server/pr-sync/tracker.test.ts` | `src/server/pr-sync/tracker.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle |
+| `src/server/agent/concurrency.test.ts` | `src/shared/types.ts`, `src/server/store.ts`, `src/server/agent/{state,executor,run-finalizer,scheduler}.ts` — `DEFAULT_MAX_CONCURRENT_CARDS` (2), `normalizeMaxConcurrentCards`, FIFO waiting queue ordering, preserving queue position & `resolve_conflict` mode, auto-pickup queueing, dynamic limit raise/lower, queue removal on cancel/stop/column move/pause, and slot release on spawn failure |
 | `src/server/agent/scheduler.test.ts` | `src/server/agent/scheduler.ts` — triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards) |
 | `src/server/agent/executor.test.ts` | `src/server/agent/{executor,run-watcher,run-finalizer}.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard |
 | `src/server/agent/recovery.test.ts` | `src/server/agent/{recovery,run-files}.ts` — stale state reconciliation, detached hot-reload reattachment, mid-restart finalization, kill after reload, and dead `runDir` cleanup |
 | `src/server/agent.test.ts` | `src/server/agent/{prompt,executor}.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment |
+| `src/server/http/concurrency.test.ts` | `src/server/http/routes.ts` — default `maxConcurrentCards: 2`, invalid config normalization, `202 { queued: true }` on `/run`, `/resolve-conflict`, and `/continue` at capacity, preserving `resolve_conflict` & `continue` (`triggerCommentId`) across queueing, and draining queued cards via `PUT /api/config` |
 | `src/server/http/sync-and-pickup.test.ts` | `src/server/http/routes.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume |
 | `src/server/server-hot-reload.test.ts` | `src/server/server.ts` — server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion) |
-| `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WebSocket streaming, Chalice-style repository layout, and production source-file modularity (< 400 lines) guard |
-| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated Chalice documentation integrity suite verifying Chalice layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale pre-Chalice paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |
+| `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WebSocket streaming, modular repository layout, and production source-file modularity (< 400 lines) guard |
+| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated documentation integrity suite verifying Testing Trophy layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale legacy repository paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |

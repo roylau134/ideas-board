@@ -868,7 +868,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
   });
 });
 
-describe('Chalice-style repository filing and modular file sizes', () => {
+describe('Modular repository layout and file sizes', () => {
   it('organizes source code under src/app, src/server, and src/shared with colocated tests', () => {
     const repoRoot = process.cwd();
 

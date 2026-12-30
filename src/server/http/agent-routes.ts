@@ -2,6 +2,7 @@ import type http from 'node:http';
 import { isCardOutOfCredit } from '../../shared/credit-error.js';
 import type { AgentTaskMode, RunMode } from '../../shared/types.js';
 import {
+  isCardQueued,
   isCardRunning,
   runAgentForCard,
   stopAgentForCard,
@@ -48,7 +49,7 @@ function startCardAgentAction(
     runMode: options.runMode,
     triggerCommentId: options.triggerCommentId,
   });
-  if (!isCardRunning(id)) {
+  if (!isCardRunning(id) && !isCardQueued(id)) {
     const cfg = store.getState().config;
     const error =
       validateAgentRepoPath(cfg.repoPath) ??
@@ -60,6 +61,7 @@ function startCardAgentAction(
   sendJson(res, 202, {
     ok: true,
     ...options.responseExtra,
+    queued: !isCardRunning(id),
     card: store.getCard(id),
   });
   return true;

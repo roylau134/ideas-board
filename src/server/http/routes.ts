@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import { DEFAULT_NEW_CARD_COLUMN, isTerminalColumn } from '../../shared/types.js';
 import {
+  drainQueue,
   isAutoPickupPaused,
   pauseAutoPickup,
   resumeAutoPickup,
@@ -188,6 +189,7 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
         } else if (!nextPaused && prevPaused) {
           resumeAutoPickup();
         }
+        drainQueue();
         return sendJson(res, 200, config);
       }
 
