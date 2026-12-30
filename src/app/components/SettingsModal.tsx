@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
-import type { LocalModelsState, RepoConfig } from '../../shared/types';
+import {
+  normalizeMaxConcurrentCards,
+  type LocalModelsState,
+  type RepoConfig,
+} from '../../shared/types';
 import { updateConfigApi } from '../api/boardApi';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 
@@ -27,13 +31,17 @@ export function SettingsModal({
     ...config,
     agentModel: config.agentModel ?? '',
   });
+  const [maxConcurrentInput, setMaxConcurrentInput] = useState(
+    String(normalizeMaxConcurrentCards(config.maxConcurrentCards)),
+  );
 
   const modelOptions = buildModelSelectOptions(localModels, form.agentModel);
   const scanStatus = formatModelScanStatus(localModels, scanningModels, modelActionError);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const result = await updateConfigApi(form);
+    const maxConcurrentCards = normalizeMaxConcurrentCards(maxConcurrentInput);
+    const result = await updateConfigApi({ ...form, maxConcurrentCards });
     if (result.ok) {
       onConfigSaved?.(result.config);
     }
@@ -120,6 +128,17 @@ export function SettingsModal({
               onChange={(e) =>
                 setForm({ ...form, autoPickDelaySec: Number(e.target.value) || 5 })
               }
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="settings-max-concurrent">Max Concurrent Running Cards</label>
+            <input
+              id="settings-max-concurrent"
+              className="input"
+              type="number"
+              min={1}
+              value={maxConcurrentInput}
+              onChange={(e) => setMaxConcurrentInput(e.target.value)}
             />
           </div>
           <div className="field">

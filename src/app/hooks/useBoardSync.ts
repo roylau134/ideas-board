@@ -12,6 +12,7 @@ import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
 import { useBoardWebSocket } from './useBoardWebSocket';
 import {
   AUTO_REFRESH_INTERVAL_MS,
+  DEFAULT_MAX_CONCURRENT_CARDS,
   type BoardState,
   type Card,
   type ColumnId,
@@ -24,7 +25,15 @@ const MIN_REFRESH_PULSE_MS = 350;
 
 export function useBoardSync() {
   const [state, setState] = useState<BoardState>({
-    config: { repoPath: '', repoPrompt: '', agentCommand: 'agy', agentModel: '', autoPickDelaySec: 5, autoPickupPaused: false },
+    config: {
+      repoPath: '',
+      repoPrompt: '',
+      agentCommand: 'agy',
+      agentModel: '',
+      autoPickDelaySec: 5,
+      autoPickupPaused: false,
+      maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
+    },
     cards: [],
   });
   const [connected, setConnected] = useState(false);

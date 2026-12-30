@@ -18,6 +18,21 @@ export interface ColumnDef {
 }
 
 export const DEFAULT_NEW_CARD_COLUMN: ColumnId = 'triage';
+export const DEFAULT_MAX_CONCURRENT_CARDS = 2;
+
+export function normalizeMaxConcurrentCards(value: unknown): number {
+  if (typeof value === 'boolean' || value === null || value === undefined) {
+    return DEFAULT_MAX_CONCURRENT_CARDS;
+  }
+  if (typeof value === 'string' && value.trim() === '') {
+    return DEFAULT_MAX_CONCURRENT_CARDS;
+  }
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return DEFAULT_MAX_CONCURRENT_CARDS;
+  }
+  return Math.max(1, Math.floor(num));
+}
 
 export const AUTO_REFRESH_INTERVAL_MS = 30_000;
 
@@ -118,6 +133,7 @@ export interface RepoConfig {
   agentModel?: string;
   autoPickDelaySec: number;
   autoPickupPaused: boolean;
+  maxConcurrentCards: number;
 }
 
 export interface PickupToggleResponse {

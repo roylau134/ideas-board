@@ -7,6 +7,8 @@ import { BoardCard } from './BoardCard';
 interface BoardColumnProps {
   column: { id: ColumnId; title: string; description: string };
   cards: Card[];
+  runningCount: number;
+  maxConcurrentCards: number;
   nowMs: number;
   pickupDisplay: PickupDisplayState;
   togglingPickup: boolean;
@@ -25,6 +27,8 @@ interface BoardColumnProps {
 export function BoardColumn({
   column,
   cards,
+  runningCount,
+  maxConcurrentCards,
   nowMs,
   pickupDisplay,
   togglingPickup,
@@ -90,7 +94,18 @@ export function BoardColumn({
               {untrackedCount} no PR
             </span>
           )}
-          <span className="column-count">{cards.length}</span>
+          <span
+            className="column-count"
+            title={
+              column.id === 'in_progress'
+                ? `Running agents: ${runningCount} / ${maxConcurrentCards} max`
+                : undefined
+            }
+          >
+            {column.id === 'in_progress'
+              ? `${runningCount}/${maxConcurrentCards} max`
+              : cards.length}
+          </span>
         </span>
       </div>
       <div className="column-body">
