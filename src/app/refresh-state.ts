@@ -33,6 +33,7 @@ export interface RefreshDisplayState {
   phase: RefreshPhase;
   label: string;
   detail: string;
+  actionLabel: string;
   countdownSec: number | null;
   progressPct: number;
   tooltip: string;
@@ -64,15 +65,25 @@ function computeCountdown(
   };
 }
 
-function buildTooltip(input: RefreshDisplayInput, errorSummary: string | null): string {
+function buildTooltip(
+  input: RefreshDisplayInput,
+  errorSummary: string | null,
+  isSyncing: boolean,
+): string {
   const { autoRefreshEnabled, intervalMs, syncStatus, lastUpdatedAt, lastFetchError, locale } = input;
   const lines: string[] = [];
   const intervalSec = Math.max(1, Math.round(intervalMs / 1000));
 
   lines.push(
+    isSyncing
+      ? 'Refreshing board & syncing merged PRs...'
+      : 'Click to refresh board & sync merged PRs now',
+  );
+
+  lines.push(
     autoRefreshEnabled
       ? `Board auto-refresh: Active (every ${intervalSec}s)`
-      : 'Board auto-refresh: Paused (click to resume)',
+      : 'Board auto-refresh: Paused (click play to resume)',
   );
 
   const updatedText = formatClock(lastUpdatedAt, locale);
@@ -130,18 +141,14 @@ export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshD
     connected,
     autoRefreshEnabled,
     isRefreshing,
-    lastUpdatedAt,
     nextRefreshAt,
     nowMs,
     intervalMs,
     syncStatus,
     lastFetchError,
-    locale,
   } = input;
 
   const intervalSec = Math.max(1, Math.round(intervalMs / 1000));
-  const updatedClock = formatClock(lastUpdatedAt, locale);
-  const syncClock = formatClock(syncStatus?.lastCompletedAt ?? null, locale);
 
   const errorSummary =
     syncStatus && syncStatus.errors.length > 0
@@ -155,13 +162,15 @@ export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshD
     intervalMs,
   );
 
-  const tooltip = buildTooltip(input, errorSummary);
+  const isSyncing = Boolean(syncStatus?.inFlight || isRefreshing);
+  const tooltip = buildTooltip(input, errorSummary, isSyncing);
 
-  if (syncStatus?.inFlight || isRefreshing) {
+  if (isSyncing) {
     return {
       phase: 'syncing',
-      label: syncStatus?.inFlight ? 'Syncing PRs...' : 'Refreshing...',
-      detail: updatedClock ? `Last ${updatedClock}` : 'Checking board',
+      label: syncStatus?.inFlight ? 'Syncing...' : 'Refreshing...',
+      detail: '',
+      actionLabel: 'Refreshing board and syncing merged PRs',
       countdownSec: null,
       progressPct: 100,
       tooltip,
@@ -172,8 +181,9 @@ export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshD
   if (!connected && lastFetchError) {
     return {
       phase: 'offline',
-      label: 'Refresh Offline',
-      detail: countdownSec ? `Retry in ${countdownSec}s` : 'Disconnected',
+      label: 'Offline',
+      detail: countdownSec !== null ? `${countdownSec}s` : '',
+      actionLabel: 'Board offline — click to retry refresh',
       countdownSec,
       progressPct,
       tooltip,
@@ -184,8 +194,9 @@ export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshD
   if (!autoRefreshEnabled) {
     return {
       phase: 'paused',
-      label: 'Auto Paused',
-      detail: updatedClock ? `Updated ${updatedClock}` : 'Click to resume',
+      label: 'Paused',
+      detail: '',
+      actionLabel: 'Auto-refresh paused — click to refresh now',
       countdownSec: null,
       progressPct: 0,
       tooltip,
@@ -196,8 +207,9 @@ export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshD
   if (syncStatus?.status === 'error' && errorSummary) {
     return {
       phase: 'error',
-      label: 'PR Sync Error',
-      detail: countdownSec ? `Retry in ${countdownSec}s` : syncClock ?? 'Check gh CLI',
+      label: 'Sync err',
+      detail: countdownSec !== null ? `${countdownSec}s` : '',
+      actionLabel: 'PR sync error — click to retry sync',
       countdownSec,
       progressPct,
       tooltip,
@@ -205,22 +217,11 @@ export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshD
     };
   }
 
-  const label =
-    syncStatus && !syncStatus.enabled ? `Auto ${intervalSec}s · PR Sync Off` : `Auto ${intervalSec}s`;
-
-  const detailParts: string[] = [];
-  if (countdownSec !== null) {
-    detailParts.push(`next ${countdownSec}s`);
-  }
-  const clock = syncClock ?? updatedClock;
-  if (clock) {
-    detailParts.push(clock);
-  }
-
   return {
     phase: 'active',
-    label,
-    detail: detailParts.join(' · ') || 'Active',
+    label: countdownSec !== null ? `${countdownSec}s` : `${intervalSec}s`,
+    detail: syncStatus && !syncStatus.enabled ? 'PR off' : '',
+    actionLabel: 'Refresh board and sync merged PRs now',
     countdownSec,
     progressPct,
     tooltip,
