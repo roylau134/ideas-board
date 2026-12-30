@@ -3,4 +3,5 @@
 @import './styles/board.css';
 @import './styles/card.css';
 @import './styles/modal.css';
+@import './styles/modal-feedback.css';
 @import './styles/progress.css';

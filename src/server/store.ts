@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../shared/types.js';
+import type {
+  BoardState,
+  Card,
+  ColumnId,
+  Comment,
+  LocalModelsState,
+  RepoConfig,
+} from '../shared/types.js';
 import { DEFAULT_NEW_CARD_COLUMN } from '../shared/types.js';
 
 const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
@@ -14,6 +21,7 @@ const DEFAULT_STATE: BoardState = {
     repoPath: '',
     repoPrompt: '',
     agentCommand: 'agy',
+    agentModel: '',
     autoPickDelaySec: 5,
     autoPickupPaused: false,
   },
@@ -38,6 +46,9 @@ class Store {
         return {
           config: { ...DEFAULT_STATE.config, ...(parsed.config ?? {}) },
           cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          ...(parsed.localModels && Array.isArray(parsed.localModels.models)
+            ? { localModels: parsed.localModels }
+            : {}),
         };
       }
     } catch (err) {
@@ -68,6 +79,10 @@ class Store {
     this.state.config = {
       ...this.state.config,
       ...patch,
+      agentModel:
+        typeof patch.agentModel === 'string'
+          ? patch.agentModel.trim()
+          : (this.state.config.agentModel ?? ''),
       autoPickupPaused: Boolean(
         patch.autoPickupPaused !== undefined
           ? patch.autoPickupPaused
@@ -76,6 +91,12 @@ class Store {
     };
     this.save();
     return this.state.config;
+  }
+
+  setLocalModels(localModels: LocalModelsState): LocalModelsState {
+    this.state.localModels = localModels;
+    this.save();
+    return localModels;
   }
 
   getCard(id: string): Card | undefined {

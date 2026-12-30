@@ -25,10 +25,71 @@ function hasFlag(args: string[], names: string[]): boolean {
   );
 }
 
-export function buildAgentInvocation(agentCommand: string, prompt: string): AgentInvocation {
+const DOUBLE_DASH_MODEL_BINS = new Set([
+  'agy',
+  'claude',
+  'codex',
+  'gemini',
+  'opencode',
+  'aider',
+]);
+
+function stripFlagWithValue(args: string[], names: string[]): string[] {
+  const result: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const exactMatch = names.includes(arg);
+    if (exactMatch) {
+      if (i + 1 < args.length) {
+        i += 1;
+      }
+      continue;
+    }
+    if (names.some((name) => arg.startsWith(`${name}=`))) {
+      continue;
+    }
+    result.push(arg);
+  }
+  return result;
+}
+
+function applyModelArgs(bin: string, baseArgs: string[], agentModel?: string): string[] {
+  const model = agentModel?.trim();
+  if (!model) return baseArgs;
+
+  if (DOUBLE_DASH_MODEL_BINS.has(bin)) {
+    const cleaned = stripFlagWithValue(baseArgs, ['--model']);
+    return ['--model', model, ...cleaned];
+  }
+
+  if (bin === 'llm') {
+    const cleaned = stripFlagWithValue(baseArgs, ['-m', '--model']);
+    return ['-m', model, ...cleaned];
+  }
+
+  if (bin === 'ollama') {
+    if (baseArgs.length === 0) {
+      return ['run', model];
+    }
+    if (baseArgs[0] === 'run') {
+      const hasModelPositional = baseArgs.length > 1 && !baseArgs[1].startsWith('-');
+      const rest = hasModelPositional ? baseArgs.slice(2) : baseArgs.slice(1);
+      return ['run', model, ...rest];
+    }
+  }
+
+  return baseArgs;
+}
+
+export function buildAgentInvocation(
+  agentCommand: string,
+  prompt: string,
+  agentModel?: string,
+): AgentInvocation {
   const parts = agentCommand.trim().split(/\s+/).filter(Boolean);
-  const [cmd = '', ...baseArgs] = parts;
+  const [cmd = '', ...rawBaseArgs] = parts;
   const bin = path.basename(cmd).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
+  const baseArgs = applyModelArgs(bin, rawBaseArgs, agentModel);
   const existingFormat = findOutputFormat(baseArgs);
 
   if (bin === 'agy' && hasFlag(baseArgs, ['-p', '--print', '--prompt'])) {

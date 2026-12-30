@@ -107,12 +107,14 @@ export async function runAgentForCard(
     runMode,
     triggerCommentId: options?.triggerCommentId,
   });
-  const invocation = buildAgentInvocation(config.agentCommand, prompt);
+  const selectedModel = config.agentModel?.trim() || '';
+  const invocation = buildAgentInvocation(config.agentCommand, prompt, selectedModel);
   const streamNote = invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';
   const startIcon = runMode === 'continue' ? '▶️' : '🤖';
   const startLabel = getStartActionLabel(mode, runMode);
-  const initialLog = `${startIcon} ${startLabel} in \`${repoPath}\` using \`${config.agentCommand}\`${streamNote}...\n`;
-  const initialActivity = `${startLabel} using ${config.agentCommand.trim()}...`;
+  const modelNote = selectedModel ? ` (model: \`${selectedModel}\`)` : '';
+  const initialLog = `${startIcon} ${startLabel} in \`${repoPath}\` using \`${config.agentCommand}\`${modelNote}${streamNote}...\n`;
+  const initialActivity = `${startLabel} using ${config.agentCommand.trim()}${selectedModel ? ` (${selectedModel})` : ''}...`;
 
   const startedAtMs = Date.now();
   const startedAtIso = new Date(startedAtMs).toISOString();
@@ -158,10 +160,13 @@ export async function runAgentForCard(
     fs.mkdirSync(runDir, { recursive: true });
     writeJsonAtomic(path.join(runDir, 'spec.json'), spec);
 
+    const runnerEnv = selectedModel
+      ? { ...process.env, IDEAS_BOARD_AGENT_MODEL: selectedModel }
+      : process.env;
     const runner = spawn(process.execPath, [RUNNER_SCRIPT_PATH, runDir], {
       cwd: repoPath,
       shell: false,
-      env: process.env,
+      env: runnerEnv,
       detached: true,
       stdio: 'ignore',
     });

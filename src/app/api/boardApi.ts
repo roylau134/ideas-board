@@ -2,7 +2,9 @@ import type {
   BoardState,
   Card,
   ColumnId,
+  LocalModelsState,
   PickupToggleResponse,
+  RepoConfig,
   SyncStatus,
 } from '../../shared/types';
 
@@ -90,4 +92,36 @@ export async function resolveCardConflictApi(
     card: data.card,
     error: res.ok ? undefined : data.error ?? `Failed to start conflict resolution (${res.status}).`,
   };
+}
+
+export async function updateConfigApi(
+  patch: Partial<RepoConfig>,
+): Promise<{ ok: true; config: RepoConfig } | { ok: false; error: string }> {
+  const res = await fetch('/api/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) {
+    return { ok: false, error: `Failed to save settings (${res.status})` };
+  }
+  return { ok: true, config: (await res.json()) as RepoConfig };
+}
+
+export async function scanLocalModelsApi(
+  agentCommand?: string,
+): Promise<
+  | { ok: true; localModels: LocalModelsState; state?: BoardState }
+  | { ok: false; error: string }
+> {
+  const res = await fetch('/api/models/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(agentCommand !== undefined ? { agentCommand } : {}),
+  });
+  if (!res.ok) {
+    return { ok: false, error: `Failed to scan local models (${res.status})` };
+  }
+  const data = (await res.json()) as { localModels: LocalModelsState; state?: BoardState };
+  return { ok: true, localModels: data.localModels, state: data.state };
 }

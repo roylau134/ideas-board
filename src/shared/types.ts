@@ -109,10 +109,25 @@ export interface Card {
   updatedAt: string;
 }
 
+export interface LlmModelOption {
+  id: string;
+  label: string;
+  source?: string;
+}
+
+export interface LocalModelsState {
+  models: LlmModelOption[];
+  scannedAt: string | null;
+  source?: string;
+  command?: string;
+  error?: string;
+}
+
 export interface RepoConfig {
   repoPath: string;
   repoPrompt: string;
   agentCommand: string;
+  agentModel?: string;
   autoPickDelaySec: number;
   autoPickupPaused: boolean;
 }
@@ -167,4 +182,5 @@ export interface BoardState {
   config: RepoConfig;
   cards: Card[];
   syncStatus?: SyncStatus;
+  localModels?: LocalModelsState;
 }
