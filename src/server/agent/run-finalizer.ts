@@ -110,9 +110,11 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       const doneMessage =
         mode === 'resolve_conflict'
           ? `✅ Merge conflicts resolved (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.${resolvedPrUrl ? ` (${resolvedPrUrl})` : ''}`
-          : resolvedPrUrl
-            ? `✅ Agent finished (exit 0) in ${elapsedLabel}. PR ready for review: ${resolvedPrUrl}`
-            : `✅ Agent finished (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`;
+          : mode === 'continue'
+            ? `✅ Continued work from comment (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.${resolvedPrUrl ? ` (${resolvedPrUrl})` : ''}`
+            : resolvedPrUrl
+              ? `✅ Agent finished (exit 0) in ${elapsedLabel}. PR ready for review: ${resolvedPrUrl}`
+              : `✅ Agent finished (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`;
       store.addComment(cardId, 'agent', doneMessage);
       notifyCardReadyForReview(cardId);
     }

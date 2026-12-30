@@ -40,7 +40,6 @@ export function CardModal({
   onSyncStatusUpdated,
   onClose,
 }: CardModalProps) {
-  const [commentText, setCommentText] = useState('');
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [checkingPrStatus, setCheckingPrStatus] = useState(false);
@@ -196,17 +195,6 @@ export function CardModal({
     }
   }
 
-  async function addComment(e: React.FormEvent) {
-    e.preventDefault();
-    if (!commentText.trim()) return;
-    await fetch(`/api/cards/${card.id}/comments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: commentText }),
-    });
-    setCommentText('');
-  }
-
   async function runPrimaryAction() {
     setActionError(null);
     setResolveTriggeredInSession(false);
@@ -360,12 +348,11 @@ export function CardModal({
           )}
 
           <CardCommentsSection
-            comments={card.comments}
+            card={card}
             now={now}
             commentsRef={commentsRef}
-            commentText={commentText}
-            onChangeCommentText={setCommentText}
-            onSubmitComment={addComment}
+            onCardUpdated={onCardUpdated}
+            onActionError={setActionError}
           />
         </div>
 

@@ -1,4 +1,5 @@
 import type http from 'node:http';
+import { isCardOutOfCredit } from '../../shared/credit-error.js';
 import {
   DEFAULT_NEW_CARD_COLUMN,
   isTerminalColumn,
@@ -152,6 +153,7 @@ function startCardAgentAction(
   options: {
     mode?: AgentTaskMode;
     runMode?: RunMode;
+    triggerCommentId?: string;
     cancelledError: string;
     fallbackError: string;
     responseExtra?: Record<string, unknown>;
@@ -177,7 +179,11 @@ function startCardAgentAction(
     });
     return true;
   }
-  void runAgentForCard(id, { mode: options.mode, runMode: options.runMode });
+  void runAgentForCard(id, {
+    mode: options.mode,
+    runMode: options.runMode,
+    triggerCommentId: options.triggerCommentId,
+  });
   if (!isCardRunning(id)) {
     const cfg = store.getState().config;
     const error =
@@ -195,27 +201,17 @@ function startCardAgentAction(
   return true;
 }
 
-function handleAgentActionRoutes(
+async function handleAgentActionRoutes(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
-): boolean {
+): Promise<boolean> {
   const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
   if (runMatch && req.method === 'POST') {
     return startCardAgentAction(res, runMatch[1], {
       runMode: 'run',
       cancelledError: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
       fallbackError: 'Failed to start agent',
-    });
-  }
-
-  const continueMatch = pathname.match(/^\/api\/cards\/([^/]+)\/continue$/);
-  if (continueMatch && req.method === 'POST') {
-    return startCardAgentAction(res, continueMatch[1], {
-      runMode: 'continue',
-      cancelledError: 'Cannot continue agent on a cancelled card. Move it out of Cancelled first.',
-      fallbackError: 'Failed to continue agent',
-      responseExtra: { runMode: 'continue' },
     });
   }
 
@@ -241,6 +237,71 @@ function handleAgentActionRoutes(
       fallbackError: 'Failed to start conflict resolution',
       responseExtra: { mode: 'resolve_conflict' },
     });
+  }
+
+  const continueMatch = pathname.match(/^\/api\/cards\/([^/]+)\/continue$/);
+  if (continueMatch && req.method === 'POST') {
+    const id = continueMatch[1];
+    const existing = store.getCard(id);
+    if (!existing) {
+      sendJson(res, 404, { error: 'Card not found' });
+      return true;
+    }
+    if (existing.column === 'cancelled') {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Cannot continue work on a cancelled card. Move it out of Cancelled first.',
+        card: existing,
+      });
+      return true;
+    }
+    const body = await readBody(req);
+    if (body.commentId !== undefined) {
+      if (typeof body.commentId !== 'string' || !body.commentId.trim()) {
+        sendJson(res, 400, { error: 'commentId is required' });
+        return true;
+      }
+      const commentId = body.commentId.trim();
+      const comment = existing.comments.find((c) => c.id === commentId);
+      if (!comment) {
+        sendJson(res, 404, { error: 'Comment not found' });
+        return true;
+      }
+      if (comment.author !== 'user') {
+        sendJson(res, 400, { error: 'Only user comments can trigger continue' });
+        return true;
+      }
+      return startCardAgentAction(res, id, {
+        mode: 'continue',
+        runMode: 'run',
+        triggerCommentId: comment.id,
+        cancelledError:
+          'Cannot continue work on a cancelled card. Move it out of Cancelled first.',
+        fallbackError: 'Failed to continue work from comment',
+        responseExtra: { mode: 'continue', commentId: comment.id },
+      });
+    }
+
+    if (isCardRunning(id)) {
+      sendJson(res, 409, {
+        error: 'Agent is already running for this card',
+        card: existing,
+      });
+      return true;
+    }
+
+    if (isCardOutOfCredit(existing)) {
+      return startCardAgentAction(res, id, {
+        runMode: 'continue',
+        cancelledError:
+          'Cannot continue agent on a cancelled card. Move it out of Cancelled first.',
+        fallbackError: 'Failed to continue agent',
+        responseExtra: { runMode: 'continue' },
+      });
+    }
+
+    sendJson(res, 400, { error: 'commentId is required' });
+    return true;
   }
 
   return false;
@@ -312,7 +373,7 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
         return;
       }
 
-      if (handleAgentActionRoutes(req, res, pathname)) {
+      if (await handleAgentActionRoutes(req, res, pathname)) {
         return;
       }
 

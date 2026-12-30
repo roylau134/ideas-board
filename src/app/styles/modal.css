@@ -197,6 +197,67 @@
   margin-bottom: 4px;
 }
 
+.comment-form {
+  display: flex;
+  gap: 8px;
+}
+
+.comment-continue-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.comment-continue-label {
+  font-size: 0.78rem;
+  color: #bfdbfe;
+}
+
+.comment-continue-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.comment-continue-bar .btn-continue {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  font-size: 0.76rem;
+  padding: 4px 9px;
+}
+
+.comment-continue-bar .btn-continue:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.comment-continue-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.comment-continue-dismiss:hover {
+  border-color: var(--border);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
 .modal-footer {
   padding: 12px 18px;
   border-top: 1px solid var(--border);

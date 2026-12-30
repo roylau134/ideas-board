@@ -20,6 +20,8 @@ export function getStartActionLabel(mode: AgentTaskMode, runMode: RunMode = 'run
     switch (mode) {
       case 'resolve_conflict':
         return 'Continuing conflict resolution';
+      case 'continue':
+        return 'Continuing work from comment';
       case 'update':
         return 'Continuing PR update';
       case 'implement':
@@ -29,6 +31,8 @@ export function getStartActionLabel(mode: AgentTaskMode, runMode: RunMode = 'run
   switch (mode) {
     case 'resolve_conflict':
       return 'Resolving merge conflicts';
+    case 'continue':
+      return 'Continuing work from comment';
     case 'update':
       return 'Updating PR';
     case 'implement':
@@ -41,6 +45,8 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
     switch (mode) {
       case 'resolve_conflict':
         return 'Instruction: The previous conflict-resolution run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue resolving the merge conflicts from where the previous run stopped without redoing completed work. Run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
+      case 'continue':
+        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue addressing the user comment from where the previous run stopped without redoing completed work. Update and push to the branch/PR, output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR is ready for review.';
       case 'update':
         return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue applying the requested updates from where the previous run stopped without redoing completed work. Push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
       case 'implement':
@@ -50,6 +56,8 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   switch (mode) {
     case 'resolve_conflict':
       return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
+    case 'continue':
+      return 'Instruction: Continue working on this task by addressing the user comment above. If a branch or PR already exists for this task, update and push to that existing branch/PR; otherwise implement on a new branch and prepare/open a PR. Output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR is ready for review.';
     case 'update':
       return 'Instruction: Apply the requested updates to the existing PR/branch, push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
     case 'implement':
@@ -57,17 +65,38 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   }
 }
 
+export interface BuildPromptOptions {
+  runMode?: RunMode;
+  triggerCommentId?: string;
+}
+
 export function buildPrompt(
   card: Card,
   repoPrompt: string,
   explicitMode?: AgentTaskMode,
-  runMode: RunMode = 'run',
+  runModeOrOptions: RunMode | BuildPromptOptions = 'run',
 ): string {
+  const runMode: RunMode =
+    typeof runModeOrOptions === 'string'
+      ? runModeOrOptions
+      : (runModeOrOptions.runMode ?? 'run');
+  const triggerCommentId =
+    typeof runModeOrOptions === 'string' ? undefined : runModeOrOptions.triggerCommentId;
   const mode = resolveAgentTaskMode(card, explicitMode, runMode);
   const prUrl = card.prUrl?.trim() || extractPrUrl(card);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
     .join('\n');
+
+  let triggerCommentText = '';
+  if (mode === 'continue') {
+    const triggerComment = triggerCommentId
+      ? card.comments.find((c) => c.id === triggerCommentId && c.author === 'user')
+      : [...card.comments].reverse().find((c) => c.author === 'user');
+    if (triggerComment) {
+      triggerCommentText = `User Comment to Continue From:\n${triggerComment.text}`;
+    }
+  }
 
   return [
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
@@ -75,6 +104,7 @@ export function buildPrompt(
     card.description ? `Task Description:\n${card.description}` : '',
     prUrl ? `PR URL: ${prUrl}` : '',
     commentsText ? `Comment History:\n${commentsText}` : '',
+    triggerCommentText,
     getInstruction(mode, runMode),
   ]
     .filter(Boolean)

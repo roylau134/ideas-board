@@ -45,6 +45,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 describe('resolve conflict UI state helpers', () => {
   it('formats agent task mode labels cleanly', () => {
     assert.equal(getAgentTaskModeLabel('resolve_conflict'), 'Resolve Conflict');
+    assert.equal(getAgentTaskModeLabel('continue'), 'Continue');
     assert.equal(getAgentTaskModeLabel('update'), 'Update PR');
     assert.equal(getAgentTaskModeLabel('implement'), 'Implement');
   });

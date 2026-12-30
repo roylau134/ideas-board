@@ -267,7 +267,7 @@ describe('out-of-credit handling and continue flow', () => {
     });
   });
 
-  it('builds distinct continuation prompts for implement, update, and resolve_conflict modes', () => {
+  it('builds distinct continuation prompts for implement, update, resolve_conflict, and continue modes', () => {
     const card = createTestCard('todo');
     const runPrompt = buildPrompt(card, 'repo ctx', undefined, 'run');
     const continuePrompt = buildPrompt(card, 'repo ctx', undefined, 'continue');
@@ -283,6 +283,10 @@ describe('out-of-credit handling and continue flow', () => {
 
     const conflictPrompt = buildPrompt(card, 'repo ctx', 'resolve_conflict', 'continue');
     assert.match(conflictPrompt, /continue resolving the merge conflicts/i);
+
+    const commentResumePrompt = buildPrompt(card, 'repo ctx', 'continue', 'continue');
+    assert.match(commentResumePrompt, /ran out of credit\/quota/);
+    assert.match(commentResumePrompt, /continue addressing the user comment/i);
 
     // Preserves prior resolve_conflict task mode when continuing an in_progress card
     assert.equal(
@@ -338,7 +342,7 @@ describe('out-of-credit handling and continue flow', () => {
       `console.error(${JSON.stringify(agyErrorLine)});\nprocess.exit(3);\n`,
       'utf8',
     );
-    const promptCapturePath = path.join(tempDir, 'captured-continue-prompt.txt');
+    const promptCapturePath = path.join(tempDir, 'captured-credit-continue-prompt.txt');
     const continueScript = path.join(tempDir, 'continue-pass.mjs');
     fs.writeFileSync(
       continueScript,
@@ -408,6 +412,108 @@ describe('out-of-credit handling and continue flow', () => {
     assert.equal(updated?.agentStatus, 'idle');
     assert.equal(updated?.column, 'pr_review');
     assert.equal(updated?.creditError, undefined);
+  });
+});
+
+describe('continue from user comment mode', () => {
+  beforeEach(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+      store.deleteCard(id);
+    }
+    store.updateConfig({
+      repoPath: tempDir,
+      repoPrompt: 'Cover changes with tests',
+      agentCommand: 'node -e process.exit(0)',
+      autoPickDelaySec: 5,
+    });
+  });
+
+  after(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+    }
+  });
+
+  it('resolves continue task mode explicitly regardless of column', () => {
+    assert.equal(resolveAgentTaskMode({ column: 'pr_review' }, 'continue'), 'continue');
+    assert.equal(resolveAgentTaskMode({ column: 'triage' }, 'continue'), 'continue');
+    assert.equal(resolveAgentTaskMode({ column: 'todo' }, 'continue'), 'continue');
+    assert.equal(resolveAgentTaskMode({ column: 'request_ai_update' }, 'continue'), 'continue');
+  });
+
+  it('builds a continue prompt highlighting the specified user comment', () => {
+    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/21');
+    const firstUser = store.addComment(card.id, 'user', 'Initial feedback')!;
+    const agentNote = store.addComment(card.id, 'agent', 'Agent note')!;
+    const secondUser = store.addComment(card.id, 'user', 'Add a small Continue button')!;
+
+    const latestCard = store.getCard(card.id)!;
+    const targetedPrompt = buildPrompt(latestCard, 'Cover changes with tests', 'continue', {
+      triggerCommentId: firstUser.id,
+    });
+    assert.match(targetedPrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/21/);
+    assert.match(targetedPrompt, /User Comment to Continue From:\nInitial feedback/);
+    assert.match(targetedPrompt, /Continue working on this task by addressing the user comment above/);
+
+    // Falls back to latest user comment when triggerCommentId is omitted
+    const fallbackPrompt = buildPrompt(latestCard, '', 'continue');
+    assert.match(fallbackPrompt, /User Comment to Continue From:\nAdd a small Continue button/);
+
+    // Does not treat an agent comment ID as a user trigger comment
+    const agentIdPrompt = buildPrompt(latestCard, '', 'continue', {
+      triggerCommentId: agentNote.id,
+    });
+    assert.doesNotMatch(agentIdPrompt, /User Comment to Continue From:/);
+    assert.equal(secondUser.author, 'user');
+  });
+
+  it('runs continue mode with triggerCommentId, passes prompt to agent, and returns to pr_review', async () => {
+    const promptOutFile = path.join(tempDir, 'captured-comment-continue-prompt.txt');
+    const captureScript = path.join(tempDir, 'capture-continue-agent.mjs');
+    fs.writeFileSync(
+      captureScript,
+      `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(promptOutFile)}, process.argv.at(-1) ?? ''); process.exit(0);`,
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${captureScript}`, autoPickDelaySec: 60 });
+
+    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/35');
+    const userComment = store.addComment(
+      card.id,
+      'user',
+      'Please also add keyboard accessibility to the modal',
+    )!;
+
+    const transitions: string[] = [];
+    const unsubscribe = store.subscribe((state) => {
+      const updated = state.cards.find((c) => c.id === card.id);
+      if (updated && transitions.at(-1) !== updated.column) {
+        transitions.push(updated.column);
+      }
+    });
+
+    await runAgentForCard(card.id, {
+      mode: 'continue',
+      triggerCommentId: userComment.id,
+      heartbeatIntervalMs: 0,
+    });
+    unsubscribe();
+
+    assert.deepEqual(transitions, ['in_progress', 'pr_review']);
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.agentStatus, 'idle');
+    assert.equal(updated?.agentProgress?.mode, 'continue');
+    assert.equal(updated?.agentProgress?.phase, 'completed');
+    assert.ok(updated?.comments.some((c) => c.text.includes('Continuing work from comment')));
+    assert.match(updated?.comments.at(-1)?.text ?? '', /Continued work from comment \(exit 0\)/);
+
+    const capturedPrompt = fs.readFileSync(promptOutFile, 'utf8');
+    assert.match(
+      capturedPrompt,
+      /User Comment to Continue From:\nPlease also add keyboard accessibility to the modal/,
+    );
+    assert.match(capturedPrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/35/);
   });
 });
 

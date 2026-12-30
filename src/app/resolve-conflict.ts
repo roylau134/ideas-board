@@ -43,6 +43,8 @@ export function getAgentTaskModeLabel(mode: AgentTaskMode): string {
   switch (mode) {
     case 'resolve_conflict':
       return 'Resolve Conflict';
+    case 'continue':
+      return 'Continue';
     case 'update':
       return 'Update PR';
     case 'implement':
@@ -76,7 +78,11 @@ export function getCardStatusBadge(
 
   if (card.agentStatus === 'running') {
     const label =
-      card.agentProgress?.mode === 'update' ? 'Updating PR' : 'Running';
+      card.agentProgress?.mode === 'update'
+        ? 'Updating PR'
+        : card.agentProgress?.mode === 'continue'
+          ? 'Continuing'
+          : 'Running';
     return {
       label,
       variant: 'running',
