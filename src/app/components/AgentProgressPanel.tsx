@@ -22,13 +22,17 @@ export function AgentProgressPanel({
       ? agentStatus === 'running'
         ? 'Resolving Merge Conflicts'
         : 'Last Conflict Resolution'
-      : progress.mode === 'update'
+      : progress.mode === 'continue'
         ? agentStatus === 'running'
-          ? 'Updating Pull Request'
-          : 'Last PR Update'
-        : agentStatus === 'running'
-          ? 'Live Agent Progress'
-          : 'Last Agent Run';
+          ? 'Continuing from Comment'
+          : 'Last Comment Continuation'
+        : progress.mode === 'update'
+          ? agentStatus === 'running'
+            ? 'Updating Pull Request'
+            : 'Last PR Update'
+          : agentStatus === 'running'
+            ? 'Live Agent Progress'
+            : 'Last Agent Run';
 
   return (
     <div className={`progress-panel progress-panel-${summary.health}`}>

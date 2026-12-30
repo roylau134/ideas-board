@@ -135,11 +135,11 @@ async function handleCardMutationRoutes(
   return false;
 }
 
-function handleAgentActionRoutes(
+async function handleAgentActionRoutes(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
-): boolean {
+): Promise<boolean> {
   const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
   if (runMatch && req.method === 'POST') {
     const id = runMatch[1];
@@ -230,6 +230,63 @@ function handleAgentActionRoutes(
     return true;
   }
 
+  const continueMatch = pathname.match(/^\/api\/cards\/([^/]+)\/continue$/);
+  if (continueMatch && req.method === 'POST') {
+    const id = continueMatch[1];
+    const existing = store.getCard(id);
+    if (!existing) {
+      sendJson(res, 404, { error: 'Card not found' });
+      return true;
+    }
+    if (existing.column === 'cancelled') {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Cannot continue work on a cancelled card. Move it out of Cancelled first.',
+        card: existing,
+      });
+      return true;
+    }
+    const body = await readBody(req);
+    if (typeof body.commentId !== 'string' || !body.commentId.trim()) {
+      sendJson(res, 400, { error: 'commentId is required' });
+      return true;
+    }
+    const commentId = body.commentId.trim();
+    const comment = existing.comments.find((c) => c.id === commentId);
+    if (!comment) {
+      sendJson(res, 404, { error: 'Comment not found' });
+      return true;
+    }
+    if (comment.author !== 'user') {
+      sendJson(res, 400, { error: 'Only user comments can trigger continue' });
+      return true;
+    }
+    if (isCardRunning(id)) {
+      sendJson(res, 409, {
+        error: 'Agent is already running for this card',
+        card: existing,
+      });
+      return true;
+    }
+    void runAgentForCard(id, { mode: 'continue', triggerCommentId: comment.id });
+    if (!isCardRunning(id)) {
+      const cfg = store.getState().config;
+      const error =
+        validateAgentRepoPath(cfg.repoPath) ??
+        validateAgentCommand(cfg.agentCommand) ??
+        'Failed to continue work from comment';
+      sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
+      return true;
+    }
+    sendJson(res, 202, {
+      ok: true,
+      mode: 'continue',
+      commentId: comment.id,
+      card: store.getCard(id),
+    });
+    return true;
+  }
+
   return false;
 }
 
@@ -299,7 +356,7 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
         return;
       }
 
-      if (handleAgentActionRoutes(req, res, pathname)) {
+      if (await handleAgentActionRoutes(req, res, pathname)) {
         return;
       }
 
