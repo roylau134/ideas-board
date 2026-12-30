@@ -13,7 +13,7 @@ flowchart TD
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
         Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards & Local Model Scan), CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
-        Styles["src/app/index.css -> src/app/styles/\nbase.css, header.css, board.css, card.css, modal.css, progress.css"]
+        Styles["src/app/index.css -> src/app/styles/\nbase.css, header.css, board.css, card.css, modal.css, modal-feedback.css, progress.css"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
         PickupHelper["src/app/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]
@@ -36,19 +36,23 @@ flowchart TD
         ResolveHelper --> PrStatusHelper
     end
 
-    subgraph Shared["Shared Domain & Progress Helpers (src/shared/)"]
-        Types["src/shared/types.ts\nBoardState, Card, ColumnId, isTerminalColumn(),\nDEFAULT_MAX_CONCURRENT_CARDS, normalizeMaxConcurrentCards(),\nSyncStatus, AgentProgress, LocalModelsState"]
+    subgraph Shared["Shared Domain, Credit & Progress Helpers (src/shared/)"]
+        Types["src/shared/types.ts\nBoardState, Card, ColumnId, AgentStatus (incl. out_of_credit),\nCreditErrorInfo, RunMode, isTerminalColumn(),\nDEFAULT_MAX_CONCURRENT_CARDS, normalizeMaxConcurrentCards(),\nSyncStatus, AgentProgress, LocalModelsState"]
         ProgressHelper["src/shared/progress.ts\ngetAgentProgressSummary(), getAgentProgressHealth(),\nformatDuration(), formatBytes()"]
+        CreditHelper["src/shared/credit-error.ts\ndetectOutOfCredit(), getCardCreditError(),\nisCardOutOfCredit(), getCardAction()"]
         ProgressHelper --> Types
+        CreditHelper --> Types
     end
 
     Components --> ProgressHelper
+    Components --> CreditHelper
     Hook --> Types
     ResolveHelper --> ProgressHelper
+    ResolveHelper --> CreditHelper
 
     subgraph Server["Local Node Server (src/server/)"]
         Entry["src/server/server.ts\nComposition Root, Startup Recovery & Graceful Shutdown"]
-        HTTP["src/server/http/\nroutes.ts, utils.ts, websocket.ts\nREST API + Static Dist + /ws Broadcasts"]
+        HTTP["src/server/http/\nroutes.ts, agent-routes.ts, utils.ts, websocket.ts\nREST API + Static Dist + /ws Broadcasts"]
         Store["src/server/store.ts\nAtomic .ideas-board.json Persistence"]
         Agent["src/server/agent.ts -> src/server/agent/\ntypes, state (incl. FIFO waitingQueue), run-files, prompt, scheduler,\nexecutor (maxConcurrentCards & drainQueue), run-watcher, run-finalizer, recovery"]
         AgentRunner["src/server/agent-runner.mjs\nDetached Sidecar Runner (survives server hot reload)\nPersists spec/runner/output.ndjson/stop/exit in .ideas-board-runs/"]
@@ -76,6 +80,7 @@ flowchart TD
     end
 
     Agent --> ProgressHelper
+    Agent --> CreditHelper
     AgentProgress --> ProgressHelper
     Store --> Types
 
@@ -104,8 +109,8 @@ sequenceDiagram
     participant CLI as Agent CLI (agy / claude / custom)
     participant Store as Store (src/server/store.ts)
 
-    UI->>API: POST /api/cards/:id/run, /resolve-conflict, or /continue (or auto-pickup)
-    API->>Runner: runAgentForCard(cardId, { mode })
+    UI->>API: POST /api/cards/:id/run, /continue (out-of-credit or comment), or /resolve-conflict (or auto-pickup)
+    API->>Runner: runAgentForCard(cardId, { mode, runMode, triggerCommentId })
     alt Invalid repoPath or empty agentCommand
         Runner->>Store: updateCard(error) + add error comment
         API-->>UI: 400 { ok: false, error, card }
@@ -143,7 +148,8 @@ sequenceDiagram
     end
 
     CLI-->>Runner: exit.json (exitCode / signal / spawnError)
-    Runner->>Tracker: finalize(completed / stopped / error)
+    Runner->>Tracker: finalize(completed / stopped / out_of_credit / error)
+    Note over Runner: Non-zero exits inspect raw output tail via detectOutOfCredit()<br/>Quota/429 failures set agentStatus="out_of_credit" + creditError (shows Continue instead of Retry)
     Runner->>Store: updateCardProgress + move column / final comment
     Runner->>Runner: Release concurrency slot -> drainQueue() starts next FIFO card
     Store-->>UI: WS { type: "state" } (final status & elapsed duration)
@@ -253,9 +259,13 @@ stateDiagram-v2
     Active --> Stopped: User kills agent / card moved to Done or Cancelled
     Quiet --> Stopped: User kills agent / card moved to Done or Cancelled
     PossiblyStuck --> Stopped: User kills agent / card moved to Done or Cancelled
-    Active --> Error: Non-zero exit or spawn error
-    Quiet --> Error: Non-zero exit or spawn error
-    PossiblyStuck --> Error: Non-zero exit or spawn error
+    Active --> OutOfCredit: Non-zero exit with quota/credit exhaustion (Continue button)
+    Quiet --> OutOfCredit: Non-zero exit with quota/credit exhaustion (Continue button)
+    PossiblyStuck --> OutOfCredit: Non-zero exit with quota/credit exhaustion (Continue button)
+    OutOfCredit --> Active: User clicks Continue (POST /api/cards/:id/continue)
+    Active --> Error: Non-zero exit or spawn error (Retry button)
+    Quiet --> Error: Non-zero exit or spawn error (Retry button)
+    PossiblyStuck --> Error: Non-zero exit or spawn error (Retry button)
 ```
 
 ## Agent Concurrency Limiter & FIFO Queue
@@ -347,9 +357,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart TB
-    Top["4. Top — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Top["4. Top — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/out-of-credit.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
     Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, Concurrency Queue, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/{credit-error,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Body --> Top
@@ -360,6 +370,7 @@ flowchart TB
 | Test Suite | Covered Components & Flows |
 | --- | --- |
 | `e2e/auto-update-refresh.spec.ts` | Playwright real-browser E2E suite for the compact merged RHS auto-update & refresh control — verifies RHS placement (removed from LHS with no duplicate standalone `Refresh` button), compact size, 30s default countdown & tooltip, manual click triggering `/api/sync` (moving merged PRs to **Done**), and pause/resume toggle behavior |
+| `e2e/out-of-credit.spec.ts` | Playwright real-browser E2E suite for out-of-credit handling — verifies `AGY_ERROR` / quota exhaustion pauses cards with `Out of credit` pill, `.credit-alert` reset hint banner, and **Continue** button (instead of **Retry**), verifies clicking **Continue** calls `POST /api/cards/:id/continue` with continuation prompt and completes to **PR Review**, verifies generic errors still show **Retry**, and verifies backwards-compatible legacy `error` cards with quota logs |
 | `e2e/comment-continue.spec.ts` | Playwright real-browser E2E suite for the post-comment **Continue with comment** action — verifies the button stays hidden for pre-existing comments, appears only directly after user submission, supports dismissing, triggers `POST /api/cards/:id/continue` with `User Comment to Continue From:` prompt & live `Continuing` progress, stays hidden after agent reply, and stays hidden on `Cancelled` or already-running cards |
 | `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
@@ -374,6 +385,7 @@ flowchart TB
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `src/app/model-state.test.ts` | `src/app/model-state.ts` — dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`) |
 | `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
+| `src/shared/credit-error.test.ts` | `src/shared/credit-error.ts` — `detectOutOfCredit` (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError`, `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS` |
 | `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text |
 | `src/server/agent-progress.test.ts` | `src/server/agent-progress/*` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation (`tracker.ts`) |
 | `src/server/models.test.ts` | `src/server/models/*` — `parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`, configured binary scanning, error reporting, and multi-CLI fallback probing |

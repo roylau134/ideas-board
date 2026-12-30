@@ -1,7 +1,12 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizeMaxConcurrentCards, type AgentTaskMode, type Card } from '../../shared/types.js';
+import {
+  normalizeMaxConcurrentCards,
+  type AgentTaskMode,
+  type Card,
+  type RunMode,
+} from '../../shared/types.js';
 import { buildAgentInvocation } from '../agent-progress/invocation.js';
 import { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
@@ -101,7 +106,12 @@ export function stopAgentForCard(
 
 export async function runAgentForCard(
   cardId: string,
-  options?: { mode?: AgentTaskMode; triggerCommentId?: string; heartbeatIntervalMs?: number },
+  options?: {
+    mode?: AgentTaskMode;
+    runMode?: RunMode;
+    triggerCommentId?: string;
+    heartbeatIntervalMs?: number;
+  },
 ): Promise<void> {
   if (runningCards.has(cardId)) return;
 
@@ -116,7 +126,7 @@ export async function runAgentForCard(
   const repoPathError = validateAgentRepoPath(repoPath);
   if (repoPathError) {
     cancelScheduledCard(cardId);
-    store.updateCard(cardId, { agentStatus: 'error' });
+    store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
     store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
     return;
   }
@@ -124,7 +134,7 @@ export async function runAgentForCard(
   const commandError = validateAgentCommand(config.agentCommand);
   if (commandError) {
     cancelScheduledCard(cardId);
-    store.updateCard(cardId, { agentStatus: 'error' });
+    store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
     store.addComment(cardId, 'agent', `❌ ${commandError}`);
     return;
   }
@@ -145,16 +155,20 @@ export async function runAgentForCard(
 
   cancelScheduledCard(cardId);
   runningCards.add(cardId);
-  const mode = resolveAgentTaskMode(card, options?.mode);
+  const runMode: RunMode = options?.runMode ?? 'run';
+  const mode = resolveAgentTaskMode(card, options?.mode, runMode);
   const prompt = buildPrompt(card, config.repoPrompt, mode, {
+    runMode,
     triggerCommentId: options?.triggerCommentId,
   });
   const selectedModel = config.agentModel?.trim() || '';
   const invocation = buildAgentInvocation(config.agentCommand, prompt, selectedModel);
   const streamNote = invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';
+  const startIcon = runMode === 'continue' ? '▶️' : '🤖';
+  const startLabel = getStartActionLabel(mode, runMode);
   const modelNote = selectedModel ? ` (model: \`${selectedModel}\`)` : '';
-  const initialLog = `🤖 ${getStartActionLabel(mode)} in \`${repoPath}\` using \`${config.agentCommand}\`${modelNote}${streamNote}...\n`;
-  const initialActivity = `${getStartActionLabel(mode)} using ${config.agentCommand.trim()}${selectedModel ? ` (${selectedModel})` : ''}...`;
+  const initialLog = `${startIcon} ${startLabel} in \`${repoPath}\` using \`${config.agentCommand}\`${modelNote}${streamNote}...\n`;
+  const initialActivity = `${startLabel} using ${config.agentCommand.trim()}${selectedModel ? ` (${selectedModel})` : ''}...`;
 
   const startedAtMs = Date.now();
   const startedAtIso = new Date(startedAtMs).toISOString();
@@ -174,6 +188,7 @@ export async function runAgentForCard(
   store.updateCard(cardId, {
     column: 'in_progress',
     agentStatus: 'running',
+    creditError: undefined,
     agentProgress: tracker.getSnapshot(),
   });
 
@@ -224,7 +239,7 @@ export async function runAgentForCard(
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
-      store.updateCard(cardId, { agentStatus: 'error' });
+      store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
       store.addComment(
         cardId,
         'agent',

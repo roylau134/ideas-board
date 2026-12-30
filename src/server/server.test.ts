@@ -593,8 +593,134 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.match(finalCard.comments[0]?.text ?? '', /🔧 edit_file: src\/App\.tsx/);
   });
 
+  it('pauses on quota error and resumes via POST /api/cards/:id/continue with 404/400/409 guards', async () => {
+    const missingRes = await fetch(`${baseUrl}/api/cards/card_missing/continue`, {
+      method: 'POST',
+    });
+    assert.equal(missingRes.status, 404);
+
+    const quotaScript = path.join(tempDir, 'api-quota-fail.mjs');
+    fs.writeFileSync(
+      quotaScript,
+      [
+        `console.error('error: Individual quota reached. Resets in 3h15m.');`,
+        `console.error('AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 3h15m.","status":"RESOURCE_EXHAUSTED","error_code":429}');`,
+        `process.exit(3);`,
+      ].join('\n'),
+      'utf8',
+    );
+    const continuePromptFile = path.join(tempDir, 'api-credit-continue-prompt.txt');
+    const continueScript = path.join(tempDir, 'api-continue-ok.mjs');
+    fs.writeFileSync(
+      continueScript,
+      [
+        `import fs from 'node:fs';`,
+        `fs.writeFileSync(${JSON.stringify(continuePromptFile)}, process.argv.at(-1) ?? '', 'utf8');`,
+        `setTimeout(() => process.exit(0), 250);`,
+      ].join('\n'),
+      'utf8',
+    );
+
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `node ${quotaScript}`,
+        autoPickDelaySec: 60,
+        autoPickupPaused: true,
+      }),
+    });
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Quota paused card', column: 'todo' }),
+    });
+    const created = (await createRes.json()) as { id: string };
+
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+
+    const pausedDeadline = Date.now() + 5000;
+    let pausedCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < pausedDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      pausedCard = s.cards.find((c) => c.id === created.id);
+      if (pausedCard?.agentStatus === 'out_of_credit') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(pausedCard?.agentStatus, 'out_of_credit');
+    assert.equal(pausedCard?.creditError?.resetHint, 'Resets in 3h15m.');
+    assert.equal(pausedCard?.column, 'in_progress');
+
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `node ${continueScript}`,
+        autoPickDelaySec: 60,
+        autoPickupPaused: true,
+      }),
+    });
+
+    const continueRes = await fetch(`${baseUrl}/api/cards/${created.id}/continue`, {
+      method: 'POST',
+    });
+    assert.equal(continueRes.status, 202);
+    const continueBody = (await continueRes.json()) as {
+      ok: boolean;
+      runMode: string;
+      card: BoardState['cards'][number];
+    };
+    assert.equal(continueBody.ok, true);
+    assert.equal(continueBody.runMode, 'continue');
+    assert.equal(continueBody.card.agentStatus, 'running');
+    assert.equal(continueBody.card.creditError, undefined);
+
+    const dupRes = await fetch(`${baseUrl}/api/cards/${created.id}/continue`, {
+      method: 'POST',
+    });
+    assert.equal(dupRes.status, 409);
+
+    const doneDeadline = Date.now() + 5000;
+    let doneCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < doneDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      doneCard = s.cards.find((c) => c.id === created.id);
+      if (doneCard?.column === 'pr_review' && doneCard.agentStatus === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(doneCard?.column, 'pr_review');
+    assert.equal(doneCard?.agentStatus, 'idle');
+    assert.equal(doneCard?.creditError, undefined);
+    assert.match(fs.readFileSync(continuePromptFile, 'utf8'), /ran out of credit\/quota/);
+
+    // Cancelled cards reject /continue with 400
+    const cancelCreateRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Cancelled continue guard', column: 'cancelled' }),
+    });
+    const cancelledCard = (await cancelCreateRes.json()) as { id: string };
+    const continueCancelledRes = await fetch(
+      `${baseUrl}/api/cards/${cancelledCard.id}/continue`,
+      { method: 'POST' },
+    );
+    assert.equal(continueCancelledRes.status, 400);
+    const continueCancelledBody = (await continueCancelledRes.json()) as {
+      ok: boolean;
+      error: string;
+    };
+    assert.equal(continueCancelledBody.ok, false);
+    assert.match(continueCancelledBody.error, /cancelled/i);
+  });
+
   it('validates and triggers continue work from a direct user comment via POST /api/cards/:id/continue', async () => {
-    const promptOutFile = path.join(tempDir, 'api-continue-prompt.txt');
+    const promptOutFile = path.join(tempDir, 'api-comment-continue-prompt.txt');
     const slowContinueScript = path.join(tempDir, 'slow-continue.mjs');
     fs.writeFileSync(
       slowContinueScript,
@@ -609,6 +735,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         repoPath: tempDir,
         agentCommand: `node ${slowContinueScript}`,
         autoPickDelaySec: 60,
+        autoPickupPaused: false,
       }),
     });
 
@@ -651,7 +778,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(createRes.status, 201);
     const card = (await createRes.json()) as { id: string };
 
-    // 400 when commentId is missing
+    // 400 when commentId is missing on a non-out-of-credit card
     const missingBodyRes = await fetch(`${baseUrl}/api/cards/${card.id}/continue`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -3,16 +3,11 @@ import { DEFAULT_NEW_CARD_COLUMN, isTerminalColumn } from '../../shared/types.js
 import {
   drainQueue,
   isAutoPickupPaused,
-  isCardQueued,
-  isCardRunning,
   pauseAutoPickup,
   resumeAutoPickup,
-  runAgentForCard,
   scheduleCardIfEligible,
   setAutoPickupPaused,
   stopAgentForCard,
-  validateAgentCommand,
-  validateAgentRepoPath,
 } from '../agent.js';
 import {
   extractExplicitPrUrl,
@@ -22,6 +17,7 @@ import {
 } from '../pr-sync.js';
 import { scanAndStoreLocalModels } from '../models.js';
 import { store } from '../store.js';
+import { handleAgentActionRoutes } from './agent-routes.js';
 import { readBody, sendJson, serveStaticFrontend } from './utils.js';
 
 export interface RouteContext {
@@ -67,10 +63,16 @@ async function handleCardMutationRoutes(
       }
       if (body.column === 'done') {
         stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
+        if (card.agentStatus === 'out_of_credit') {
+          store.updateCard(card.id, { agentStatus: 'idle', creditError: undefined });
+        }
       } else if (body.column === 'cancelled') {
         stopAgentForCard(card.id, {
           reason: 'Agent stopped because card was moved to Cancelled.',
         });
+        if (card.agentStatus === 'out_of_credit') {
+          store.updateCard(card.id, { agentStatus: 'idle', creditError: undefined });
+        }
       } else if (body.column) {
         scheduleCardIfEligible(card.id);
       }
@@ -131,146 +133,6 @@ async function handleCardMutationRoutes(
       card: store.getCard(id),
       syncStatus: syncTracker.getStatus(store),
       state: ctx.getBoardStatePayload(),
-    });
-    return true;
-  }
-
-  return false;
-}
-
-function dispatchCardAgentRun(
-  res: http.ServerResponse,
-  id: string,
-  options: {
-    mode?: 'resolve_conflict' | 'continue';
-    triggerCommentId?: string;
-    fallbackError: string;
-    extraPayload?: Record<string, unknown>;
-  },
-): void {
-  const existing = store.getCard(id);
-  if (isCardRunning(id)) {
-    sendJson(res, 409, { error: 'Agent is already running for this card', card: existing });
-    return;
-  }
-  void runAgentForCard(
-    id,
-    options.mode ? { mode: options.mode, triggerCommentId: options.triggerCommentId } : undefined,
-  );
-  if (!isCardRunning(id) && !isCardQueued(id)) {
-    const cfg = store.getState().config;
-    const error =
-      validateAgentRepoPath(cfg.repoPath) ??
-      validateAgentCommand(cfg.agentCommand) ??
-      options.fallbackError;
-    sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
-    return;
-  }
-  sendJson(res, 202, {
-    ok: true,
-    ...options.extraPayload,
-    queued: !isCardRunning(id),
-    card: store.getCard(id),
-  });
-}
-
-async function handleAgentActionRoutes(
-  req: http.IncomingMessage,
-  res: http.ServerResponse,
-  pathname: string,
-): Promise<boolean> {
-  const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
-  if (runMatch && req.method === 'POST') {
-    const id = runMatch[1];
-    const existing = store.getCard(id);
-    if (!existing) {
-      sendJson(res, 404, { error: 'Card not found' });
-      return true;
-    }
-    if (existing.column === 'cancelled') {
-      sendJson(res, 400, {
-        ok: false,
-        error: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
-        card: existing,
-      });
-      return true;
-    }
-    dispatchCardAgentRun(res, id, { fallbackError: 'Failed to start agent' });
-    return true;
-  }
-
-  const stopMatch = pathname.match(/^\/api\/cards\/([^/]+)\/stop$/);
-  if (stopMatch && req.method === 'POST') {
-    const id = stopMatch[1];
-    if (!store.getCard(id)) {
-      sendJson(res, 404, { error: 'Card not found' });
-      return true;
-    }
-    const stopped = stopAgentForCard(id);
-    sendJson(res, 200, { ok: true, stopped });
-    return true;
-  }
-
-  const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
-  if (resolveConflictMatch && req.method === 'POST') {
-    const id = resolveConflictMatch[1];
-    const existing = store.getCard(id);
-    if (!existing) {
-      sendJson(res, 404, { error: 'Card not found' });
-      return true;
-    }
-    if (existing.column === 'cancelled') {
-      sendJson(res, 400, {
-        ok: false,
-        error: 'Cannot resolve conflicts on a cancelled card. Move it out of Cancelled first.',
-        card: existing,
-      });
-      return true;
-    }
-    dispatchCardAgentRun(res, id, {
-      mode: 'resolve_conflict',
-      fallbackError: 'Failed to start conflict resolution',
-      extraPayload: { mode: 'resolve_conflict' },
-    });
-    return true;
-  }
-
-  const continueMatch = pathname.match(/^\/api\/cards\/([^/]+)\/continue$/);
-  if (continueMatch && req.method === 'POST') {
-    const id = continueMatch[1];
-    const existing = store.getCard(id);
-    if (!existing) {
-      sendJson(res, 404, { error: 'Card not found' });
-      return true;
-    }
-    if (existing.column === 'cancelled') {
-      sendJson(res, 400, {
-        ok: false,
-        error: 'Cannot continue work on a cancelled card. Move it out of Cancelled first.',
-        card: existing,
-      });
-      return true;
-    }
-    const body = await readBody(req);
-    if (typeof body.commentId !== 'string' || !body.commentId.trim()) {
-      sendJson(res, 400, { error: 'commentId is required' });
-      return true;
-    }
-    const commentId = body.commentId.trim();
-    const comment = existing.comments.find((c) => c.id === commentId);
-    if (!comment) {
-      sendJson(res, 404, { error: 'Comment not found' });
-      return true;
-    }
-    if (comment.author !== 'user') {
-      sendJson(res, 400, { error: 'Only user comments can trigger continue' });
-      return true;
-    }
-    dispatchCardAgentRun(res, id, {
-      mode: 'continue',
-      triggerCommentId: comment.id,
-      fallbackError: 'Failed to continue work from comment',
-      extraPayload: { mode: 'continue', commentId: comment.id },
     });
     return true;
   }

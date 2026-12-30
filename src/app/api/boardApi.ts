@@ -57,6 +57,27 @@ export async function stopCardAgentApi(cardId: string): Promise<void> {
   await fetch(`/api/cards/${cardId}/stop`, { method: 'POST' });
 }
 
+export async function triggerCardAgentApi(
+  cardId: string,
+  endpoint: 'run' | 'continue',
+): Promise<{ ok: boolean; error?: string; card?: Card }> {
+  const res = await fetch(`/api/cards/${cardId}/${endpoint}`, { method: 'POST' });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    card?: Card;
+  };
+  const fallback =
+    endpoint === 'continue'
+      ? `Failed to continue agent (${res.status}).`
+      : `Failed to start agent (${res.status}).`;
+  return {
+    ok: res.ok,
+    card: data.card,
+    error: res.ok ? undefined : data.error ?? fallback,
+  };
+}
+
 export async function resolveCardConflictApi(
   cardId: string,
 ): Promise<{ ok: boolean; error?: string; card?: Card }> {

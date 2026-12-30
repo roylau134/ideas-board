@@ -248,6 +248,173 @@ describe('resolve conflict helpers and runner', () => {
   });
 });
 
+describe('out-of-credit handling and continue flow', () => {
+  const quotaErrorLine =
+    'error: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 10h17m59s.';
+  const agyErrorLine =
+    'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 10h17m59s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"test-id"}';
+
+  beforeEach(() => {
+    for (const id of createdCardIds.splice(0)) {
+      stopAgentForCard(id);
+      store.deleteCard(id);
+    }
+    store.updateConfig({
+      repoPath: tempDir,
+      repoPrompt: 'Always run tests',
+      agentCommand: 'node -e process.exit(0)',
+      autoPickDelaySec: 5,
+    });
+  });
+
+  it('builds distinct continuation prompts for implement, update, resolve_conflict, and continue modes', () => {
+    const card = createTestCard('todo');
+    const runPrompt = buildPrompt(card, 'repo ctx', undefined, 'run');
+    const continuePrompt = buildPrompt(card, 'repo ctx', undefined, 'continue');
+
+    assert.match(runPrompt, /Implement this task on a branch/);
+    assert.doesNotMatch(runPrompt, /ran out of credit/);
+    assert.match(continuePrompt, /ran out of credit\/quota/);
+    assert.match(continuePrompt, /continue from where the previous run stopped/i);
+
+    const updateCard = store.updateCard(card.id, { column: 'request_ai_update' })!;
+    const continueUpdatePrompt = buildPrompt(updateCard, 'repo ctx', undefined, 'continue');
+    assert.match(continueUpdatePrompt, /continue applying the requested updates/i);
+
+    const conflictPrompt = buildPrompt(card, 'repo ctx', 'resolve_conflict', 'continue');
+    assert.match(conflictPrompt, /continue resolving the merge conflicts/i);
+
+    const commentResumePrompt = buildPrompt(card, 'repo ctx', 'continue', 'continue');
+    assert.match(commentResumePrompt, /ran out of credit\/quota/);
+    assert.match(commentResumePrompt, /continue addressing the user comment/i);
+
+    // Preserves prior resolve_conflict task mode when continuing an in_progress card
+    assert.equal(
+      resolveAgentTaskMode(
+        {
+          column: 'in_progress',
+          agentProgress: {
+            mode: 'resolve_conflict',
+            command: 'agy -p',
+            streamFormat: 'text',
+            startedAt: '2026-12-28T00:00:00.000Z',
+            lastActivityAt: '2026-12-28T00:00:01.000Z',
+            lastHeartbeatAt: '2026-12-28T00:00:01.000Z',
+            phase: 'out_of_credit',
+            currentActivity: 'Paused',
+            eventCount: 1,
+            outputBytes: 10,
+            recentSteps: [],
+          },
+        },
+        undefined,
+        'continue',
+      ),
+      'resolve_conflict',
+    );
+  });
+
+  it('marks card out_of_credit with resetHint when agent exits non-zero due to quota error', async () => {
+    const scriptPath = path.join(tempDir, 'quota-fail.mjs');
+    fs.writeFileSync(
+      scriptPath,
+      `console.error(${JSON.stringify(quotaErrorLine)});\nconsole.error(${JSON.stringify(agyErrorLine)});\nprocess.exit(3);\n`,
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${scriptPath}` });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.agentStatus, 'out_of_credit');
+    assert.equal(updated?.agentProgress?.phase, 'out_of_credit');
+    assert.equal(updated?.creditError?.resetHint, 'Resets in 10h17m59s.');
+    assert.match(updated?.creditError?.message ?? '', /RESOURCE_EXHAUSTED/);
+    assert.match(updated?.comments.at(-1)?.text ?? '', /Click \*\*Continue\*\*/);
+    assert.doesNotMatch(updated?.comments.at(-1)?.text ?? '', /and retry\./);
+  });
+
+  it('clears creditError, preserves resolve_conflict mode, and passes continuation prompt on continue', async () => {
+    const quotaScript = path.join(tempDir, 'quota-conflict.mjs');
+    fs.writeFileSync(
+      quotaScript,
+      `console.error(${JSON.stringify(agyErrorLine)});\nprocess.exit(3);\n`,
+      'utf8',
+    );
+    const promptCapturePath = path.join(tempDir, 'captured-credit-continue-prompt.txt');
+    const continueScript = path.join(tempDir, 'continue-pass.mjs');
+    fs.writeFileSync(
+      continueScript,
+      `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(promptCapturePath)}, process.argv.at(-1) ?? ''); process.exit(0);\n`,
+      'utf8',
+    );
+
+    store.updateConfig({ agentCommand: `node ${quotaScript}` });
+    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    await runAgentForCard(card.id, { mode: 'resolve_conflict' });
+    assert.equal(store.getCard(card.id)?.agentStatus, 'out_of_credit');
+    assert.equal(store.getCard(card.id)?.agentProgress?.mode, 'resolve_conflict');
+
+    store.updateConfig({ agentCommand: `node ${continueScript}` });
+    await runAgentForCard(card.id, { runMode: 'continue' });
+
+    const resumed = store.getCard(card.id);
+    assert.equal(resumed?.agentStatus, 'idle');
+    assert.equal(resumed?.column, 'pr_review');
+    assert.equal(resumed?.creditError, undefined);
+    assert.match(
+      resumed?.comments.map((c) => c.text).join('\n') ?? '',
+      /▶️ Continuing conflict resolution/,
+    );
+    const capturedPrompt = fs.readFileSync(promptCapturePath, 'utf8');
+    assert.match(capturedPrompt, /ran out of credit\/quota/);
+    assert.match(capturedPrompt, /continue resolving the merge conflicts/i);
+  });
+
+  it('transitions from out_of_credit to regular error and clears creditError on generic failure', async () => {
+    const quotaScript = path.join(tempDir, 'quota-then-err-1.mjs');
+    fs.writeFileSync(
+      quotaScript,
+      `console.error(${JSON.stringify(agyErrorLine)});\nprocess.exit(3);\n`,
+      'utf8',
+    );
+    const genericErrScript = path.join(tempDir, 'quota-then-err-2.mjs');
+    fs.writeFileSync(genericErrScript, 'console.error("build failed"); process.exit(1);\n', 'utf8');
+
+    store.updateConfig({ agentCommand: `node ${quotaScript}` });
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+    assert.equal(store.getCard(card.id)?.agentStatus, 'out_of_credit');
+
+    store.updateConfig({ agentCommand: `node ${genericErrScript}` });
+    await runAgentForCard(card.id, { runMode: 'continue' });
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.agentStatus, 'error');
+    assert.equal(updated?.creditError, undefined);
+    assert.match(updated?.comments.at(-1)?.text ?? '', /and retry\./);
+  });
+
+  it('never marks exit-0 runs as out_of_credit even if output mentions RESOURCE_EXHAUSTED', async () => {
+    const okScript = path.join(tempDir, 'exit0-mention-quota.mjs');
+    fs.writeFileSync(
+      okScript,
+      `console.log(${JSON.stringify(agyErrorLine)});\nprocess.exit(0);\n`,
+      'utf8',
+    );
+    store.updateConfig({ agentCommand: `node ${okScript}` });
+
+    const card = createTestCard('todo');
+    await runAgentForCard(card.id);
+
+    const updated = store.getCard(card.id);
+    assert.equal(updated?.agentStatus, 'idle');
+    assert.equal(updated?.column, 'pr_review');
+    assert.equal(updated?.creditError, undefined);
+  });
+});
+
 describe('continue from user comment mode', () => {
   beforeEach(() => {
     for (const id of createdCardIds.splice(0)) {
@@ -302,7 +469,7 @@ describe('continue from user comment mode', () => {
   });
 
   it('runs continue mode with triggerCommentId, passes prompt to agent, and returns to pr_review', async () => {
-    const promptOutFile = path.join(tempDir, 'captured-continue-prompt.txt');
+    const promptOutFile = path.join(tempDir, 'captured-comment-continue-prompt.txt');
     const captureScript = path.join(tempDir, 'capture-continue-agent.mjs');
     fs.writeFileSync(
       captureScript,

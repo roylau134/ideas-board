@@ -1,3 +1,4 @@
+import { detectOutOfCredit } from '../../shared/credit-error.js';
 import { formatDuration } from '../../shared/progress.js';
 import { isTerminalColumn } from '../../shared/types.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
@@ -49,6 +50,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
     );
     store.updateCard(cardId, {
       agentStatus: 'idle',
+      creditError: undefined,
       ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
     });
     store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
@@ -61,7 +63,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       tracker.getCommentText(),
       tracker.getSnapshot(),
     );
-    store.updateCard(cardId, { agentStatus: 'error' });
+    store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
     store.addComment(
       cardId,
       'agent',
@@ -85,7 +87,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
-      store.updateCard(cardId, { agentStatus: 'error' });
+      store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
       store.addComment(
         cardId,
         'agent',
@@ -103,6 +105,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       store.updateCard(cardId, {
         column: nextColumn,
         agentStatus: 'idle',
+        creditError: undefined,
         ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
       });
       const doneMessage =
@@ -123,24 +126,55 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         : exitMeta.signal
           ? `signal ${exitMeta.signal}`
           : 'unknown status';
-    tracker.finalize('error', `Exited with ${exitDesc} after ${elapsedLabel}`, finishedDate);
     const resolvedPrUrl =
       tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
-    store.updateCardProgress(
-      cardId,
-      spec.progressCommentId,
-      tracker.getCommentText(),
-      tracker.getSnapshot(),
-    );
-    store.updateCard(cardId, {
-      agentStatus: 'error',
-      ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
-    });
-    store.addComment(
-      cardId,
-      'agent',
-      `⚠️ Agent exited with ${exitDesc} after ${elapsedLabel}. Review the output above and retry.`,
-    );
+    const creditError = detectOutOfCredit(tracker.getRawOutputTail());
+
+    if (creditError) {
+      const resetSuffix = creditError.resetHint ? ` (${creditError.resetHint})` : '';
+      tracker.finalize(
+        'out_of_credit',
+        `Paused — out of credit${resetSuffix} after ${elapsedLabel}`,
+        finishedDate,
+      );
+      store.updateCardProgress(
+        cardId,
+        spec.progressCommentId,
+        tracker.getCommentText(),
+        tracker.getSnapshot(),
+      );
+      store.updateCard(cardId, {
+        agentStatus: 'out_of_credit',
+        creditError: {
+          ...creditError,
+          detectedAt: finishedDate.toISOString(),
+        },
+        ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+      });
+      store.addComment(
+        cardId,
+        'agent',
+        `⏸️ Agent paused: ran out of credit / quota reached${resetSuffix}. Click **Continue** once credits are available to resume.`,
+      );
+    } else {
+      tracker.finalize('error', `Exited with ${exitDesc} after ${elapsedLabel}`, finishedDate);
+      store.updateCardProgress(
+        cardId,
+        spec.progressCommentId,
+        tracker.getCommentText(),
+        tracker.getSnapshot(),
+      );
+      store.updateCard(cardId, {
+        agentStatus: 'error',
+        creditError: undefined,
+        ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
+      });
+      store.addComment(
+        cardId,
+        'agent',
+        `⚠️ Agent exited with ${exitDesc} after ${elapsedLabel}. Review the output above and retry.`,
+      );
+    }
   }
 
   removeRunDirSafe(runDir);

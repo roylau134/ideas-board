@@ -92,5 +92,14 @@ describe('progress formatting and health helpers', () => {
     );
     assert.equal(stopped.health, 'stopped');
     assert.equal(stopped.healthLabel, 'Stopped');
+
+    const outOfCredit = getAgentProgressSummary(
+      { ...base, phase: 'out_of_credit', finishedAt: new Date(startMs + 35_000).toISOString() },
+      'out_of_credit',
+      startMs + 90_000,
+    );
+    assert.equal(outOfCredit.health, 'out_of_credit');
+    assert.equal(outOfCredit.healthLabel, 'Out of credit');
+    assert.equal(outOfCredit.phaseLabel, 'Out of credit');
   });
 });

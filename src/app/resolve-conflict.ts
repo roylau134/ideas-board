@@ -1,3 +1,4 @@
+import { isCardOutOfCredit } from '../shared/credit-error.js';
 import { getAgentProgressSummary } from '../shared/progress.js';
 import { hasPrConflict } from './refresh-state.js';
 import {
@@ -34,7 +35,7 @@ export interface ResolveConflictFeedbackState {
 
 export interface CardStatusBadge {
   label: string;
-  variant: 'running' | 'resolving' | 'queued' | 'error';
+  variant: 'running' | 'resolving' | 'queued' | 'out_of_credit' | 'error';
   spinning: boolean;
 }
 
@@ -61,7 +62,8 @@ export function isResolvingConflict(
 }
 
 export function getCardStatusBadge(
-  card: Pick<Card, 'agentStatus' | 'agentProgress'>,
+  card: Pick<Card, 'agentStatus' | 'agentProgress'> &
+    Partial<Pick<Card, 'creditError' | 'comments' | 'updatedAt'>>,
   options?: { resolvingStarting?: boolean },
 ): CardStatusBadge | null {
   if (options?.resolvingStarting || isResolvingConflict(card)) {
@@ -92,6 +94,21 @@ export function getCardStatusBadge(
     return {
       label: 'Queued',
       variant: 'queued',
+      spinning: false,
+    };
+  }
+
+  if (
+    isCardOutOfCredit({
+      agentStatus: card.agentStatus,
+      creditError: card.creditError,
+      comments: card.comments ?? [],
+      updatedAt: card.updatedAt ?? '',
+    })
+  ) {
+    return {
+      label: 'Out of credit',
+      variant: 'out_of_credit',
       spinning: false,
     };
   }
@@ -292,6 +309,12 @@ export function getResolveConflictFeedbackState(input: {
         title: 'Conflict resolution stopped',
         detail: card.agentProgress.currentActivity || 'Stopped before completion.',
       };
+    }
+    if (
+      card.agentStatus === 'out_of_credit' ||
+      card.agentProgress.phase === 'out_of_credit'
+    ) {
+      return null;
     }
     if (card.agentProgress.phase === 'error' || card.agentStatus === 'error') {
       return {

@@ -13,6 +13,7 @@ export type AgentProgressDisplayHealth =
   | AgentProgressHealth
   | 'done'
   | 'stopped'
+  | 'out_of_credit'
   | 'error';
 
 export interface AgentProgressSummary {
@@ -73,6 +74,8 @@ export function getPhaseLabel(phase: AgentProgressPhase): string {
       return 'Completed';
     case 'stopped':
       return 'Stopped';
+    case 'out_of_credit':
+      return 'Out of credit';
     case 'error':
       return 'Error';
   }
@@ -150,6 +153,9 @@ export function getAgentProgressSummary(
   if (progress.phase === 'stopped') {
     health = 'stopped';
     healthLabel = 'Stopped';
+  } else if (agentStatus === 'out_of_credit' || progress.phase === 'out_of_credit') {
+    health = 'out_of_credit';
+    healthLabel = 'Out of credit';
   } else if (agentStatus === 'error' || progress.phase === 'error') {
     health = 'error';
     healthLabel = 'Failed';
