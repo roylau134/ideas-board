@@ -10,6 +10,7 @@ import {
 import { createRequestHandler } from './http/routes.js';
 import { attachWebSocketServer } from './http/websocket.js';
 import { createSyncScheduler, syncTracker } from './pr-sync.js';
+import { scanAndStoreLocalModels } from './models.js';
 import { store } from './store.js';
 
 const PORT = Number(process.env.PORT ?? 4173);
@@ -33,6 +34,12 @@ const syncIntervalMs =
   process.env.IDEAS_BOARD_SYNC_INTERVAL_MS !== undefined
     ? Number(process.env.IDEAS_BOARD_SYNC_INTERVAL_MS)
     : AUTO_REFRESH_INTERVAL_MS;
+
+const autoScanModels =
+  process.env.IDEAS_BOARD_AUTO_SCAN_MODELS !== undefined
+    ? process.env.IDEAS_BOARD_AUTO_SCAN_MODELS !== '0' &&
+      process.env.IDEAS_BOARD_AUTO_SCAN_MODELS !== 'false'
+    : Number.isFinite(syncIntervalMs) && syncIntervalMs > 0;
 
 setOnCardReadyForReview((cardId) => {
   if (Number.isFinite(syncIntervalMs) && syncIntervalMs > 0) {
@@ -96,4 +103,9 @@ process.on('SIGINT', handleGracefulShutdown);
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`IDEAS.md board running at http://127.0.0.1:${PORT}`);
+  if (autoScanModels && !store.getState().localModels?.scannedAt) {
+    void scanAndStoreLocalModels().catch((err) => {
+      console.error('Background local model scan failed:', err);
+    });
+  }
 });
