@@ -1,5 +1,10 @@
 import type http from 'node:http';
-import { DEFAULT_NEW_CARD_COLUMN, isTerminalColumn } from '../../shared/types.js';
+import {
+  DEFAULT_NEW_CARD_COLUMN,
+  isTerminalColumn,
+  type AgentTaskMode,
+  type RunMode,
+} from '../../shared/types.js';
 import {
   isAutoPickupPaused,
   isCardRunning,
@@ -64,10 +69,16 @@ async function handleCardMutationRoutes(
       }
       if (body.column === 'done') {
         stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
+        if (card.agentStatus === 'out_of_credit') {
+          store.updateCard(card.id, { agentStatus: 'idle', creditError: undefined });
+        }
       } else if (body.column === 'cancelled') {
         stopAgentForCard(card.id, {
           reason: 'Agent stopped because card was moved to Cancelled.',
         });
+        if (card.agentStatus === 'out_of_credit') {
+          store.updateCard(card.id, { agentStatus: 'idle', creditError: undefined });
+        }
       } else if (body.column) {
         scheduleCardIfEligible(card.id);
       }
@@ -135,6 +146,55 @@ async function handleCardMutationRoutes(
   return false;
 }
 
+function startCardAgentAction(
+  res: http.ServerResponse,
+  id: string,
+  options: {
+    mode?: AgentTaskMode;
+    runMode?: RunMode;
+    cancelledError: string;
+    fallbackError: string;
+    responseExtra?: Record<string, unknown>;
+  },
+): true {
+  const existing = store.getCard(id);
+  if (!existing) {
+    sendJson(res, 404, { error: 'Card not found' });
+    return true;
+  }
+  if (existing.column === 'cancelled') {
+    sendJson(res, 400, {
+      ok: false,
+      error: options.cancelledError,
+      card: existing,
+    });
+    return true;
+  }
+  if (isCardRunning(id)) {
+    sendJson(res, 409, {
+      error: 'Agent is already running for this card',
+      card: existing,
+    });
+    return true;
+  }
+  void runAgentForCard(id, { mode: options.mode, runMode: options.runMode });
+  if (!isCardRunning(id)) {
+    const cfg = store.getState().config;
+    const error =
+      validateAgentRepoPath(cfg.repoPath) ??
+      validateAgentCommand(cfg.agentCommand) ??
+      options.fallbackError;
+    sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
+    return true;
+  }
+  sendJson(res, 202, {
+    ok: true,
+    ...options.responseExtra,
+    card: store.getCard(id),
+  });
+  return true;
+}
+
 function handleAgentActionRoutes(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -142,39 +202,21 @@ function handleAgentActionRoutes(
 ): boolean {
   const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
   if (runMatch && req.method === 'POST') {
-    const id = runMatch[1];
-    const existing = store.getCard(id);
-    if (!existing) {
-      sendJson(res, 404, { error: 'Card not found' });
-      return true;
-    }
-    if (existing.column === 'cancelled') {
-      sendJson(res, 400, {
-        ok: false,
-        error: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
-        card: existing,
-      });
-      return true;
-    }
-    if (isCardRunning(id)) {
-      sendJson(res, 409, {
-        error: 'Agent is already running for this card',
-        card: existing,
-      });
-      return true;
-    }
-    void runAgentForCard(id);
-    if (!isCardRunning(id)) {
-      const cfg = store.getState().config;
-      const error =
-        validateAgentRepoPath(cfg.repoPath) ??
-        validateAgentCommand(cfg.agentCommand) ??
-        'Failed to start agent';
-      sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
-      return true;
-    }
-    sendJson(res, 202, { ok: true, card: store.getCard(id) });
-    return true;
+    return startCardAgentAction(res, runMatch[1], {
+      runMode: 'run',
+      cancelledError: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
+      fallbackError: 'Failed to start agent',
+    });
+  }
+
+  const continueMatch = pathname.match(/^\/api\/cards\/([^/]+)\/continue$/);
+  if (continueMatch && req.method === 'POST') {
+    return startCardAgentAction(res, continueMatch[1], {
+      runMode: 'continue',
+      cancelledError: 'Cannot continue agent on a cancelled card. Move it out of Cancelled first.',
+      fallbackError: 'Failed to continue agent',
+      responseExtra: { runMode: 'continue' },
+    });
   }
 
   const stopMatch = pathname.match(/^\/api\/cards\/([^/]+)\/stop$/);
@@ -191,43 +233,14 @@ function handleAgentActionRoutes(
 
   const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
   if (resolveConflictMatch && req.method === 'POST') {
-    const id = resolveConflictMatch[1];
-    const existing = store.getCard(id);
-    if (!existing) {
-      sendJson(res, 404, { error: 'Card not found' });
-      return true;
-    }
-    if (existing.column === 'cancelled') {
-      sendJson(res, 400, {
-        ok: false,
-        error: 'Cannot resolve conflicts on a cancelled card. Move it out of Cancelled first.',
-        card: existing,
-      });
-      return true;
-    }
-    if (isCardRunning(id)) {
-      sendJson(res, 409, {
-        error: 'Agent is already running for this card',
-        card: existing,
-      });
-      return true;
-    }
-    void runAgentForCard(id, { mode: 'resolve_conflict' });
-    if (!isCardRunning(id)) {
-      const cfg = store.getState().config;
-      const error =
-        validateAgentRepoPath(cfg.repoPath) ??
-        validateAgentCommand(cfg.agentCommand) ??
-        'Failed to start conflict resolution';
-      sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
-      return true;
-    }
-    sendJson(res, 202, {
-      ok: true,
+    return startCardAgentAction(res, resolveConflictMatch[1], {
       mode: 'resolve_conflict',
-      card: store.getCard(id),
+      runMode: 'run',
+      cancelledError:
+        'Cannot resolve conflicts on a cancelled card. Move it out of Cancelled first.',
+      fallbackError: 'Failed to start conflict resolution',
+      responseExtra: { mode: 'resolve_conflict' },
     });
-    return true;
   }
 
   return false;

@@ -104,7 +104,14 @@ class Store {
     patch: Partial<
       Pick<
         Card,
-        'title' | 'description' | 'column' | 'prUrl' | 'prStatus' | 'agentStatus' | 'agentProgress'
+        | 'title'
+        | 'description'
+        | 'column'
+        | 'prUrl'
+        | 'prStatus'
+        | 'agentStatus'
+        | 'creditError'
+        | 'agentProgress'
       >
     >,
   ): Card | undefined {
@@ -122,6 +129,9 @@ class Store {
     }
     if ('prStatus' in patch && !patch.prStatus) {
       delete card.prStatus;
+    }
+    if ('creditError' in patch && !patch.creditError) {
+      delete card.creditError;
     }
     this.save();
     return card;

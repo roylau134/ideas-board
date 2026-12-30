@@ -46,6 +46,7 @@ export type AgentProgressPhase =
   | 'running'
   | 'completed'
   | 'stopped'
+  | 'out_of_credit'
   | 'error';
 
 export type AgentProgressHealth = 'active' | 'quiet' | 'possibly_stuck';
@@ -83,6 +84,16 @@ export interface CardPrStatus {
   checkedAt: string;
 }
 
+export type AgentStatus = 'idle' | 'queued' | 'running' | 'error' | 'out_of_credit';
+
+export type RunMode = 'run' | 'continue';
+
+export interface CreditErrorInfo {
+  message: string;
+  resetHint?: string;
+  detectedAt: string;
+}
+
 export interface Card {
   id: string;
   title: string;
@@ -90,7 +101,8 @@ export interface Card {
   column: ColumnId;
   prUrl?: string;
   prStatus?: CardPrStatus;
-  agentStatus: 'idle' | 'queued' | 'running' | 'error';
+  agentStatus: AgentStatus;
+  creditError?: CreditErrorInfo;
   agentProgress?: AgentProgress;
   comments: Comment[];
   createdAt: string;

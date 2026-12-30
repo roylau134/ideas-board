@@ -5,6 +5,7 @@ import { formatClock, parseProgressLine } from './parser.js';
 
 const MAX_LOG_LENGTH = 8000;
 const TRUNCATED_LOG_TAIL = 7500;
+const MAX_RAW_OUTPUT_ANALYSIS_CHARS = 16_384;
 const MAX_RECENT_STEPS = 10;
 const PR_SCAN_OVERLAP_CHARS = 512;
 const HEADLESS_PERMISSION_DENIED_RE =
@@ -29,6 +30,7 @@ export class AgentProgressTracker {
   private stderrBuf = '';
   private lastDeltaEndedWithoutNewline = false;
   private scanTail = '';
+  private rawOutputTail = '';
   private detectedExplicitPrUrl?: string;
   private detectedAnyPrUrl?: string;
   private headlessPermissionDenied = false;
@@ -96,6 +98,10 @@ export class AgentProgressTracker {
     return this.headlessPermissionDenied;
   }
 
+  getRawOutputTail(): string {
+    return this.rawOutputTail;
+  }
+
   private appendBaseLog(text: string): void {
     if (!text) return;
     this.baseLog += text;
@@ -159,6 +165,10 @@ export class AgentProgressTracker {
     this.statusFooter = '';
 
     const text = buf.toString('utf8');
+    this.rawOutputTail += text;
+    if (this.rawOutputTail.length > MAX_RAW_OUTPUT_ANALYSIS_CHARS) {
+      this.rawOutputTail = this.rawOutputTail.slice(-MAX_RAW_OUTPUT_ANALYSIS_CHARS);
+    }
     this.scanTextForSignals(text);
     const combined = (source === 'stdout' ? this.stdoutBuf : this.stderrBuf) + text;
     const lines = combined.split('\n');
@@ -210,7 +220,7 @@ export class AgentProgressTracker {
   }
 
   finalize(
-    outcome: 'completed' | 'stopped' | 'error',
+    outcome: 'completed' | 'stopped' | 'out_of_credit' | 'error',
     summaryText: string,
     now: Date = new Date(),
   ): void {
@@ -221,7 +231,14 @@ export class AgentProgressTracker {
     this.progress.currentActivity = summaryText;
     this.progress.lastHeartbeatAt = iso;
     this.progress.finishedAt = iso;
-    const icon = outcome === 'completed' ? '✅' : outcome === 'stopped' ? '🛑' : '❌';
+    const icon =
+      outcome === 'completed'
+        ? '✅'
+        : outcome === 'stopped'
+          ? '🛑'
+          : outcome === 'out_of_credit'
+            ? '⏸️'
+            : '❌';
     this.pushStep(`[${formatClock(now)}] ${icon} ${summaryText}`);
   }
 

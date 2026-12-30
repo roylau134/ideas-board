@@ -4,10 +4,12 @@ import {
   GitMerge,
   Play,
   RefreshCw,
+  RotateCcw,
   Square,
   Trash2,
 } from 'lucide-react';
-import type { Card } from '../../shared/types';
+import type { CardAction } from '../../shared/credit-error';
+import type { Card, CreditErrorInfo } from '../../shared/types';
 import type {
   ResolveConflictButtonState,
   ResolveConflictFeedbackState,
@@ -17,6 +19,8 @@ interface CardModalFooterProps {
   column: Card['column'];
   agentStatus: Card['agentStatus'];
   cardHasConflict: boolean;
+  creditError: CreditErrorInfo | null;
+  primaryAction: CardAction;
   resolvingNow: boolean;
   resolving: boolean;
   awaitingResolvePickup: boolean;
@@ -27,13 +31,15 @@ interface CardModalFooterProps {
   onDelete: () => void;
   onStop: () => void;
   onResolveConflict: () => void;
-  onRunNow: () => void;
+  onRunPrimaryAction: () => void;
 }
 
 export function CardModalFooter({
   column,
   agentStatus,
   cardHasConflict,
+  creditError,
+  primaryAction,
   resolvingNow,
   resolving,
   awaitingResolvePickup,
@@ -44,10 +50,46 @@ export function CardModalFooter({
   onDelete,
   onStop,
   onResolveConflict,
-  onRunNow,
+  onRunPrimaryAction,
 }: CardModalFooterProps) {
+  const showCreditAlert = Boolean(creditError) && !resolveFeedback?.spinning;
+  const showResetHint = Boolean(
+    creditError?.resetHint &&
+      !creditError.message
+        .toLowerCase()
+        .includes(creditError.resetHint.replace(/\.$/, '').toLowerCase()),
+  );
+  const primaryButtonClass =
+    primaryAction.variant === 'continue' ? 'btn btn-continue' : 'btn btn-primary';
+  const primaryButtonDisabled =
+    primaryAction.disabled || resolving || awaitingResolvePickup || startingRun;
+  const primaryButtonLabel = startingRun
+    ? primaryAction.mode === 'continue'
+      ? 'Continuing...'
+      : 'Starting...'
+    : agentStatus === 'running' && resolvingNow
+      ? 'Run Agent Now'
+      : primaryAction.label;
+
   return (
     <>
+      {showCreditAlert && creditError && (
+        <div className="credit-alert" role="alert">
+          <span className="modal-feedback-icon">
+            <AlertTriangle size={15} />
+          </span>
+          <div className="modal-feedback-copy">
+            <strong className="modal-feedback-title">Out of credit</strong>
+            <span className="modal-feedback-detail">
+              {creditError.message}
+              {showResetHint ? ` ${creditError.resetHint}` : ''}{' '}
+              Click <strong>Continue</strong> once credits are available to resume where the agent
+              stopped.
+            </span>
+          </div>
+        </div>
+      )}
+
       {resolveFeedback && (
         <div
           className={`modal-feedback-banner modal-feedback-${resolveFeedback.tone}`}
@@ -113,31 +155,25 @@ export function CardModalFooter({
           )}
           <button
             type="button"
-            className="btn btn-primary"
-            onClick={onRunNow}
+            className={primaryButtonClass}
+            onClick={onRunPrimaryAction}
             title={
               column === 'cancelled'
                 ? 'Move card out of Cancelled to run the agent'
-                : undefined
+                : primaryAction.mode === 'continue'
+                  ? 'Continue from where the agent paused due to credit/quota limits'
+                  : undefined
             }
-            disabled={
-              column === 'cancelled' ||
-              agentStatus === 'running' ||
-              resolving ||
-              awaitingResolvePickup ||
-              startingRun
-            }
+            disabled={primaryButtonDisabled}
           >
             {startingRun || (agentStatus === 'running' && !resolvingNow) ? (
-              <>
-                <RefreshCw size={14} className="spin" />
-                {startingRun ? 'Starting...' : 'Running...'}
-              </>
+              <RefreshCw size={14} className="spin" />
+            ) : primaryAction.label === 'Retry' ? (
+              <RotateCcw size={14} />
             ) : (
-              <>
-                <Play size={14} /> Run Agent Now
-              </>
+              <Play size={14} />
             )}
+            {primaryButtonLabel}
           </button>
         </div>
       </div>

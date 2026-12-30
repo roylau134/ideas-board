@@ -70,6 +70,17 @@ select {
   background: var(--accent-hover);
 }
 
+.btn-continue {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: white;
+}
+
+.btn-continue:hover:not(:disabled) {
+  background: #c2410c;
+  border-color: #c2410c;
+}
+
 .btn-danger {
   background: rgba(239, 68, 68, 0.15);
   border-color: rgba(239, 68, 68, 0.4);

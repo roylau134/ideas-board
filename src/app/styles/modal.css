@@ -224,6 +224,22 @@
   padding: 8px 10px;
 }
 
+.credit-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 18px;
+  border-top: 1px solid rgba(249, 115, 22, 0.45);
+  background: rgba(249, 115, 22, 0.14);
+  font-size: 0.82rem;
+  color: #fdba74;
+  flex-shrink: 0;
+}
+
+.credit-alert strong {
+  color: #fb923c;
+}
+
 .modal-feedback-banner {
   display: flex;
   align-items: flex-start;

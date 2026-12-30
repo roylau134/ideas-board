@@ -317,6 +317,23 @@ describe('resolve conflict UI state helpers', () => {
     assert.equal(stopped?.tone, 'warning');
     assert.match(stopped?.title ?? '', /Conflict resolution stopped/);
 
+    const outOfCreditConflict = getResolveConflictFeedbackState({
+      card: makeCard({
+        column: 'in_progress',
+        agentStatus: 'out_of_credit',
+        agentProgress: makeProgress({
+          phase: 'out_of_credit',
+          currentActivity: 'Paused — out of credit after 10s',
+        }),
+      }),
+      isRequesting: false,
+      awaitingPickup: false,
+      triggeredInSession: true,
+      actionError: null,
+      nowMs: baseNow,
+    });
+    assert.equal(outOfCreditConflict, null);
+
     const failedRun = getResolveConflictFeedbackState({
       card: makeCard({
         column: 'in_progress',
@@ -401,6 +418,33 @@ describe('resolve conflict UI state helpers', () => {
       variant: 'queued',
       spinning: false,
     });
+
+    assert.deepEqual(getCardStatusBadge(makeCard({ agentStatus: 'out_of_credit' })), {
+      label: 'Out of credit',
+      variant: 'out_of_credit',
+      spinning: false,
+    });
+
+    assert.deepEqual(
+      getCardStatusBadge(
+        makeCard({
+          agentStatus: 'error',
+          comments: [
+            {
+              id: 'c1',
+              author: 'agent',
+              text: '🤖 Starting task...\nAGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached.","status":"RESOURCE_EXHAUSTED","error_code":429}',
+              createdAt: '2026-12-28T03:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+      {
+        label: 'Out of credit',
+        variant: 'out_of_credit',
+        spinning: false,
+      },
+    );
 
     assert.deepEqual(getCardStatusBadge(makeCard({ agentStatus: 'error' })), {
       label: 'Error',

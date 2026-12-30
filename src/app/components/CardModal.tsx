@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Ban, RefreshCw, X } from 'lucide-react';
+import { getCardAction, getCardCreditError } from '../../shared/credit-error';
 import { getAgentProgressSummary } from '../../shared/progress';
 import {
   COLUMNS,
@@ -8,6 +9,7 @@ import {
   type ColumnId,
   type SyncStatus,
 } from '../../shared/types';
+import { resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
 import {
   formatCardSyncFeedback,
   hasPrConflict,
@@ -81,11 +83,13 @@ export function CardModal({
       card.agentProgress?.mode === 'resolve_conflict' &&
       (card.agentProgress.phase === 'completed' ||
         card.agentProgress.phase === 'stopped' ||
+        card.agentProgress.phase === 'out_of_credit' ||
         card.agentProgress.phase === 'error');
     if (
       isResolvingConflict(card) ||
       card.agentStatus === 'running' ||
       card.agentStatus === 'error' ||
+      card.agentStatus === 'out_of_credit' ||
       reachedTerminalConflictState
     ) {
       setAwaitingResolvePickup(false);
@@ -135,6 +139,8 @@ export function CardModal({
     nowMs: now.getTime(),
   });
   const cardHasConflict = hasPrConflict(card);
+  const creditError = card.column === 'cancelled' ? null : getCardCreditError(card);
+  const primaryAction = getCardAction(card);
 
   async function updateField(patch: Partial<Card>) {
     const res = await fetch(`/api/cards/${card.id}`, {
@@ -201,21 +207,24 @@ export function CardModal({
     setCommentText('');
   }
 
-  async function runNow() {
+  async function runPrimaryAction() {
     setActionError(null);
     setResolveTriggeredInSession(false);
     setStartingRun(true);
     try {
-      const res = await fetch(`/api/cards/${card.id}/run`, { method: 'POST' });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; card?: Card };
-      if (data.card) {
-        onCardUpdated(data.card);
+      const result = await triggerCardAgentApi(card.id, primaryAction.endpoint);
+      if (result.card) {
+        onCardUpdated(result.card);
       }
-      if (!res.ok) {
-        setActionError(data.error ?? `Failed to start agent (${res.status}).`);
+      if (!result.ok && result.error) {
+        setActionError(result.error);
       }
     } catch {
-      setActionError('Failed to start agent.');
+      setActionError(
+        primaryAction.endpoint === 'continue'
+          ? 'Failed to continue agent.'
+          : 'Failed to start agent.',
+      );
     } finally {
       setStartingRun(false);
     }
@@ -242,20 +251,15 @@ export function CardModal({
     setResolving(true);
     setResolveTriggeredInSession(true);
     try {
-      const res = await fetch(`/api/cards/${card.id}/resolve-conflict`, { method: 'POST' });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        card?: Card;
-      };
-      if (data.card) {
-        onCardUpdated(data.card);
+      const result = await resolveCardConflictApi(card.id);
+      if (result.card) {
+        onCardUpdated(result.card);
       }
-      if (!res.ok) {
+      if (!result.ok) {
         setAwaitingResolvePickup(false);
         setResolveTriggeredInSession(false);
-        setActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
-      } else if (!data.card || data.card.agentStatus !== 'running') {
+        setActionError(result.error ?? 'Failed to start conflict resolution.');
+      } else if (!result.card || result.card.agentStatus !== 'running') {
         setAwaitingResolvePickup(true);
       }
     } catch {
@@ -369,6 +373,8 @@ export function CardModal({
           column={card.column}
           agentStatus={card.agentStatus}
           cardHasConflict={cardHasConflict}
+          creditError={creditError}
+          primaryAction={primaryAction}
           resolvingNow={resolvingNow}
           resolving={resolving}
           awaitingResolvePickup={awaitingResolvePickup}
@@ -379,7 +385,7 @@ export function CardModal({
           onDelete={() => void deleteCard()}
           onStop={() => void stopNow()}
           onResolveConflict={() => void resolveConflict()}
-          onRunNow={() => void runNow()}
+          onRunPrimaryAction={() => void runPrimaryAction()}
         />
       </div>
     </div>
