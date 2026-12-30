@@ -9,11 +9,14 @@ import {
 } from '../api/boardApi';
 import { computePickupDisplayState } from '../pickup-state';
 import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
+import { useBoardWebSocket } from './useBoardWebSocket';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   type BoardState,
   type Card,
   type ColumnId,
+  type LocalModelsState,
+  type RepoConfig,
   type SyncStatus,
 } from '../../shared/types';
 
@@ -21,13 +24,7 @@ const MIN_REFRESH_PULSE_MS = 350;
 
 export function useBoardSync() {
   const [state, setState] = useState<BoardState>({
-    config: {
-      repoPath: '',
-      repoPrompt: '',
-      agentCommand: 'agy',
-      autoPickDelaySec: 5,
-      autoPickupPaused: false,
-    },
+    config: { repoPath: '', repoPrompt: '', agentCommand: 'agy', agentModel: '', autoPickDelaySec: 5, autoPickupPaused: false },
     cards: [],
   });
   const [connected, setConnected] = useState(false);
@@ -211,59 +208,39 @@ export function useBoardSync() {
     };
   }, [autoRefreshEnabled, fetchState]);
 
-  useEffect(() => {
-    let disposed = false;
-    let ws: WebSocket | null = null;
-    let reconnectTimer: number | undefined;
-    let reconnectDelayMs = 500;
+  const handleWsConnectionChange = useCallback((isConnected: boolean) => {
+    setConnected(isConnected);
+    if (isConnected) {
+      setLastFetchError(null);
+    }
+  }, []);
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const connectWs = () => {
-      if (disposed) return;
-      ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-      ws.onopen = () => {
-        if (!disposed) {
-          reconnectDelayMs = 500;
-          setConnected(true);
-          setLastFetchError(null);
-        }
-      };
-      ws.onclose = () => {
-        if (disposed) return;
-        setConnected(false);
-        const delay = reconnectDelayMs;
-        reconnectDelayMs = Math.min(AUTO_REFRESH_INTERVAL_MS, reconnectDelayMs * 2);
-        reconnectTimer = window.setTimeout(connectWs, delay);
-      };
-      ws.onmessage = (ev) => {
-        if (disposed) return;
-        const msg = JSON.parse(ev.data) as
-          | { type: 'state'; data: BoardState }
-          | { type: 'sync'; data: SyncStatus };
-        if (msg.type === 'state') {
-          stateVersionRef.current += 1;
-          setState(msg.data);
-          applySyncStatus(msg.data.syncStatus);
-          setLastUpdatedAt(new Date());
-          setLastFetchError(null);
-        } else if (msg.type === 'sync') {
-          applySyncStatus(msg.data);
-          if (!msg.data.inFlight && msg.data.lastCompletedAt) {
-            setLastUpdatedAt(new Date(msg.data.lastCompletedAt));
-          }
-        }
-      };
-    };
-    connectWs();
+  const handleWsStateMessage = useCallback(
+    (nextState: BoardState) => {
+      stateVersionRef.current += 1;
+      setState(nextState);
+      applySyncStatus(nextState.syncStatus);
+      setLastUpdatedAt(new Date());
+      setLastFetchError(null);
+    },
+    [applySyncStatus],
+  );
 
-    return () => {
-      disposed = true;
-      if (reconnectTimer !== undefined) {
-        window.clearTimeout(reconnectTimer);
+  const handleWsSyncMessage = useCallback(
+    (nextSync: SyncStatus) => {
+      applySyncStatus(nextSync);
+      if (!nextSync.inFlight && nextSync.lastCompletedAt) {
+        setLastUpdatedAt(new Date(nextSync.lastCompletedAt));
       }
-      ws?.close();
-    };
-  }, [applySyncStatus]);
+    },
+    [applySyncStatus],
+  );
+
+  useBoardWebSocket({
+    onConnectionChange: handleWsConnectionChange,
+    onStateMessage: handleWsStateMessage,
+    onSyncMessage: handleWsSyncMessage,
+  });
 
   const effectiveIntervalMs =
     syncStatus && syncStatus.enabled && syncStatus.intervalMs > 0
@@ -367,6 +344,19 @@ export function useBoardSync() {
     [applyCardUpdate],
   );
 
+  const applyConfigUpdate = useCallback((config: RepoConfig) => {
+    stateVersionRef.current += 1;
+    setState((prev) => ({ ...prev, config }));
+  }, []);
+
+  const applyLocalModelsUpdate = useCallback(
+    (localModels: LocalModelsState, nextState?: BoardState) => {
+      stateVersionRef.current += 1;
+      setState((prev) => (nextState ? nextState : { ...prev, localModels }));
+    },
+    [],
+  );
+
   return {
     state,
     connected,
@@ -384,6 +374,8 @@ export function useBoardSync() {
     refreshDisplay,
     pickupDisplay,
     applyCardUpdate,
+    applyConfigUpdate,
+    applyLocalModelsUpdate,
     applySyncStatus,
     syncNow,
     toggleAutoPickup,

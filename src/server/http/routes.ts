@@ -18,6 +18,7 @@ import {
   syncTracker,
   type SyncOptions,
 } from '../pr-sync.js';
+import { scanAndStoreLocalModels } from '../models.js';
 import { store } from '../store.js';
 import { readBody, sendJson, serveStaticFrontend } from './utils.js';
 
@@ -245,6 +246,31 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
 
       if (pathname === '/api/sync/status' && req.method === 'GET') {
         return sendJson(res, 200, syncTracker.getStatus(store));
+      }
+
+      if (pathname === '/api/models' && req.method === 'GET') {
+        if (url.searchParams.get('scan') === '1' || url.searchParams.get('scan') === 'true') {
+          const agentCommand = url.searchParams.get('agentCommand') ?? undefined;
+          const localModels = await scanAndStoreLocalModels({ agentCommand });
+          return sendJson(res, 200, localModels);
+        }
+        return sendJson(
+          res,
+          200,
+          store.getState().localModels ?? { models: [], scannedAt: null },
+        );
+      }
+
+      if (pathname === '/api/models/scan' && req.method === 'POST') {
+        const body = await readBody(req);
+        const agentCommand =
+          typeof body.agentCommand === 'string' ? body.agentCommand : undefined;
+        const localModels = await scanAndStoreLocalModels({ agentCommand });
+        return sendJson(res, 200, {
+          ok: true,
+          localModels,
+          state: ctx.getBoardStatePayload(),
+        });
       }
 
       if (pathname === '/api/config' && req.method === 'PUT') {
