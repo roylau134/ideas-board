@@ -34,6 +34,7 @@ export function useBoardSync() {
   const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(
     () => Date.now() + AUTO_REFRESH_INTERVAL_MS,
   );
+  const [pollResetKey, setPollResetKey] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [lastFetchError, setLastFetchError] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
@@ -46,6 +47,12 @@ export function useBoardSync() {
   const stateVersionRef = useRef(0);
   const lastMergedNoticeKeyRef = useRef<string | null>(null);
   const refreshPulseTimerRef = useRef<number | undefined>(undefined);
+  const effectiveIntervalMs =
+    syncStatus && syncStatus.enabled && syncStatus.intervalMs > 0
+      ? syncStatus.intervalMs
+      : AUTO_REFRESH_INTERVAL_MS;
+  const effectiveIntervalMsRef = useRef(effectiveIntervalMs);
+  effectiveIntervalMsRef.current = effectiveIntervalMs;
 
   const applyCardUpdate = useCallback((updated: Card) => {
     stateVersionRef.current += 1;
@@ -127,7 +134,7 @@ export function useBoardSync() {
     } finally {
       endRefreshPulse(startedAt);
       if (autoRefreshEnabled) {
-        setNextRefreshAt(Date.now() + AUTO_REFRESH_INTERVAL_MS);
+        setNextRefreshAt(Date.now() + effectiveIntervalMsRef.current);
       }
     }
   }, [applySyncStatus, autoRefreshEnabled, endRefreshPulse]);
@@ -158,7 +165,8 @@ export function useBoardSync() {
       setSyncing(false);
       endRefreshPulse(startedAt);
       if (autoRefreshEnabled) {
-        setNextRefreshAt(Date.now() + AUTO_REFRESH_INTERVAL_MS);
+        setNextRefreshAt(Date.now() + effectiveIntervalMsRef.current);
+        setPollResetKey((prev) => prev + 1);
       }
     }
   }, [applySyncStatus, autoRefreshEnabled, endRefreshPulse]);
@@ -178,35 +186,28 @@ export function useBoardSync() {
   }, [recentSyncNotice]);
 
   useEffect(() => {
+    if (!autoRefreshEnabled) return;
+    void fetchState();
+  }, [autoRefreshEnabled, fetchState]);
+
+  useEffect(() => {
     if (!autoRefreshEnabled) {
       setNextRefreshAt(null);
       return;
     }
-
-    setNextRefreshAt(Date.now() + AUTO_REFRESH_INTERVAL_MS);
-    void fetchState();
-
-    const pollTimer = window.setInterval(() => {
-      void fetchState();
-    }, AUTO_REFRESH_INTERVAL_MS);
-
-    const tickTimer = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 250);
-
+    setNextRefreshAt(Date.now() + effectiveIntervalMs);
+    const pollTimer = window.setInterval(() => void fetchState(), effectiveIntervalMs);
+    const tickTimer = window.setInterval(() => setNowMs(Date.now()), 250);
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchState();
-      }
+      if (document.visibilityState === 'visible') void fetchState();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-
     return () => {
       window.clearInterval(pollTimer);
       window.clearInterval(tickTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [autoRefreshEnabled, fetchState]);
+  }, [autoRefreshEnabled, effectiveIntervalMs, pollResetKey, fetchState]);
 
   const handleWsConnectionChange = useCallback((isConnected: boolean) => {
     setConnected(isConnected);
@@ -241,11 +242,6 @@ export function useBoardSync() {
     onStateMessage: handleWsStateMessage,
     onSyncMessage: handleWsSyncMessage,
   });
-
-  const effectiveIntervalMs =
-    syncStatus && syncStatus.enabled && syncStatus.intervalMs > 0
-      ? syncStatus.intervalMs
-      : AUTO_REFRESH_INTERVAL_MS;
 
   const refreshDisplay = useMemo(
     () =>

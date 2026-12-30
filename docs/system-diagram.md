@@ -1,8 +1,8 @@
 # System Diagram
 
-This document visualizes the `ideas-board` architecture, the modular file layout across `src/app`, `src/server`, and `src/shared`, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, and how each test suite maps to the system.
+This document visualizes the `ideas-board` architecture, the modular file layout across `src/app`, `src/server`, and `src/shared`, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, the Chalice testing architecture, and how each test suite maps to the system.
 
-> Keep this diagram updated whenever adding or modifying tests and system behavior.
+> Keep this diagram updated whenever adding or modifying tests and system behavior. See [docs/testing.md](testing.md) for the Chalice testing guide and [AGENTS.md](../AGENTS.md) for LLM instructions.
 
 ## Architecture Overview
 
@@ -10,9 +10,9 @@ This document visualizes the `ideas-board` architecture, the modular file layout
 flowchart TD
     subgraph UI["Frontend (React + Vite — src/app/)"]
         App["src/app/App.tsx\n7-Column Board Shell (incl. Cancelled)"]
-        Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 5s Poll, WebSocket Reconnect, Local Model Scan & Mutations"]
+        Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
-        Components["src/app/components/\nBoardHeader, ModelSelector, StatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
+        Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
         Styles["src/app/index.css -> src/app/styles/\nbase.css, header.css, board.css, card.css, modal.css, progress.css"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
@@ -83,7 +83,7 @@ flowchart TD
         AgentCLI["Local Agent CLI (e.g. agy --output-format stream-json --model <id> -p / claude -p / ollama)"]
     end
 
-    ApiClient <-->|REST + 5s poll| HTTP
+    ApiClient <-->|REST + 30s poll| HTTP
     Hook <-->|Live state & sync events| HTTP
     PrSync --> GH
     PrSync --> Git
@@ -239,12 +239,12 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> disabled: IDEAS_BOARD_SYNC_INTERVAL_MS <= 0
-    [*] --> idle: Scheduler enabled (default 5s)
+    [*] --> idle: Scheduler enabled (default 30s)
     disabled --> syncing: POST /api/sync
-    idle --> syncing: Initial / 5s tick or POST /api/sync
+    idle --> syncing: Initial / 30s tick or POST /api/sync
     syncing --> ok: All repos checked (0 errors)
     syncing --> error: Repo gh lookup error
-    ok --> syncing: Next 5s tick / PATCH prUrl / POST /api/sync
+    ok --> syncing: Next 30s tick / PATCH prUrl / POST /api/sync
     error --> syncing: Retry tick or Retry Sync button
 ```
 
@@ -260,7 +260,7 @@ sequenceDiagram
     participant GH as GitHub CLI (gh)
     participant Git as Local Git (config.repoPath)
 
-    Note over UI: 5s countdown + PR Review "Sync" button + Card Modal "Check Status" button
+    Note over UI: 30s countdown in compact merged RHS RefreshControl + PR Review "Sync" button + Card Modal "Check Status" button
     Tracker->>API: emit SyncStatus { status: "syncing", inFlight: true }
     API-->>UI: WS { type: "sync", data: SyncStatus }
 
@@ -291,10 +291,23 @@ sequenceDiagram
     API-->>UI: WS { type: "sync", data: SyncStatus }
 ```
 
+## Testing Architecture (Chalice Approach)
+
+```mermaid
+flowchart TB
+    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/hot-reload.spec.ts,\ne2e/local-models.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Bowl["3. Wide Bowl — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{models-api,sync-and-pickup}.test.ts, src/server/agent/{scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
+    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{date,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
+
+    Base --> Stem --> Bowl --> Rim
+```
+
 ## Test Coverage Map
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
+| `e2e/auto-update-refresh.spec.ts` | Playwright real-browser E2E suite for the compact merged RHS auto-update & refresh control — verifies RHS placement (removed from LHS with no duplicate standalone `Refresh` button), compact size, 30s default countdown & tooltip, manual click triggering `/api/sync` (moving merged PRs to **Done**), and pause/resume toggle behavior |
 | `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
 | `e2e/local-models.spec.ts` | Playwright real-browser E2E suite for local LLM model discovery & selection — verifies scanning available local models via the header **Scan** button, selecting & persisting a model across page reloads, re-scanning inside **Repo Settings** to pick up newly available models, passing `--model <id>` & `IDEAS_BOARD_AGENT_MODEL` when running a card agent, and displaying clear error feedback when scanning an unavailable CLI binary |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
@@ -302,7 +315,7 @@ sequenceDiagram
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
 | `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels, active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
-| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, and diagnostic tooltips |
+| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `src/app/model-state.test.ts` | `src/app/model-state.ts` — dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`) |
 | `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
@@ -320,3 +333,4 @@ sequenceDiagram
 | `src/server/http/sync-and-pickup.test.ts` | `src/server/http/routes.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume |
 | `src/server/server-hot-reload.test.ts` | `src/server/server.ts` — server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion) |
 | `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run` and `/resolve-conflict` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), live `agentProgress` WebSocket streaming, Chalice-style repository layout, and production source-file modularity (< 400 lines) guard |
+| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated Chalice documentation integrity suite verifying Chalice layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale pre-Chalice paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |

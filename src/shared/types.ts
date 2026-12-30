@@ -19,7 +19,7 @@ export interface ColumnDef {
 
 export const DEFAULT_NEW_CARD_COLUMN: ColumnId = 'triage';
 
-export const AUTO_REFRESH_INTERVAL_MS = 5000;
+export const AUTO_REFRESH_INTERVAL_MS = 30_000;
 
 export const COLUMNS: ColumnDef[] = [
   { id: 'triage', title: 'Triage', description: 'New ideas & incoming tasks' },
