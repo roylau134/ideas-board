@@ -1,7 +1,7 @@
 import { isTerminalColumn, type RepoConfig } from '../../shared/types.js';
 import { store } from '../store.js';
 import { runAgentForCard } from './executor.js';
-import { cancelScheduledCard, pendingTimers, runningCards } from './state.js';
+import { cancelScheduledCard, pendingTimers, runningCards, waitingQueue } from './state.js';
 
 export function isAutoPickupPaused(): boolean {
   return Boolean(store.getState().config.autoPickupPaused);
@@ -15,6 +15,10 @@ export function pauseAutoPickup(): string[] {
     cancelledSet.add(cardId);
   }
   pendingTimers.clear();
+
+  for (const entry of waitingQueue.splice(0)) {
+    cancelledSet.add(entry.cardId);
+  }
 
   for (const card of store.getState().cards) {
     if (card.agentStatus === 'queued') {

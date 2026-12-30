@@ -3,6 +3,7 @@ export {
   cancelScheduledCard,
   detachAllActiveAgents,
   isAgentRunning,
+  isCardQueued,
   isCardRunning,
   setOnCardReadyForReview,
   waitForActiveRun,
@@ -21,5 +22,5 @@ export {
   scheduleCardIfEligible,
   setAutoPickupPaused,
 } from './agent/scheduler.js';
-export { runAgentForCard, stopAgentForCard } from './agent/executor.js';
+export { drainQueue, runAgentForCard, stopAgentForCard } from './agent/executor.js';
 export { reconcileStaleAgentState, recoverAgentsOnStartup } from './agent/recovery.js';
