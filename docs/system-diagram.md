@@ -10,9 +10,9 @@ This document visualizes the `ideas-board` architecture, the modular file layout
 flowchart TD
     subgraph UI["Frontend (React + Vite — src/app/)"]
         App["src/app/App.tsx\n7-Column Board Shell (incl. Cancelled)"]
-        Hook["src/app/hooks/useBoardSync.ts\nState, 5s Poll, WebSocket Reconnect, Mutations"]
+        Hook["src/app/hooks/useBoardSync.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers"]
-        Components["src/app/components/\nBoardHeader, StatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
+        Components["src/app/components/\nBoardHeader, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
         Styles["src/app/index.css -> src/app/styles/\nbase.css, header.css, board.css, card.css, modal.css, progress.css"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
@@ -77,7 +77,7 @@ flowchart TD
         AgentCLI["Local Agent CLI (e.g. agy --output-format stream-json -p / claude -p)"]
     end
 
-    ApiClient <-->|REST + 5s poll| HTTP
+    ApiClient <-->|REST + 30s poll| HTTP
     Hook <-->|Live state & sync events| HTTP
     PrSync --> GH
     PrSync --> Git
@@ -232,12 +232,12 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> disabled: IDEAS_BOARD_SYNC_INTERVAL_MS <= 0
-    [*] --> idle: Scheduler enabled (default 5s)
+    [*] --> idle: Scheduler enabled (default 30s)
     disabled --> syncing: POST /api/sync
-    idle --> syncing: Initial / 5s tick or POST /api/sync
+    idle --> syncing: Initial / 30s tick or POST /api/sync
     syncing --> ok: All repos checked (0 errors)
     syncing --> error: Repo gh lookup error
-    ok --> syncing: Next 5s tick / PATCH prUrl / POST /api/sync
+    ok --> syncing: Next 30s tick / PATCH prUrl / POST /api/sync
     error --> syncing: Retry tick or Retry Sync button
 ```
 
@@ -253,7 +253,7 @@ sequenceDiagram
     participant GH as GitHub CLI (gh)
     participant Git as Local Git (config.repoPath)
 
-    Note over UI: 5s countdown + PR Review "Sync" button + Card Modal "Check Status" button
+    Note over UI: 30s countdown in compact merged RHS RefreshControl + PR Review "Sync" button + Card Modal "Check Status" button
     Tracker->>API: emit SyncStatus { status: "syncing", inFlight: true }
     API-->>UI: WS { type: "sync", data: SyncStatus }
 
@@ -300,13 +300,14 @@ flowchart TB
 
 | Test Suite | Covered Components & Flows |
 | --- | --- |
+| `e2e/auto-update-refresh.spec.ts` | Playwright real-browser E2E suite for the compact merged RHS auto-update & refresh control — verifies RHS placement (removed from LHS with no duplicate standalone `Refresh` button), compact size, 30s default countdown & tooltip, manual click triggering `/api/sync` (moving merged PRs to **Done**), and pause/resume toggle behavior |
 | `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
 | `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels, active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
-| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts` — header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, and diagnostic tooltips |
+| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
 | `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
 | `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text |

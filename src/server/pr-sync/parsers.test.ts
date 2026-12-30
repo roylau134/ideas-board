@@ -26,8 +26,8 @@ function makeCard(overrides?: Partial<Card>): Card {
 }
 
 describe('PR sync parsers', () => {
-  it('uses a 5s auto-refresh interval', () => {
-    assert.equal(AUTO_REFRESH_INTERVAL_MS, 5000);
+  it('uses a 30s default auto-refresh interval', () => {
+    assert.equal(AUTO_REFRESH_INTERVAL_MS, 30_000);
   });
 
   it('parses valid GitHub PR URLs and rejects invalid ones', () => {

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
-import type { Card } from '../../shared/types.js';
+import { AUTO_REFRESH_INTERVAL_MS, type Card } from '../../shared/types.js';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-pr-tracker-test-'));
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
@@ -31,6 +31,12 @@ describe('SyncStateTracker and createSyncScheduler', () => {
     for (const id of createdCardIds.splice(0)) {
       store.deleteCard(id);
     }
+  });
+
+  it('defaults SyncStateTracker intervalMs to 30 seconds', () => {
+    assert.equal(AUTO_REFRESH_INTERVAL_MS, 30_000);
+    const defaultTracker = new SyncStateTracker({ enabled: true });
+    assert.equal(defaultTracker.getStatus().intervalMs, 30_000);
   });
 
   it('tracks idle -> syncing -> ok transitions, emits updates, and schedules nextSyncAt', async () => {
