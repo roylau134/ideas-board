@@ -11,6 +11,7 @@ import { computePickupDisplayState } from '../pickup-state';
 import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
 import {
   AUTO_REFRESH_INTERVAL_MS,
+  DEFAULT_MAX_CONCURRENT_CARDS,
   type BoardState,
   type Card,
   type ColumnId,
@@ -28,6 +29,7 @@ export function useBoardSync() {
       agentCommand: 'agy',
       autoPickDelaySec: 5,
       autoPickupPaused: false,
+      maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
     },
     cards: [],
   });

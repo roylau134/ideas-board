@@ -85,6 +85,7 @@ export function CardModal({
     if (
       isResolvingConflict(card) ||
       card.agentStatus === 'running' ||
+      card.agentStatus === 'queued' ||
       card.agentStatus === 'error' ||
       reachedTerminalConflictState
     ) {
@@ -255,7 +256,10 @@ export function CardModal({
         setAwaitingResolvePickup(false);
         setResolveTriggeredInSession(false);
         setActionError(data.error ?? `Failed to start conflict resolution (${res.status}).`);
-      } else if (!data.card || data.card.agentStatus !== 'running') {
+      } else if (
+        !data.card ||
+        (data.card.agentStatus !== 'running' && data.card.agentStatus !== 'queued')
+      ) {
         setAwaitingResolvePickup(true);
       }
     } catch {

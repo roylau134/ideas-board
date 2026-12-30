@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../shared/types.js';
-import { DEFAULT_NEW_CARD_COLUMN } from '../shared/types.js';
+import {
+  DEFAULT_MAX_CONCURRENT_CARDS,
+  DEFAULT_NEW_CARD_COLUMN,
+  normalizeMaxConcurrentCards,
+} from '../shared/types.js';
 
 const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
 
@@ -16,6 +20,7 @@ const DEFAULT_STATE: BoardState = {
     agentCommand: 'agy',
     autoPickDelaySec: 5,
     autoPickupPaused: false,
+    maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
   },
   cards: [],
 };
@@ -35,8 +40,12 @@ class Store {
       if (fs.existsSync(DATA_FILE)) {
         const raw = fs.readFileSync(DATA_FILE, 'utf8');
         const parsed = JSON.parse(raw) as Partial<BoardState>;
+        const mergedConfig = { ...DEFAULT_STATE.config, ...(parsed.config ?? {}) };
         return {
-          config: { ...DEFAULT_STATE.config, ...(parsed.config ?? {}) },
+          config: {
+            ...mergedConfig,
+            maxConcurrentCards: normalizeMaxConcurrentCards(mergedConfig.maxConcurrentCards),
+          },
           cards: Array.isArray(parsed.cards) ? parsed.cards : [],
         };
       }
@@ -72,6 +81,11 @@ class Store {
         patch.autoPickupPaused !== undefined
           ? patch.autoPickupPaused
           : this.state.config.autoPickupPaused,
+      ),
+      maxConcurrentCards: normalizeMaxConcurrentCards(
+        patch.maxConcurrentCards !== undefined
+          ? patch.maxConcurrentCards
+          : this.state.config.maxConcurrentCards,
       ),
     };
     this.save();

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AgentTaskMode, Card } from '../../shared/types.js';
+import { normalizeMaxConcurrentCards, type AgentTaskMode, type Card } from '../../shared/types.js';
 import { buildAgentInvocation } from '../agent-progress/invocation.js';
 import { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
@@ -20,14 +20,44 @@ import {
   writeJsonAtomic,
 } from './run-files.js';
 import { attachToRun } from './run-watcher.js';
-import { activeRuns, cancelScheduledCard, pendingTimers, runningCards } from './state.js';
+import {
+  activeRuns,
+  cancelScheduledCard,
+  clearPendingTimer,
+  enqueueWaitingCard,
+  isCardQueued,
+  pendingTimers,
+  runningCards,
+  setOnRunSlotReleased,
+  waitingQueue,
+} from './state.js';
 import type { AgentRunSpec } from './types.js';
+
+function getMaxConcurrentCards(): number {
+  return normalizeMaxConcurrentCards(store.getState().config.maxConcurrentCards);
+}
+
+export function drainQueue(): void {
+  while (waitingQueue.length > 0 && runningCards.size < getMaxConcurrentCards()) {
+    const next = waitingQueue.shift();
+    if (!next) continue;
+    if (runningCards.has(next.cardId)) continue;
+    const card = store.getCard(next.cardId);
+    if (!card || card.column === 'cancelled') continue;
+    void runAgentForCard(next.cardId, {
+      mode: next.mode,
+      heartbeatIntervalMs: next.heartbeatIntervalMs,
+    });
+  }
+}
+
+setOnRunSlotReleased(() => drainQueue());
 
 export function stopAgentForCard(
   cardId: string,
   options?: { reason?: string; forceKillAfterMs?: number },
 ): boolean {
-  const hadTimer = pendingTimers.has(cardId);
+  const hadTimerOrQueue = pendingTimers.has(cardId) || isCardQueued(cardId);
   cancelScheduledCard(cardId);
 
   const active = activeRuns.get(cardId);
@@ -36,7 +66,7 @@ export function stopAgentForCard(
     return true;
   }
 
-  if (hadTimer) {
+  if (hadTimerOrQueue) {
     const card = store.getCard(cardId);
     if (card && card.agentStatus === 'queued') {
       store.updateCard(cardId, { agentStatus: 'idle' });
@@ -74,15 +104,17 @@ export async function runAgentForCard(
 ): Promise<void> {
   if (runningCards.has(cardId)) return;
 
-  cancelScheduledCard(cardId);
-
   const card = store.getCard(cardId);
-  if (!card || card.column === 'cancelled') return;
+  if (!card || card.column === 'cancelled') {
+    cancelScheduledCard(cardId);
+    return;
+  }
 
   const { config } = store.getState();
   const repoPath = config.repoPath.trim();
   const repoPathError = validateAgentRepoPath(repoPath);
   if (repoPathError) {
+    cancelScheduledCard(cardId);
     store.updateCard(cardId, { agentStatus: 'error' });
     store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
     return;
@@ -90,11 +122,26 @@ export async function runAgentForCard(
 
   const commandError = validateAgentCommand(config.agentCommand);
   if (commandError) {
+    cancelScheduledCard(cardId);
     store.updateCard(cardId, { agentStatus: 'error' });
     store.addComment(cardId, 'agent', `❌ ${commandError}`);
     return;
   }
 
+  if (runningCards.size >= getMaxConcurrentCards()) {
+    clearPendingTimer(cardId);
+    enqueueWaitingCard({
+      cardId,
+      mode: options?.mode,
+      heartbeatIntervalMs: options?.heartbeatIntervalMs,
+    });
+    if (card.agentStatus !== 'queued') {
+      store.updateCard(cardId, { agentStatus: 'queued' });
+    }
+    return;
+  }
+
+  cancelScheduledCard(cardId);
   runningCards.add(cardId);
   const mode = resolveAgentTaskMode(card, options?.mode);
   const prompt = buildPrompt(card, config.repoPrompt, mode);
@@ -175,6 +222,7 @@ export async function runAgentForCard(
         `❌ Failed to launch \`${invocation.cmd}\`: ${message}. Check your Agent CLI Command in Repo Settings.`,
       );
     }
+    drainQueue();
     return;
   }
 

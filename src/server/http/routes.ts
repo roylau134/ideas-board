@@ -1,7 +1,9 @@
 import type http from 'node:http';
 import { DEFAULT_NEW_CARD_COLUMN, isTerminalColumn } from '../../shared/types.js';
 import {
+  drainQueue,
   isAutoPickupPaused,
+  isCardQueued,
   isCardRunning,
   pauseAutoPickup,
   resumeAutoPickup,
@@ -164,7 +166,7 @@ function handleAgentActionRoutes(
       return true;
     }
     void runAgentForCard(id);
-    if (!isCardRunning(id)) {
+    if (!isCardRunning(id) && !isCardQueued(id)) {
       const cfg = store.getState().config;
       const error =
         validateAgentRepoPath(cfg.repoPath) ??
@@ -173,7 +175,7 @@ function handleAgentActionRoutes(
       sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
       return true;
     }
-    sendJson(res, 202, { ok: true, card: store.getCard(id) });
+    sendJson(res, 202, { ok: true, queued: !isCardRunning(id), card: store.getCard(id) });
     return true;
   }
 
@@ -213,7 +215,7 @@ function handleAgentActionRoutes(
       return true;
     }
     void runAgentForCard(id, { mode: 'resolve_conflict' });
-    if (!isCardRunning(id)) {
+    if (!isCardRunning(id) && !isCardQueued(id)) {
       const cfg = store.getState().config;
       const error =
         validateAgentRepoPath(cfg.repoPath) ??
@@ -225,6 +227,7 @@ function handleAgentActionRoutes(
     sendJson(res, 202, {
       ok: true,
       mode: 'resolve_conflict',
+      queued: !isCardRunning(id),
       card: store.getCard(id),
     });
     return true;
@@ -257,6 +260,7 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
         } else if (!nextPaused && prevPaused) {
           resumeAutoPickup();
         }
+        drainQueue();
         return sendJson(res, 200, config);
       }
 

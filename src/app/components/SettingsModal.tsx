@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import type { RepoConfig } from '../../shared/types';
+import { normalizeMaxConcurrentCards, type RepoConfig } from '../../shared/types';
 
 export function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () => void }) {
   const [form, setForm] = useState<RepoConfig>(config);
+  const [maxConcurrentInput, setMaxConcurrentInput] = useState(
+    String(normalizeMaxConcurrentCards(config.maxConcurrentCards)),
+  );
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    const maxConcurrentCards = normalizeMaxConcurrentCards(maxConcurrentInput);
     await fetch('/api/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, maxConcurrentCards }),
     });
     onClose();
   }
@@ -61,6 +65,17 @@ export function SettingsModal({ config, onClose }: { config: RepoConfig; onClose
               onChange={(e) =>
                 setForm({ ...form, autoPickDelaySec: Number(e.target.value) || 5 })
               }
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="settings-max-concurrent">Max Concurrent Running Cards</label>
+            <input
+              id="settings-max-concurrent"
+              className="input"
+              type="number"
+              min={1}
+              value={maxConcurrentInput}
+              onChange={(e) => setMaxConcurrentInput(e.target.value)}
             />
           </div>
           <div className="field">

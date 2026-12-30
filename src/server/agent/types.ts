@@ -48,6 +48,12 @@ export interface ActiveRunHandle {
   getChildPid: () => number | undefined;
 }
 
+export interface QueuedAgentRequest {
+  cardId: string;
+  mode?: AgentTaskMode;
+  heartbeatIntervalMs?: number;
+}
+
 export interface AgentRecoveryResult {
   reattached: string[];
   finalized: string[];
