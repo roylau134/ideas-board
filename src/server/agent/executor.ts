@@ -70,7 +70,7 @@ export function stopAgentForCard(
 
 export async function runAgentForCard(
   cardId: string,
-  options?: { mode?: AgentTaskMode; heartbeatIntervalMs?: number },
+  options?: { mode?: AgentTaskMode; triggerCommentId?: string; heartbeatIntervalMs?: number },
 ): Promise<void> {
   if (runningCards.has(cardId)) return;
 
@@ -97,7 +97,9 @@ export async function runAgentForCard(
 
   runningCards.add(cardId);
   const mode = resolveAgentTaskMode(card, options?.mode);
-  const prompt = buildPrompt(card, config.repoPrompt, mode);
+  const prompt = buildPrompt(card, config.repoPrompt, mode, {
+    triggerCommentId: options?.triggerCommentId,
+  });
   const selectedModel = config.agentModel?.trim() || '';
   const invocation = buildAgentInvocation(config.agentCommand, prompt, selectedModel);
   const streamNote = invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';

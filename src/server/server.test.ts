@@ -592,6 +592,153 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.ok(finalCard.agentProgress.finishedAt);
     assert.match(finalCard.comments[0]?.text ?? '', /🔧 edit_file: src\/App\.tsx/);
   });
+
+  it('validates and triggers continue work from a direct user comment via POST /api/cards/:id/continue', async () => {
+    const promptOutFile = path.join(tempDir, 'api-continue-prompt.txt');
+    const slowContinueScript = path.join(tempDir, 'slow-continue.mjs');
+    fs.writeFileSync(
+      slowContinueScript,
+      `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(promptOutFile)}, process.argv.at(-1) ?? ''); setTimeout(() => process.exit(0), 350);\n`,
+      'utf8',
+    );
+
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `node ${slowContinueScript}`,
+        autoPickDelaySec: 60,
+      }),
+    });
+
+    // 404 for unknown card
+    const missingCardRes = await fetch(`${baseUrl}/api/cards/card_missing/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: 'cmt_1' }),
+    });
+    assert.equal(missingCardRes.status, 404);
+
+    // 400 when attempting to continue a cancelled card
+    const cancelledRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Cancelled continue card', column: 'cancelled' }),
+    });
+    const cancelledCard = (await cancelledRes.json()) as { id: string };
+    const cancelledCommentRes = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Comment on cancelled card' }),
+    });
+    const cancelledComment = (await cancelledCommentRes.json()) as { id: string };
+    const continueCancelledRes = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: cancelledComment.id }),
+    });
+    assert.equal(continueCancelledRes.status, 400);
+    const continueCancelledBody = (await continueCancelledRes.json()) as { ok: boolean; error: string };
+    assert.equal(continueCancelledBody.ok, false);
+    assert.match(continueCancelledBody.error, /cancelled/i);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Continue from comment card', column: 'pr_review' }),
+    });
+    assert.equal(createRes.status, 201);
+    const card = (await createRes.json()) as { id: string };
+
+    // 400 when commentId is missing
+    const missingBodyRes = await fetch(`${baseUrl}/api/cards/${card.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(missingBodyRes.status, 400);
+
+    // 404 when commentId does not exist on the card
+    const missingCommentRes = await fetch(`${baseUrl}/api/cards/${card.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: 'cmt_nonexistent' }),
+    });
+    assert.equal(missingCommentRes.status, 404);
+
+    // Add a direct user comment
+    const commentRes = await fetch(`${baseUrl}/api/cards/${card.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Please add unit tests for the new button' }),
+    });
+    assert.equal(commentRes.status, 201);
+    const userComment = (await commentRes.json()) as { id: string; author: string; text: string };
+    assert.equal(userComment.author, 'user');
+
+    // Trigger continue with the user comment
+    const continueRes = await fetch(`${baseUrl}/api/cards/${card.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: userComment.id }),
+    });
+    assert.equal(continueRes.status, 202);
+    const continueBody = (await continueRes.json()) as {
+      ok: boolean;
+      mode: string;
+      commentId: string;
+      card: BoardState['cards'][number];
+    };
+    assert.equal(continueBody.ok, true);
+    assert.equal(continueBody.mode, 'continue');
+    assert.equal(continueBody.commentId, userComment.id);
+    assert.equal(continueBody.card.id, card.id);
+    assert.equal(continueBody.card.agentStatus, 'running');
+    assert.equal(continueBody.card.agentProgress?.mode, 'continue');
+
+    // Reject duplicate concurrent continue while agent is running
+    const duplicateRes = await fetch(`${baseUrl}/api/cards/${card.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: userComment.id }),
+    });
+    assert.equal(duplicateRes.status, 409);
+
+    // Wait for agent to complete and move back to pr_review
+    const deadline = Date.now() + 6000;
+    let finalCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < deadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      finalCard = s.cards.find((c) => c.id === card.id);
+      if (finalCard?.column === 'pr_review' && finalCard.agentStatus === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    assert.equal(finalCard?.column, 'pr_review');
+    assert.equal(finalCard?.agentStatus, 'idle');
+    assert.equal(finalCard?.agentProgress?.mode, 'continue');
+    assert.ok(finalCard?.comments.some((c) => c.text.includes('Continuing work from comment')));
+    assert.match(finalCard?.comments.at(-1)?.text ?? '', /Continued work from comment \(exit 0\)/);
+
+    const capturedPrompt = fs.readFileSync(promptOutFile, 'utf8');
+    assert.match(
+      capturedPrompt,
+      /User Comment to Continue From:\nPlease add unit tests for the new button/,
+    );
+
+    // 400 when attempting to continue from an agent-authored comment
+    const agentComment = finalCard?.comments.find((c) => c.author === 'agent');
+    assert.ok(agentComment);
+    const agentContinueRes = await fetch(`${baseUrl}/api/cards/${card.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: agentComment.id }),
+    });
+    assert.equal(agentContinueRes.status, 400);
+    const agentErr = (await agentContinueRes.json()) as { error: string };
+    assert.match(agentErr.error, /user comments/i);
+  });
 });
 
 describe('Chalice-style repository filing and modular file sizes', () => {
