@@ -10,13 +10,14 @@ This document visualizes the `ideas-board` architecture, the modular file layout
 flowchart TD
     subgraph UI["Frontend (React + Vite — src/app/)"]
         App["src/app/App.tsx\n7-Column Board Shell (incl. Cancelled)"]
-        Hook["src/app/hooks/useBoardSync.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Mutations"]
-        ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers"]
-        Components["src/app/components/\nBoardHeader, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
+        Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
+        ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
+        Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn, BoardCard,\nNewCardModal, SettingsModal, CardModal (incl. Cancel Card),\nCardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
         Styles["src/app/index.css -> src/app/styles/\nbase.css, header.css, board.css, card.css, modal.css, progress.css"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
         PickupHelper["src/app/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]
+        ModelHelper["src/app/model-state.ts\nbuildModelSelectOptions(), formatModelScanStatus()"]
         ResolveHelper["src/app/resolve-conflict.ts\ngetResolveConflictButtonState(), getCardResolveConflictButtonState(),\ngetResolveConflictFeedbackState(), getCardStatusBadge()"]
         CommentHelper["src/app/comment-action.ts\ngetPendingCommentContinueAction()"]
         DateHelper["src/app/date.ts\nformatLogTimestamp()"]
@@ -28,6 +29,7 @@ flowchart TD
         Hook --> PickupHelper
         RefreshHelper --> PrStatusHelper
         Components --> PrStatusHelper
+        Components --> ModelHelper
         Components --> ResolveHelper
         Components --> CommentHelper
         Components --> DateHelper
@@ -35,7 +37,7 @@ flowchart TD
     end
 
     subgraph Shared["Shared Domain & Progress Helpers (src/shared/)"]
-        Types["src/shared/types.ts\nBoardState, Card, ColumnId, isTerminalColumn(), SyncStatus, AgentProgress"]
+        Types["src/shared/types.ts\nBoardState, Card, ColumnId, isTerminalColumn(), SyncStatus, AgentProgress, LocalModelsState"]
         ProgressHelper["src/shared/progress.ts\ngetAgentProgressSummary(), getAgentProgressHealth(),\nformatDuration(), formatBytes()"]
         ProgressHelper --> Types
     end
@@ -50,15 +52,19 @@ flowchart TD
         Store["src/server/store.ts\nAtomic .ideas-board.json Persistence"]
         Agent["src/server/agent.ts -> src/server/agent/\ntypes, state, run-files, prompt, scheduler,\nexecutor, run-watcher, run-finalizer, recovery"]
         AgentRunner["src/server/agent-runner.mjs\nDetached Sidecar Runner (survives server hot reload)\nPersists spec/runner/output.ndjson/stop/exit in .ideas-board-runs/"]
-        AgentProgress["src/server/agent-progress.ts -> src/server/agent-progress/\ninvocation, text-utils, json-events, parser, tracker"]
+        AgentProgress["src/server/agent-progress.ts -> src/server/agent-progress/\ninvocation (stream-json + --model), text-utils, json-events, parser, tracker"]
+        LocalModels["src/server/models.ts -> src/server/models/\nparsers.ts, scanner.ts\nLocal Machine LLM Model Discovery (agy / ollama / llm / opencode)"]
         PrSync["src/server/pr-sync.ts -> src/server/pr-sync/\ntypes, parsers, github-cli, engine, tracker"]
 
         Entry --> HTTP
         Entry --> Agent
         Entry --> PrSync
+        Entry --> LocalModels
         HTTP --> Store
         HTTP --> Agent
         HTTP --> PrSync
+        HTTP --> LocalModels
+        LocalModels -->|persisted localModels + WS broadcast| Store
         Agent --> AgentProgress
         Agent <-->|detached spawn, output.ndjson tail, stop.json & startup reattach| AgentRunner
         Agent -->|ready-for-review trigger| PrSync
@@ -76,13 +82,14 @@ flowchart TD
     subgraph External["External Tools"]
         GH["GitHub CLI (gh pr list --state all / gh pr view)"]
         Git["Local Git (origin remote detection & merged PR log fallback)"]
-        AgentCLI["Local Agent CLI (e.g. agy --output-format stream-json -p / claude -p)"]
+        AgentCLI["Local Agent CLI (e.g. agy --output-format stream-json --model <id> -p / claude -p / ollama)"]
     end
 
     ApiClient <-->|REST + 30s poll| HTTP
     Hook <-->|Live state & sync events| HTTP
     PrSync --> GH
     PrSync --> Git
+    LocalModels -->|agy models / ollama list / llm models / opencode models| AgentCLI
     AgentRunner --> AgentCLI
 ```
 
@@ -107,8 +114,8 @@ sequenceDiagram
         API-->>UI: 409 { error, card }
         Note over UI: Re-syncs latest running card state
     else Agent starts
-        Runner->>Tracker: buildAgentInvocation(agentCommand, prompt)
-        Note over Tracker: Auto-enables --output-format stream-json<br/>for agy -p / claude -p when unspecified
+        Runner->>Tracker: buildAgentInvocation(agentCommand, prompt, agentModel)
+        Note over Tracker: Auto-enables --output-format stream-json<br/>and injects selected --model (or -m / ollama run) before -p
         Runner->>CLI: spawn detached runner -> CLI (guarded try/catch)
         Runner->>Store: updateCard(in_progress, running, agentProgress + PID)
         API-->>UI: 202 { ok: true, mode, card }
@@ -317,9 +324,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart TB
-    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts, e2e/hot-reload.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
-    Bowl["3. Wide Bowl — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,pr-sync,testing-doc}.test.ts\nsrc/server/http/sync-and-pickup.test.ts, src/server/agent/{scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Detached Runner Recovery, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Bowl["3. Wide Bowl — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{models-api,sync-and-pickup}.test.ts, src/server/agent/{scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
+    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Bowl --> Rim
@@ -332,6 +339,7 @@ flowchart TB
 | `e2e/auto-update-refresh.spec.ts` | Playwright real-browser E2E suite for the compact merged RHS auto-update & refresh control — verifies RHS placement (removed from LHS with no duplicate standalone `Refresh` button), compact size, 30s default countdown & tooltip, manual click triggering `/api/sync` (moving merged PRs to **Done**), and pause/resume toggle behavior |
 | `e2e/comment-continue.spec.ts` | Playwright real-browser E2E suite for the post-comment **Continue with comment** action — verifies the button stays hidden for pre-existing comments, appears only directly after user submission, supports dismissing, triggers `POST /api/cards/:id/continue` with `User Comment to Continue From:` prompt & live `Continuing` progress, stays hidden after agent reply, and stays hidden on `Cancelled` or already-running cards |
 | `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
+| `e2e/local-models.spec.ts` | Playwright real-browser E2E suite for local LLM model discovery & selection — verifies scanning available local models via the header **Scan** button, selecting & persisting a model across page reloads, re-scanning inside **Repo Settings** to pick up newly available models, passing `--model <id>` & `IDEAS_BOARD_AGENT_MODEL` when running a card agent, and displaying clear error feedback when scanning an unavailable CLI binary |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
@@ -340,9 +348,12 @@ flowchart TB
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
+| `src/app/model-state.test.ts` | `src/app/model-state.ts` — dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`) |
 | `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
 | `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text |
-| `src/server/agent-progress.test.ts` | `src/server/agent-progress/*` — `buildAgentInvocation` stream-json auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation (`tracker.ts`) |
+| `src/server/agent-progress.test.ts` | `src/server/agent-progress/*` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation (`tracker.ts`) |
+| `src/server/models.test.ts` | `src/server/models/*` — `parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`, configured binary scanning, error reporting, and multi-CLI fallback probing |
+| `src/server/http/models-api.test.ts` | `GET /api/models`, `POST /api/models/scan` (with WS broadcast & error handling), `PUT /api/config { agentModel }`, and end-to-end verification that running a card passes `--model` and `IDEAS_BOARD_AGENT_MODEL` to the CLI |
 | `src/server/pr-sync/parsers.test.ts` | `src/server/pr-sync/parsers.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts |
 | `src/server/pr-sync.test.ts` | `src/server/pr-sync/engine.ts` — repo batching, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage`, skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync |
 | `src/server/pr-sync/tracker.test.ts` | `src/server/pr-sync/tracker.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle |

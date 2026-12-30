@@ -1,12 +1,20 @@
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
-import type { SyncStatus } from '../../shared/types';
+import type { LocalModelsState, SyncStatus } from '../../shared/types';
+import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 
 interface BoardHeaderProps {
   connected: boolean;
   repoPath: string;
+  agentModel?: string;
+  localModels?: LocalModelsState;
+  scanningModels: boolean;
+  updatingModel: boolean;
+  modelActionError?: string | null;
+  onSelectModel: (modelId: string) => void;
+  onScanModels: () => void;
   autoRefreshEnabled: boolean;
   onToggleAutoRefresh: () => void;
   refreshDisplay: RefreshDisplayState;
@@ -23,6 +31,13 @@ interface BoardHeaderProps {
 export function BoardHeader({
   connected,
   repoPath,
+  agentModel,
+  localModels,
+  scanningModels,
+  updatingModel,
+  modelActionError,
+  onSelectModel,
+  onScanModels,
   autoRefreshEnabled,
   onToggleAutoRefresh,
   refreshDisplay,
@@ -48,6 +63,15 @@ export function BoardHeader({
           <FolderGit2 size={15} />
           <span>{repoPath || 'Set local repo path...'}</span>
         </button>
+        <ModelSelector
+          selectedModel={agentModel}
+          localModels={localModels}
+          scanningModels={scanningModels}
+          updatingModel={updatingModel}
+          modelActionError={modelActionError}
+          onSelectModel={onSelectModel}
+          onScanModels={onScanModels}
+        />
       </div>
 
       <div className="header-actions">
