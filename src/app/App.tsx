@@ -7,6 +7,7 @@ import { NewCardModal } from './components/NewCardModal';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBanners } from './components/StatusBanners';
 import { useBoardSync } from './hooks/useBoardSync';
+import { useLocalModels } from './hooks/useLocalModels';
 
 export default function App() {
   const {
@@ -26,6 +27,8 @@ export default function App() {
     refreshDisplay,
     pickupDisplay,
     applyCardUpdate,
+    applyConfigUpdate,
+    applyLocalModelsUpdate,
     applySyncStatus,
     syncNow,
     toggleAutoPickup,
@@ -33,6 +36,17 @@ export default function App() {
     stopAgent,
     resolveConflictFromCard,
   } = useBoardSync();
+
+  const {
+    scanningModels,
+    updatingModel,
+    modelActionError,
+    scanModels,
+    selectModel,
+  } = useLocalModels({
+    onConfigUpdated: applyConfigUpdate,
+    onLocalModelsUpdated: applyLocalModelsUpdate,
+  });
 
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -48,6 +62,13 @@ export default function App() {
       <BoardHeader
         connected={connected}
         repoPath={state.config.repoPath}
+        agentModel={state.config.agentModel}
+        localModels={state.localModels}
+        scanningModels={scanningModels}
+        updatingModel={updatingModel}
+        modelActionError={modelActionError}
+        onSelectModel={(modelId) => void selectModel(modelId)}
+        onScanModels={() => void scanModels()}
         autoRefreshEnabled={autoRefreshEnabled}
         onToggleAutoRefresh={() => setAutoRefreshEnabled((prev) => !prev)}
         refreshDisplay={refreshDisplay}
@@ -108,7 +129,15 @@ export default function App() {
       {showNewCard && <NewCardModal onClose={() => setShowNewCard(false)} />}
 
       {showSettings && (
-        <SettingsModal config={state.config} onClose={() => setShowSettings(false)} />
+        <SettingsModal
+          config={state.config}
+          localModels={state.localModels}
+          scanningModels={scanningModels}
+          modelActionError={modelActionError}
+          onScanModels={scanModels}
+          onConfigSaved={applyConfigUpdate}
+          onClose={() => setShowSettings(false)}
+        />
       )}
 
       {selectedCard && (

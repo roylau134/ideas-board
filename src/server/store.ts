@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { BoardState, Card, ColumnId, Comment, RepoConfig } from '../shared/types.js';
+import type {
+  BoardState,
+  Card,
+  ColumnId,
+  Comment,
+  LocalModelsState,
+  RepoConfig,
+} from '../shared/types.js';
 import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   DEFAULT_NEW_CARD_COLUMN,
@@ -18,6 +25,7 @@ const DEFAULT_STATE: BoardState = {
     repoPath: '',
     repoPrompt: '',
     agentCommand: 'agy',
+    agentModel: '',
     autoPickDelaySec: 5,
     autoPickupPaused: false,
     maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
@@ -47,6 +55,9 @@ class Store {
             maxConcurrentCards: normalizeMaxConcurrentCards(mergedConfig.maxConcurrentCards),
           },
           cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          ...(parsed.localModels && Array.isArray(parsed.localModels.models)
+            ? { localModels: parsed.localModels }
+            : {}),
         };
       }
     } catch (err) {
@@ -77,6 +88,10 @@ class Store {
     this.state.config = {
       ...this.state.config,
       ...patch,
+      agentModel:
+        typeof patch.agentModel === 'string'
+          ? patch.agentModel.trim()
+          : (this.state.config.agentModel ?? ''),
       autoPickupPaused: Boolean(
         patch.autoPickupPaused !== undefined
           ? patch.autoPickupPaused
@@ -90,6 +105,12 @@ class Store {
     };
     this.save();
     return this.state.config;
+  }
+
+  setLocalModels(localModels: LocalModelsState): LocalModelsState {
+    this.state.localModels = localModels;
+    this.save();
+    return localModels;
   }
 
   getCard(id: string): Card | undefined {

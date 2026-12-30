@@ -62,6 +62,75 @@ describe('buildAgentInvocation', () => {
     ]);
     assert.equal(inv.streamFormat, 'stream-json');
   });
+
+  it('applies selected agentModel for supported CLIs without breaking generic commands', () => {
+    const agyWithModel = buildAgentInvocation(
+      'agy --dangerously-skip-permissions -p',
+      'Implement feature',
+      'gemini-4-neon-high',
+    );
+    assert.deepEqual(agyWithModel.args, [
+      '--output-format',
+      'stream-json',
+      '--model',
+      'gemini-4-neon-high',
+      '--dangerously-skip-permissions',
+      '-p',
+      'Implement feature',
+    ]);
+
+    const agyOverride = buildAgentInvocation(
+      'agy --model old-model -p',
+      'Prompt',
+      'claude-sonnet-5-5-high',
+    );
+    assert.deepEqual(agyOverride.args, [
+      '--output-format',
+      'stream-json',
+      '--model',
+      'claude-sonnet-5-5-high',
+      '-p',
+      'Prompt',
+    ]);
+
+    const agyOverrideEq = buildAgentInvocation(
+      'agy --model=old-model -p',
+      'Prompt',
+      'gemini-4-carbon-high',
+    );
+    assert.deepEqual(agyOverrideEq.args, [
+      '--output-format',
+      'stream-json',
+      '--model',
+      'gemini-4-carbon-high',
+      '-p',
+      'Prompt',
+    ]);
+
+    const claudeWithModel = buildAgentInvocation('claude -p', 'Fix bug', 'claude-opus-5-5-high');
+    assert.deepEqual(claudeWithModel.args, [
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--model',
+      'claude-opus-5-5-high',
+      '-p',
+      'Fix bug',
+    ]);
+
+    const llmWithModel = buildAgentInvocation('llm -m old', 'Prompt', 'gpt-4o');
+    assert.deepEqual(llmWithModel.args, ['-m', 'gpt-4o', 'Prompt']);
+
+    const ollamaWithModel = buildAgentInvocation('ollama run', 'Prompt', 'qwen2.5-coder:7b');
+    assert.deepEqual(ollamaWithModel.args, ['run', 'qwen2.5-coder:7b', 'Prompt']);
+
+    const ollamaReplace = buildAgentInvocation('ollama run llama3.2', 'Prompt', 'qwen2.5-coder:7b');
+    assert.deepEqual(ollamaReplace.args, ['run', 'qwen2.5-coder:7b', 'Prompt']);
+
+    // Generic node commands must not receive unexpected --model flags
+    const nodeCmd = buildAgentInvocation('node -e process.exit(0)', 'Prompt', 'gemini-4-neon-high');
+    assert.deepEqual(nodeCmd.args, ['-e', 'process.exit(0)', 'Prompt']);
+  });
 });
 
 describe('stream-json and plain-text progress parser', () => {

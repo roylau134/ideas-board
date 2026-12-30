@@ -20,6 +20,7 @@ import {
   syncTracker,
   type SyncOptions,
 } from '../pr-sync.js';
+import { scanAndStoreLocalModels } from '../models.js';
 import { store } from '../store.js';
 import { readBody, sendJson, serveStaticFrontend } from './utils.js';
 
@@ -137,6 +138,42 @@ async function handleCardMutationRoutes(
   return false;
 }
 
+function dispatchCardAgentRun(
+  res: http.ServerResponse,
+  id: string,
+  options: {
+    mode?: 'resolve_conflict' | 'continue';
+    triggerCommentId?: string;
+    fallbackError: string;
+    extraPayload?: Record<string, unknown>;
+  },
+): void {
+  const existing = store.getCard(id);
+  if (isCardRunning(id)) {
+    sendJson(res, 409, { error: 'Agent is already running for this card', card: existing });
+    return;
+  }
+  void runAgentForCard(
+    id,
+    options.mode ? { mode: options.mode, triggerCommentId: options.triggerCommentId } : undefined,
+  );
+  if (!isCardRunning(id) && !isCardQueued(id)) {
+    const cfg = store.getState().config;
+    const error =
+      validateAgentRepoPath(cfg.repoPath) ??
+      validateAgentCommand(cfg.agentCommand) ??
+      options.fallbackError;
+    sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
+    return;
+  }
+  sendJson(res, 202, {
+    ok: true,
+    ...options.extraPayload,
+    queued: !isCardRunning(id),
+    card: store.getCard(id),
+  });
+}
+
 async function handleAgentActionRoutes(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -158,24 +195,7 @@ async function handleAgentActionRoutes(
       });
       return true;
     }
-    if (isCardRunning(id)) {
-      sendJson(res, 409, {
-        error: 'Agent is already running for this card',
-        card: existing,
-      });
-      return true;
-    }
-    void runAgentForCard(id);
-    if (!isCardRunning(id) && !isCardQueued(id)) {
-      const cfg = store.getState().config;
-      const error =
-        validateAgentRepoPath(cfg.repoPath) ??
-        validateAgentCommand(cfg.agentCommand) ??
-        'Failed to start agent';
-      sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
-      return true;
-    }
-    sendJson(res, 202, { ok: true, queued: !isCardRunning(id), card: store.getCard(id) });
+    dispatchCardAgentRun(res, id, { fallbackError: 'Failed to start agent' });
     return true;
   }
 
@@ -207,28 +227,10 @@ async function handleAgentActionRoutes(
       });
       return true;
     }
-    if (isCardRunning(id)) {
-      sendJson(res, 409, {
-        error: 'Agent is already running for this card',
-        card: existing,
-      });
-      return true;
-    }
-    void runAgentForCard(id, { mode: 'resolve_conflict' });
-    if (!isCardRunning(id) && !isCardQueued(id)) {
-      const cfg = store.getState().config;
-      const error =
-        validateAgentRepoPath(cfg.repoPath) ??
-        validateAgentCommand(cfg.agentCommand) ??
-        'Failed to start conflict resolution';
-      sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
-      return true;
-    }
-    sendJson(res, 202, {
-      ok: true,
+    dispatchCardAgentRun(res, id, {
       mode: 'resolve_conflict',
-      queued: !isCardRunning(id),
-      card: store.getCard(id),
+      fallbackError: 'Failed to start conflict resolution',
+      extraPayload: { mode: 'resolve_conflict' },
     });
     return true;
   }
@@ -264,29 +266,11 @@ async function handleAgentActionRoutes(
       sendJson(res, 400, { error: 'Only user comments can trigger continue' });
       return true;
     }
-    if (isCardRunning(id)) {
-      sendJson(res, 409, {
-        error: 'Agent is already running for this card',
-        card: existing,
-      });
-      return true;
-    }
-    void runAgentForCard(id, { mode: 'continue', triggerCommentId: comment.id });
-    if (!isCardRunning(id) && !isCardQueued(id)) {
-      const cfg = store.getState().config;
-      const error =
-        validateAgentRepoPath(cfg.repoPath) ??
-        validateAgentCommand(cfg.agentCommand) ??
-        'Failed to continue work from comment';
-      sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
-      return true;
-    }
-    sendJson(res, 202, {
-      ok: true,
+    dispatchCardAgentRun(res, id, {
       mode: 'continue',
-      queued: !isCardRunning(id),
-      commentId: comment.id,
-      card: store.getCard(id),
+      triggerCommentId: comment.id,
+      fallbackError: 'Failed to continue work from comment',
+      extraPayload: { mode: 'continue', commentId: comment.id },
     });
     return true;
   }
@@ -306,6 +290,31 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
 
       if (pathname === '/api/sync/status' && req.method === 'GET') {
         return sendJson(res, 200, syncTracker.getStatus(store));
+      }
+
+      if (pathname === '/api/models' && req.method === 'GET') {
+        if (url.searchParams.get('scan') === '1' || url.searchParams.get('scan') === 'true') {
+          const agentCommand = url.searchParams.get('agentCommand') ?? undefined;
+          const localModels = await scanAndStoreLocalModels({ agentCommand });
+          return sendJson(res, 200, localModels);
+        }
+        return sendJson(
+          res,
+          200,
+          store.getState().localModels ?? { models: [], scannedAt: null },
+        );
+      }
+
+      if (pathname === '/api/models/scan' && req.method === 'POST') {
+        const body = await readBody(req);
+        const agentCommand =
+          typeof body.agentCommand === 'string' ? body.agentCommand : undefined;
+        const localModels = await scanAndStoreLocalModels({ agentCommand });
+        return sendJson(res, 200, {
+          ok: true,
+          localModels,
+          state: ctx.getBoardStatePayload(),
+        });
       }
 
       if (pathname === '/api/config' && req.method === 'PUT') {

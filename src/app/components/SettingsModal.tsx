@@ -1,21 +1,50 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
-import { normalizeMaxConcurrentCards, type RepoConfig } from '../../shared/types';
+import { RefreshCw, X } from 'lucide-react';
+import {
+  normalizeMaxConcurrentCards,
+  type LocalModelsState,
+  type RepoConfig,
+} from '../../shared/types';
+import { updateConfigApi } from '../api/boardApi';
+import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 
-export function SettingsModal({ config, onClose }: { config: RepoConfig; onClose: () => void }) {
-  const [form, setForm] = useState<RepoConfig>(config);
+interface SettingsModalProps {
+  config: RepoConfig;
+  localModels?: LocalModelsState;
+  scanningModels: boolean;
+  modelActionError?: string | null;
+  onScanModels: (agentCommand?: string) => Promise<LocalModelsState | null>;
+  onConfigSaved?: (config: RepoConfig) => void;
+  onClose: () => void;
+}
+
+export function SettingsModal({
+  config,
+  localModels,
+  scanningModels,
+  modelActionError,
+  onScanModels,
+  onConfigSaved,
+  onClose,
+}: SettingsModalProps) {
+  const [form, setForm] = useState<RepoConfig>({
+    ...config,
+    agentModel: config.agentModel ?? '',
+  });
   const [maxConcurrentInput, setMaxConcurrentInput] = useState(
     String(normalizeMaxConcurrentCards(config.maxConcurrentCards)),
   );
 
+  const modelOptions = buildModelSelectOptions(localModels, form.agentModel);
+  const scanStatus = formatModelScanStatus(localModels, scanningModels, modelActionError);
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     const maxConcurrentCards = normalizeMaxConcurrentCards(maxConcurrentInput);
-    await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, maxConcurrentCards }),
-    });
+    const result = await updateConfigApi({ ...form, maxConcurrentCards });
+    if (result.ok) {
+      onConfigSaved?.(result.config);
+    }
     onClose();
   }
 
@@ -24,7 +53,7 @@ export function SettingsModal({ config, onClose }: { config: RepoConfig; onClose
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSave}>
         <div className="modal-header">
           <strong>Repository &amp; Agent Settings</strong>
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose} aria-label="Close settings modal">
             <X size={15} />
           </button>
         </div>
@@ -54,6 +83,40 @@ export function SettingsModal({ config, onClose }: { config: RepoConfig; onClose
               value={form.agentCommand}
               onChange={(e) => setForm({ ...form, agentCommand: e.target.value })}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="settings-agent-model">Available LLM Model (Local Machine)</label>
+            <div className="model-input-row">
+              <select
+                id="settings-agent-model"
+                className="select"
+                aria-label="Settings LLM model"
+                value={form.agentModel ?? ''}
+                onChange={(e) => setForm({ ...form, agentModel: e.target.value })}
+              >
+                <option value="">Default (CLI default)</option>
+                {modelOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn model-modal-scan-btn"
+                onClick={() => void onScanModels(form.agentCommand)}
+                disabled={scanningModels}
+              >
+                <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
+                {scanningModels ? 'Scanning...' : 'Scan Models'}
+              </button>
+            </div>
+            <div
+              className={`model-scan-status model-scan-status-${scanStatus.tone}`}
+              role="status"
+            >
+              {scanStatus.text}
+            </div>
           </div>
           <div className="field">
             <label>Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)</label>
