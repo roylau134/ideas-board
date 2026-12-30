@@ -20,11 +20,16 @@ Then open the Vite URL printed in the terminal (by default `http://localhost:517
 
 ## Testing
 
+This repository follows the **Chalice Testing Approach** (Base static checks & build -> Stem colocated unit tests -> Wide Bowl isolated local integration & contract tests -> Rim selective Playwright browser E2E tests).
+
 ```bash
-npm test          # Unit & API integration tests
-npm run test:e2e  # Build UI & run Playwright browser E2E tests
-npm run test:all  # Run all unit, API, and browser E2E tests
+npm run build     # Base: strict TypeScript check (tsc -b) & Vite production build
+npm test          # Stem + Wide Bowl (+ embedded UI check): tsx --test "src/**/*.test.ts"
+npm run test:e2e  # Base + Rim: build UI & run Playwright browser E2E tests
+npm run test:all  # All 4 Chalice layers: unit, integration, contract, and browser E2E
 ```
+
+See [docs/testing.md](docs/testing.md) for the full Chalice testing guide and [AGENTS.md](AGENTS.md) for LLM contributor operating instructions.
 
 ## Project Structure
 

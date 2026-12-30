@@ -1,0 +1,226 @@
+# Testing Guide (Chalice Testing Approach)
+
+This document defines the testing strategy for `ideas-board` and serves as **direct operating instructions for future LLMs and contributors**.
+
+---
+
+## Core Mandate for Future LLMs
+
+1. **Always build on top of `main`.** Start every card/task on a fresh branch created from the latest `origin/main`.
+2. **Cover every behavioral change with tests.** Do not open a PR for a feature, bug fix, or state-transition change without adding or updating automated tests for happy paths, error paths, and edge cases.
+3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App.test.ts`) and run `npm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
+4. **Keep production modules modular and focused.** Keep production source files under `src/` modular and under 400 lines (enforced by [src/server/server.test.ts](../src/server/server.test.ts)) so tests stay colocated, reviewable, and low-conflict.
+5. **Keep the system diagram and testing docs in sync.** Whenever work updates system design, testing approach, workflows, or adds/renames a test suite (`src/**/*.test.ts` or `e2e/*.spec.ts`), update [docs/system-diagram.md](system-diagram.md) (Mermaid diagrams and Test Coverage Map) and the **Test Suite Inventory** below in the same PR.
+6. **Verify before opening a PR.** Run `npm run test:all` (or `npm run build` + `npm test`, plus `npm run test:e2e` whenever UI, API, or browser flows are touched) and confirm every suite passes. Never weaken assertions, delete valid tests, or skip failing tests just to turn a run green.
+7. **Explain docs-only exceptions.** If a change is strictly prose/formatting with zero behavioral impact, state explicitly in the PR why no behavioral tests were added (note: documentation structure, cross-links, and suite inventory are still enforced by [src/server/testing-doc.test.ts](../src/server/testing-doc.test.ts)).
+
+---
+
+## What Is the Chalice Testing Approach?
+
+The **Chalice Testing Approach** combines two reinforcing principles tailored to `ideas-board`:
+
+1. **The Chalice-shaped Testing Trophy** (popularized by Kent C. Dodds and inspired by Guillermo Rauch's maxim *"Write tests. Not too many. Mostly integration."*): allocate testing effort across four layers to maximize real-world confidence per minute of runtime and maintenance.
+2. **Chalice-style colocated layout & local contract harnesses**: organize source and colocated tests under `src/app/`, `src/server/`, and `src/shared/`, keep entrypoints thin, and test real HTTP/WebSocket/store/scheduler contracts locally in fast isolated sandboxes—stubbing only external boundaries (`agy`, `claude`, `gh`, clock).
+
+> *"The more your tests resemble the way your software is used, the more confidence they can give you."*
+
+```text
+          _______________________
+         /      E2E / UI         \      <- 4. Rim: Selective Playwright browser tests
+        /      (Playwright)       \        for critical UI & real-browser journeys
+       /___________________________\
+      /                             \
+     /   Integration & Contract      \  <- 3. Wide Bowl (PRIMARY FOCUS): Real local
+     \   (HTTP, WS, Store, Agent,    /     HTTP/WS server, store, detached runner,
+      \      PR Sync, Recovery)     /      scheduler & PR sync in isolated sandboxes
+       \___________________________/
+                  |     |
+                  |Unit |               <- 2. Stem: Focused colocated unit tests for
+                  |Tests|                  pure helpers, parsers & state derivations
+              ____|_____|____
+             / Static Checks \          <- 1. Base: Strict TypeScript (tsc -b) +
+            /  & Vite Build   \            Vite production bundle (npm run build)
+           /___________________\
+```
+
+### Why Chalice Over a Classic Test Pyramid Here?
+
+In `ideas-board`, the highest-risk failures happen **at boundaries**, not inside isolated utility functions:
+- Browser UI ↔ REST API ↔ WebSocket live state & sync broadcasts (`src/app/hooks/useBoardSync.ts`, `src/app/components/*` ↔ `src/server/http/*`)
+- Scheduler ↔ Detached sidecar runner ↔ Server hot-reload reattachment (`src/server/agent/*` ↔ `src/server/agent-runner.mjs` ↔ `.ideas-board-runs/`)
+- Store persistence ↔ Atomic JSON writes ↔ `prUrl` / `prStatus` / `autoPickupPaused` / terminal `Done` & `Cancelled` transitions (`src/server/store.ts`)
+- PR sync ↔ `gh` CLI JSON parsing ↔ Local `git log` fallback (`src/server/pr-sync/*`)
+
+Investing heavily in the **Wide Bowl** (fast local integration & contract tests with zero network/LLM flake), anchored by a strict **Base** (`tsc -b && vite build`), supported by a lean **Stem** of pure-logic unit tests, and topped by a focused **Rim** of Playwright browser E2E specs catches real regressions without brittle mock-heavy unit tests or slow E2E bloat.
+
+---
+
+## Quick Commands Reference
+
+All test and build commands live in [package.json](../package.json):
+
+| Command | Chalice Layer(s) | What It Runs |
+| --- | --- | --- |
+| `npm run build` | **Base** | `tsc -b && vite build` — strict TypeScript checks across `src/` (including colocated `*.test.ts`) + production frontend bundle into `dist/` |
+| `npm test` | **Stem + Wide Bowl** (+ embedded UI check) | `tsx --test "src/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, and doc-integrity suites under `src/` |
+| `npm run test:e2e` | **Base + Rim** | `npm run build && playwright test` — builds `dist/` and runs all real-browser Playwright specs under `e2e/` |
+| `npm run test:all` | **All 4 Layers** | `npm test && npm run test:e2e` — full pre-PR verification across every layer |
+
+Targeted runs while iterating (always run the full relevant scripts before opening a PR):
+
+```bash
+# Run a single colocated test file
+npx tsx --test src/server/agent/executor.test.ts
+
+# Run a single Playwright E2E spec
+npm run build && npx playwright test e2e/resolve-conflict.spec.ts
+```
+
+---
+
+## Change-to-Test Decision Matrix
+
+Use this table to determine which Chalice layers and files **must** be updated for your task:
+
+| Area Changed | Required Chalice Layers | Where to Add / Update Tests |
+| --- | --- | --- |
+| Pure UI state / formatting helpers (`src/app/pr-status.ts`, `src/app/refresh-state.ts`, `src/app/pickup-state.ts`, `src/app/resolve-conflict.ts`, `src/app/date.ts`) | **Base + Stem** | Colocated unit test (`src/app/<module>.test.ts`) |
+| Shared types & progress health/formatting (`src/shared/types.ts`, `src/shared/progress.ts`) | **Base + Stem** (+ Wide Bowl if contracts change) | `src/shared/progress.test.ts` (and affected `src/server/**/*.test.ts`) |
+| React UI components, hooks, API client, modals, buttons, badges, styles (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/api/*`, `src/app/index.css`, `src/app/styles/*`) | **Base + Stem + Rim** | Extract pure derivation into `src/app/*.ts` + colocated unit test **and** add/update Playwright test in `e2e/*.spec.ts` (or `src/app/App.test.ts`) |
+| HTTP API routes, WebSocket events, store persistence (`src/server/server.ts`, `src/server/http/*`, `src/server/store.ts`) | **Base + Wide Bowl** (+ Rim if UI consumes new contract) | `src/server/server.test.ts`, `src/server/http/sync-and-pickup.test.ts`, `src/server/server-hot-reload.test.ts` (real HTTP/WS server on ephemeral port) |
+| Agent scheduler, prompt builder, stream-json parser, detached runner, hot-reload recovery (`src/server/agent/*`, `src/server/agent-progress/*`, `src/server/agent-runner.mjs`) | **Base + Stem + Wide Bowl** (+ Rim for UI progress/recovery) | `src/server/agent-progress.test.ts`, `src/server/agent.test.ts`, `src/server/agent/{scheduler,executor,recovery}.test.ts`, `src/server/server-hot-reload.test.ts`, and `e2e/hot-reload.spec.ts` / `e2e/resolve-conflict.spec.ts` |
+| PR discovery, `gh` status/conflict parsing, auto-move, local git fallback, sync tracker (`src/server/pr-sync/*`) | **Base + Stem + Wide Bowl** | `src/server/pr-sync/parsers.test.ts`, `src/server/pr-sync.test.ts`, `src/server/pr-sync/tracker.test.ts` (and `src/server/http/sync-and-pickup.test.ts` / `src/app/App.test.ts` for API/UI sync) |
+| Architecture, testing strategy, or LLM docs (`docs/testing.md`, `AGENTS.md`, `docs/system-diagram.md`, `README.md`) | **Base + Wide Bowl (Doc Integrity)** | `src/server/testing-doc.test.ts` + update [docs/system-diagram.md](system-diagram.md) |
+
+---
+
+## Test Suite Inventory (Mapped by Chalice Layer)
+
+Every test file in the repository belongs to a Chalice layer and must stay listed here and in [docs/system-diagram.md](system-diagram.md):
+
+### Layer 1 — Base (Static Analysis & Build)
+- TypeScript strict mode (`tsconfig.json` includes all of `src/`, type-checking app, server, shared modules, and colocated `*.test.ts` files).
+- Production Vite bundle check (`npm run build`).
+
+### Layer 2 — Stem (Focused Colocated Unit Tests)
+- `src/app/date.test.ts` — Relative & full timestamp formatting (`Today`, `Yesterday`, calendar dates).
+- `src/app/pickup-state.test.ts` — Waiting/queued/running card counts, header & TODO pickup labels, paused banner copy.
+- `src/app/pr-status.test.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback`.
+- `src/app/refresh-state.test.ts` — Header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, and diagnostic tooltips.
+- `src/app/resolve-conflict.test.ts` — Task mode labels, active conflict-resolution detection, modal & compact card Resolve Conflict button states (hidden for `done`/`cancelled`), pinned feedback banners, and board/header card status badges.
+- `src/shared/progress.test.ts` — Duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text.
+- `src/server/agent-progress.test.ts` — `buildAgentInvocation` stream-json auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` capture (`tracker.ts`).
+- `src/server/pr-sync/parsers.test.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts.
+
+### Layer 3 — Wide Bowl (Isolated Local Integration & Contract Tests)
+- `src/server/agent.test.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, comment PR URL fallback, and conflict-resolution execution.
+- `src/server/agent/scheduler.test.ts` — Triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards).
+- `src/server/agent/executor.test.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard.
+- `src/server/agent/recovery.test.ts` — Stale running/queued state reconciliation, detached hot-reload reattachment (`detachAllActiveAgents`, `recoverAgentsOnStartup`), mid-restart finalization, kill after reload, and dead `runDir` cleanup.
+- `src/server/pr-sync.test.ts` — Repo batching, shorthand `PR #N` & branch-name discovery, merged->`Done` and closed->`Triage` auto-moves, skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync.
+- `src/server/pr-sync/tracker.test.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle.
+- `src/server/http/sync-and-pickup.test.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume.
+- `src/server/server-hot-reload.test.ts` — Server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion).
+- `src/server/server.test.ts` — Full live Node HTTP + WebSocket contract suite on ephemeral ports: triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run` and `/resolve-conflict` with `400` on `Cancelled`), resolve conflict (`202` / `400` / `409`), live `agentProgress` WS streaming, Chalice-style repository layout, and production source-file modularity (< 400 lines) guard.
+- `src/server/testing-doc.test.ts` — Documentation & governance integrity tests verifying Chalice rules, `AGENTS.md` / `README.md` cross-links, valid local markdown links, valid `package.json` npm script references, absence of stale pre-Chalice paths, and 100% test-suite registration across `docs/testing.md` and `docs/system-diagram.md`.
+
+### Layer 4 — Rim (Selective Playwright Browser E2E Tests)
+- `e2e/cancelled-status.spec.ts` — Real-browser Playwright suite for the **Cancelled** status: 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled**.
+- `e2e/hot-reload.spec.ts` — Real-browser Playwright suite verifying mid-run server restart without browser refresh, WebSocket auto-reconnection, `reattached` progress tag & step, live post-reload output & `PR_URL` transition to **PR Review**, and killing a reattached agent from the UI.
+- `e2e/resolve-conflict.spec.ts` — Real-browser Playwright suite covering Resolve Conflict flows (with and without `prUrl`), immediate spinning UI/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent**, `400` validation banners, stale-running recovery, manual runs while paused, and narrow-viewport layout.
+- `src/app/App.test.ts` — Embedded Playwright browser test (run under `npm test` when `dist/index.html` and Chromium/Chrome are available) verifying `PR Review` **Sync** auto-moves with a mocked `gh` CLI, conflict-colored badges/cards, compact card-level Resolve Conflict button, and `CardModal` **Check Status** feedback.
+
+---
+
+## Harness Patterns & Isolation Rules
+
+Follow these exact conventions when writing or extending tests in `ideas-board`.
+
+### 1. Stem: Colocated Pure Unit Tests (`node:test` + `node:assert/strict`)
+- Keep React components (`src/app/components/*`, `src/app/App.tsx`) and server handlers (`src/server/http/routes.ts`) thin by moving branching UI/domain logic into pure helper modules.
+- Colocate `<name>.test.ts` next to `<name>.ts` using ESM `.js` import specifiers (required by Node/tsx ESM resolution):
+
+```ts
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { getPrStatusBadge } from './pr-status.js';
+
+describe('getPrStatusBadge', () => {
+  it('marks conflicting PRs with danger styling', () => {
+    const badge = getPrStatusBadge({ state: 'open', mergeable: 'CONFLICTING' });
+    assert.equal(badge?.tone, 'danger');
+  });
+});
+```
+
+### 2. Wide Bowl (Module Integration): Isolate `IDEAS_BOARD_DATA_FILE` *Before* Importing `store`
+`src/server/store.ts` reads `process.env.IDEAS_BOARD_DATA_FILE` at module evaluation time. **Never** use a static top-level `import { store } from './store.js'` in integration tests—doing so mutates the workspace's real `.ideas-board.json`. Always create a temp directory, set `IDEAS_BOARD_DATA_FILE`, and dynamically `await import(...)`:
+
+```ts
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, beforeEach, describe, it, mock } from 'node:test';
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-feature-test-'));
+process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
+
+const { store } = await import('./store.js');
+const { runAgentForCard, cancelScheduledCard } = await import('./agent.js');
+```
+
+- **Stub external boundaries only:** Use `node -e "..."` for `agentCommand` (e.g. `node -e process.exit(0)`), injected fake PR fetchers for `pr-sync`, and `mock.timers` (`mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })`) for timers.
+- **Keep real internal wiring:** Exercise the real `store`, `agent`, `agent-progress`, and `pr-sync` together instead of mocking internal modules.
+- **Clean up deterministically:** Cancel scheduled cards, detach/stop running agents, restore `mock.timers.reset()`, and remove temp directories (including any `.ideas-board-runs/` directory created next to the temp data file) in `after()`.
+
+### 3. Wide Bowl (Server Contract): Ephemeral Ports + Shared Test Helpers + Disabled Background Sync
+When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/server/server.test.ts](../src/server/server.test.ts), [src/server/http/sync-and-pickup.test.ts](../src/server/http/sync-and-pickup.test.ts), and [src/server/server-hot-reload.test.ts](../src/server/server-hot-reload.test.ts)):
+- Reuse [src/server/test-helpers.ts](../src/server/test-helpers.ts) (`getFreePort`, `startTestServer`, `waitForServer`, `stopChildGracefully`) instead of duplicating boilerplate.
+- Allocate a free localhost port (`net.createServer().listen(0, '127.0.0.1')`) so tests never collide with a developer's local server on `4173`.
+- Pass a temp `IDEAS_BOARD_DATA_FILE` and `IDEAS_BOARD_SYNC_INTERVAL_MS: '0'` (the default in `startTestServer`) to prevent background 5-second `gh` polling from interfering with assertions.
+- Wait for `GET /api/state` to return `200`, assert HTTP status codes + JSON payloads + WebSocket `state`/`sync` frames, and terminate the child cleanly (`stopChildGracefully` sends `SIGTERM`, escalating to `SIGKILL` on timeout) in `after()`.
+
+### 4. Rim: Playwright Browser E2E Tests
+- Place dedicated browser E2E specs under `e2e/*.spec.ts` (configured by [playwright.config.ts](../playwright.config.ts)) and execute them with `npm run test:e2e` (which automatically builds `dist/` first via `npm run build && playwright test`).
+- **Browser binary resolution:** [playwright.config.ts](../playwright.config.ts) uses Playwright's bundled Chromium when installed, automatically falls back to system Google Chrome on macOS (`/Applications/Google Chrome.app`), and supports overriding via `PLAYWRIGHT_CHANNEL`.
+- **Embedded browser check:** [src/app/App.test.ts](../src/app/App.test.ts) runs under `npm test` with a mocked `gh` script prepended to `PATH` and skips gracefully only if `dist/index.html` or a browser binary is absent. For new UI features, prefer adding/updating specs in `e2e/*.spec.ts` so `npm run test:e2e` and `npm run test:all` fail loudly on any browser regression.
+- **What to assert in Playwright:**
+  - Critical end-to-end user journeys (card creation, 7-column layout, modal open/close/re-open mid-run, action buttons, immediate pending/spinner feedback, live WebSocket updates without manual refresh).
+  - Real-time recovery and error UX (server hot-reload reconnection, `400`/`409` error banners, PR status badges, auto-moves to **Done** / **Triage**, **Cancel Card** & reopen, **Kill Agent** and retry flows).
+  - Responsive/narrow viewport layout where columns, modal footers, buttons, or banners could clip or overflow.
+- **Anti-flakiness rules:**
+  - Never use arbitrary `page.waitForTimeout(...)` sleeps; use Playwright's auto-retrying web-first assertions (`await expect(locator).toBeVisible()`, `toContainText()`, `toHaveCount()`).
+  - Query by accessible roles, labels, and visible text (`getByRole`, `getByLabel`, `getByText`) rather than brittle CSS class chains.
+  - Seed isolated state via temp `IDEAS_BOARD_DATA_FILE`, `IDEAS_BOARD_SYNC_INTERVAL_MS=0`, `PUT /api/config`, deterministic `node -e ...` stub commands, or a mocked `gh` executable prepended to `PATH`.
+
+---
+
+## Anti-Patterns to Avoid
+
+| Anti-Pattern | Why It Breaks Chalice Confidence | Do This Instead |
+| --- | --- | --- |
+| Mocking internal modules (`store`, `agent-progress`, `pr-sync`) inside integration tests | Tests stay green even when real wiring between HTTP, WS, store, and runners breaks | Wire real internal modules in a temp sandbox; stub only external CLIs (`agy`, `claude`, `gh`) and timers |
+| Importing `./store.js` before setting `IDEAS_BOARD_DATA_FILE` | Mutates the developer's real `.ideas-board.json` and causes cross-test pollution | Create `tempDir`, assign `process.env.IDEAS_BOARD_DATA_FILE`, then dynamically `await import('./store.js')` |
+| Leaving the 5s background PR sync active in server/E2E tests | Triggers unexpected `gh` invocations and flaky WebSocket timing | Always set `IDEAS_BOARD_SYNC_INTERVAL_MS=0` (or use `startTestServer` from `src/server/test-helpers.ts`) |
+| Calling live `agy`, `claude`, or `gh` CLIs in automated tests | Slow, non-deterministic, burns quota, fails offline | Use `node -e ...` stub commands, injected fake fetchers, or a temporary mock `gh` binary first on `PATH` |
+| Relying only on unit tests for UI/CSS changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/styles/*`) | Misses broken DOM wiring, modal state bugs, CSS overflow, and WebSocket UI updates | Unit-test pure helpers in `src/app/*.test.ts` **and** verify in Playwright (`npm run test:e2e`) against fresh `dist/` |
+| Using fixed `waitForTimeout` / arbitrary sleep loops | Produces slow, timing-dependent flakes under load | Use `mock.timers` for unit/module timers and event/condition waits (`expect(locator)`, WS message promises) |
+| Weakening assertions, deleting valid tests, or skipping failures | Hides regressions behind a false green run | Fix the root cause, or update assertions only when the specification intentionally changed |
+| Letting production files bloat past 400 lines | Increases review friction, merge conflicts, and test coupling | Split responsibilities into cohesive submodules under `src/app/` or `src/server/` and colocate their tests |
+| Forgetting [docs/system-diagram.md](system-diagram.md) or [docs/testing.md](testing.md) | Architecture diagrams and Test Coverage Map drift from reality | Update Mermaid diagrams, Test Coverage Map, and Test Suite Inventory in the same PR |
+
+---
+
+## Pre-PR Verification Checklist
+
+Before committing and opening a PR, every LLM/contributor must verify:
+
+- [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed).
+- [ ] Every behavioral change is covered at the appropriate Chalice layers (Base + Stem + Wide Bowl + Rim as applicable).
+- [ ] UI changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/styles/*`, user-facing flows) are verified in Playwright against a freshly built `dist/`.
+- [ ] `npm run build` passes with zero TypeScript or Vite errors.
+- [ ] `npm test` passes with zero failing suites and no leaked processes, timers, or temp directories.
+- [ ] `npm run test:e2e` (or `npm run test:all`) passes whenever UI, API, or browser flows were touched.
+- [ ] [docs/system-diagram.md](system-diagram.md) and [docs/testing.md](testing.md) reflect any updated architecture, workflow, or new/renamed test suite (`src/**/*.test.ts` or `e2e/*.spec.ts`).
+- [ ] PR description lists **which Chalice layers were covered**, exact commands executed, and their pass counts (or explicitly justifies a docs-only exception).
