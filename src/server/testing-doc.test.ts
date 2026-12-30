@@ -59,7 +59,7 @@ function extractLocalMarkdownLinks(markdown: string): string[] {
   return links;
 }
 
-describe('Chalice testing documentation integrity', () => {
+describe('Testing documentation integrity', () => {
   const testingDoc = readRepoFile('docs/testing.md');
   const agentsDoc = readRepoFile('AGENTS.md');
   const readmeDoc = readRepoFile('README.md');
@@ -68,15 +68,15 @@ describe('Chalice testing documentation integrity', () => {
     scripts: Record<string, string>;
   };
 
-  it('defines the Chalice Testing Approach layers, decision matrix, harnesses, and LLM mandates in docs/testing.md', () => {
+  it('defines the Testing Trophy Approach layers, decision matrix, harnesses, and LLM mandates in docs/testing.md', () => {
     const requiredSnippets = [
-      'Chalice Testing Approach',
+      'Testing Trophy Approach',
       'Core Mandate for Future LLMs',
       'origin/main',
       'Base',
       'Stem',
-      'Wide Bowl',
-      'Rim',
+      'Body',
+      'Top',
       'Playwright',
       'Change-to-Test Decision Matrix',
       'Test Suite Inventory',
@@ -104,8 +104,8 @@ describe('Chalice testing documentation integrity', () => {
       'AGENTS.md must link to docs/system-diagram.md',
     );
     assert.ok(
-      agentsDoc.includes('Chalice Testing Approach'),
-      'AGENTS.md must reference the Chalice Testing Approach',
+      agentsDoc.includes('Testing Trophy Approach'),
+      'AGENTS.md must reference the Testing Trophy Approach',
     );
     assert.ok(readmeDoc.includes('docs/testing.md'), 'README.md must link to docs/testing.md');
     assert.ok(readmeDoc.includes('AGENTS.md'), 'README.md must link to AGENTS.md');
@@ -114,8 +114,16 @@ describe('Chalice testing documentation integrity', () => {
       'README.md must link to docs/system-diagram.md',
     );
     assert.ok(
-      systemDiagramDoc.includes('Testing Architecture (Chalice Approach)'),
-      'docs/system-diagram.md must include the Testing Architecture (Chalice Approach) section',
+      readmeDoc.includes('Testing Trophy Approach'),
+      'README.md must reference the Testing Trophy Approach',
+    );
+    assert.ok(
+      systemDiagramDoc.includes('Testing Architecture (Testing Trophy)'),
+      'docs/system-diagram.md must include the Testing Architecture (Testing Trophy) section',
+    );
+    assert.ok(
+      systemDiagramDoc.includes('Base --> Stem --> Body --> Top'),
+      'docs/system-diagram.md must diagram the Base -> Stem -> Body -> Top Testing Trophy flow',
     );
   });
 
@@ -204,7 +212,7 @@ describe('Chalice testing documentation integrity', () => {
       for (const { label, pattern } of legacyPathPatterns) {
         assert.ok(
           !pattern.test(content),
-          `${docPath} must not reference legacy pre-Chalice path "${label}"`,
+          `${docPath} must not reference legacy repository path "${label}"`,
         );
       }
     }

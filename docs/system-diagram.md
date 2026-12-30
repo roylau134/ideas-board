@@ -1,8 +1,8 @@
 # System Diagram
 
-This document visualizes the `ideas-board` architecture, the modular file layout across `src/app`, `src/server`, and `src/shared`, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, the Chalice testing architecture, and how each test suite maps to the system.
+This document visualizes the `ideas-board` architecture, the modular file layout across `src/app`, `src/server`, and `src/shared`, the auto-refresh and PR card status auto-move lifecycle, the live card progress & stuck-detection pipeline, the Testing Trophy architecture, and how each test suite maps to the system.
 
-> Keep this diagram updated whenever adding or modifying tests and system behavior. See [docs/testing.md](testing.md) for the Chalice testing guide and [AGENTS.md](../AGENTS.md) for LLM instructions.
+> Keep this diagram updated whenever adding or modifying tests and system behavior. See [docs/testing.md](testing.md) for the Testing Trophy guide and [AGENTS.md](../AGENTS.md) for LLM instructions.
 
 ## Architecture Overview
 
@@ -343,16 +343,16 @@ sequenceDiagram
     API-->>UI: WS { type: "sync", data: SyncStatus }
 ```
 
-## Testing Architecture (Chalice Approach)
+## Testing Architecture (Testing Trophy)
 
 ```mermaid
 flowchart TB
-    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
-    Bowl["3. Wide Bowl — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, Concurrency Queue, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
+    Top["4. Top — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Local Model Scan, Detached Runner Recovery, Concurrency Queue, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
     Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
-    Base --> Stem --> Bowl --> Rim
+    Base --> Stem --> Body --> Top
 ```
 
 ## Test Coverage Map
@@ -389,5 +389,5 @@ flowchart TB
 | `src/server/http/concurrency.test.ts` | `src/server/http/routes.ts` — default `maxConcurrentCards: 2`, invalid config normalization, `202 { queued: true }` on `/run`, `/resolve-conflict`, and `/continue` at capacity, preserving `resolve_conflict` & `continue` (`triggerCommentId`) across queueing, and draining queued cards via `PUT /api/config` |
 | `src/server/http/sync-and-pickup.test.ts` | `src/server/http/routes.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume |
 | `src/server/server-hot-reload.test.ts` | `src/server/server.ts` — server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion) |
-| `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WebSocket streaming, Chalice-style repository layout, and production source-file modularity (< 400 lines) guard |
-| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated Chalice documentation integrity suite verifying Chalice layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale pre-Chalice paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |
+| `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WebSocket streaming, modular repository layout, and production source-file modularity (< 400 lines) guard |
+| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated documentation integrity suite verifying Testing Trophy layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale legacy repository paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |
