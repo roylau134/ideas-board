@@ -149,6 +149,32 @@ describe('resolve conflict helpers and runner', () => {
     assert.match(buildPrompt(todoCard, ''), /Implement this task on a branch/);
   });
 
+  it('includes PR screenshot guidance for implement, update, and continue modes but not resolve_conflict', () => {
+    const todoCard = createTestCard('todo');
+    const implementPrompt = buildPrompt(todoCard, '', 'implement');
+    assert.match(implementPrompt, /pr-screenshots/);
+    assert.match(implementPrompt, /\?raw=true/);
+
+    const updateCard = createTestCard('request_ai_update');
+    const updatePrompt = buildPrompt(updateCard, '', 'update');
+    assert.match(updatePrompt, /pr-screenshots/);
+    assert.match(updatePrompt, /\?raw=true/);
+
+    const continueCard = createTestCard('pr_review');
+    const continuePrompt = buildPrompt(continueCard, '', 'continue');
+    assert.match(continuePrompt, /pr-screenshots/);
+    assert.match(continuePrompt, /\?raw=true/);
+
+    const implementRunContinuePrompt = buildPrompt(todoCard, '', 'implement', { runMode: 'continue' });
+    assert.match(implementRunContinuePrompt, /pr-screenshots/);
+    assert.match(implementRunContinuePrompt, /\?raw=true/);
+
+    const conflictCard = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const conflictPrompt = buildPrompt(conflictCard, '', 'resolve_conflict');
+    assert.doesNotMatch(conflictPrompt, /pr-screenshots/);
+    assert.doesNotMatch(conflictPrompt, /\?raw=true/);
+  });
+
   it('runs conflict resolution, passes prompt to agent, logs progress, and returns to pr_review', async () => {
     const promptOutFile = path.join(tempDir, 'captured-prompt.txt');
     const captureScript = path.join(tempDir, 'capture-agent.mjs');
