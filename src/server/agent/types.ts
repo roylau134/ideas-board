@@ -51,6 +51,7 @@ export interface ActiveRunHandle {
 export interface QueuedAgentRequest {
   cardId: string;
   mode?: AgentTaskMode;
+  triggerCommentId?: string;
   heartbeatIntervalMs?: number;
 }
 

@@ -64,6 +64,9 @@ export function enqueueWaitingCard(request: QueuedAgentRequest): void {
     if (request.mode !== undefined) {
       existing.mode = request.mode;
     }
+    if (request.triggerCommentId !== undefined) {
+      existing.triggerCommentId = request.triggerCommentId;
+    }
     if (request.heartbeatIntervalMs !== undefined) {
       existing.heartbeatIntervalMs = request.heartbeatIntervalMs;
     }

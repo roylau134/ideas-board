@@ -18,6 +18,7 @@ flowchart TD
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
         PickupHelper["src/app/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]
         ResolveHelper["src/app/resolve-conflict.ts\ngetResolveConflictButtonState(), getCardResolveConflictButtonState(),\ngetResolveConflictFeedbackState(), getCardStatusBadge()"]
+        CommentHelper["src/app/comment-action.ts\ngetPendingCommentContinueAction()"]
         DateHelper["src/app/date.ts\nformatLogTimestamp()"]
 
         App --> Hook
@@ -28,6 +29,7 @@ flowchart TD
         RefreshHelper --> PrStatusHelper
         Components --> PrStatusHelper
         Components --> ResolveHelper
+        Components --> CommentHelper
         Components --> DateHelper
         ResolveHelper --> PrStatusHelper
     end
@@ -95,7 +97,7 @@ sequenceDiagram
     participant CLI as Agent CLI (agy / claude / custom)
     participant Store as Store (src/server/store.ts)
 
-    UI->>API: POST /api/cards/:id/run or /resolve-conflict (or auto-pickup)
+    UI->>API: POST /api/cards/:id/run, /resolve-conflict, or /continue (or auto-pickup)
     API->>Runner: runAgentForCard(cardId, { mode })
     alt Invalid repoPath or empty agentCommand
         Runner->>Store: updateCard(error) + add error comment
@@ -180,6 +182,33 @@ sequenceDiagram
     end
 ```
 
+## Post-Comment Continue Flow
+
+```mermaid
+sequenceDiagram
+    participant User as User
+    participant Comments as CardCommentsSection (src/app/components/CardCommentsSection.tsx)
+    participant Helper as src/app/comment-action.ts
+    participant API as Server (src/server/http/routes.ts)
+    participant Agent as Agent Executor & Prompt (src/server/agent/)
+
+    User->>Comments: Submit direct comment
+    Comments->>API: POST /api/cards/:id/comments { text }
+    API-->>Comments: 201 Created { id, author: "user", text }
+    Comments->>Helper: getPendingCommentContinueAction(card, recentUserComment)
+    Helper-->>Comments: Eligible user comment (only after direct user comment, while not cancelled, idle & no agent reply)
+    Note over Comments: Shows compact "Continue with comment" + dismiss bar below comment input
+
+    User->>Comments: Click "Continue with comment"
+    Comments->>API: POST /api/cards/:id/continue { commentId }
+    API->>API: Validate card, non-cancelled, user-authored comment, not running, valid config
+    API->>Agent: runAgentForCard(id, { mode: "continue", triggerCommentId })
+    API-->>Comments: 202 Accepted { ok: true, mode: "continue", commentId, card }
+    Note over Comments: Applies card update & hides inline continue bar immediately
+    Agent->>Agent: buildPrompt() with "User Comment to Continue From" section
+    Agent-->>Comments: WS state updates (in_progress + live progress -> pr_review)
+```
+
 ## Card Status Lifecycle
 
 ```mermaid
@@ -226,11 +255,11 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-    Trigger["Auto-pickup timer elapsed /<br/>POST /run / POST /resolve-conflict"] --> Validate{"Card valid &<br/>repoPath/cmd OK?"}
+    Trigger["Auto-pickup timer elapsed /<br/>POST /run / POST /resolve-conflict / POST /continue"] --> Validate{"Card valid &<br/>repoPath/cmd OK?"}
     Validate -- No --> Err["Mark error + comment<br/>(400 on manual API)"]
     Validate -- Yes --> Check{"runningCards.size <<br/>maxConcurrentCards (default 2)?"}
     Check -- Yes --> Start["Add to runningCards<br/>Spawn detached runner<br/>Move to In Progress"]
-    Check -- No --> Queue["Enqueue in FIFO waitingQueue<br/>(preserves mode & queue order)<br/>Set agentStatus = queued"]
+    Check -- No --> Queue["Enqueue in FIFO waitingQueue<br/>(preserves mode, triggerCommentId & queue order)<br/>Set agentStatus = queued"]
     Start --> Finish["Run exits / killed /<br/>spawn fails"]
     Finish --> Release["Remove from runningCards<br/>notifyRunSlotReleased() -> drainQueue()"]
     Config["PUT /api/config<br/>(raise maxConcurrentCards)"] --> Drain["drainQueue()"]
@@ -311,9 +340,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart TB
-    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/max-concurrent-cards.spec.ts,\ne2e/hot-reload.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Rim["4. Rim — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/cancelled-status.spec.ts, e2e/comment-continue.spec.ts,\ne2e/max-concurrent-cards.spec.ts, e2e/hot-reload.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
     Bowl["3. Wide Bowl — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,recovery}.test.ts, src/server/pr-sync/tracker.test.ts\nReal HTTP/WS, Store, Detached Runner Recovery, Concurrency Queue, PR Sync, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{date,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/progress.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Bowl --> Rim
@@ -324,12 +353,14 @@ flowchart TB
 | Test Suite | Covered Components & Flows |
 | --- | --- |
 | `e2e/auto-update-refresh.spec.ts` | Playwright real-browser E2E suite for the compact merged RHS auto-update & refresh control — verifies RHS placement (removed from LHS with no duplicate standalone `Refresh` button), compact size, 30s default countdown & tooltip, manual click triggering `/api/sync` (moving merged PRs to **Done**), and pause/resume toggle behavior |
+| `e2e/comment-continue.spec.ts` | Playwright real-browser E2E suite for the post-comment **Continue with comment** action — verifies the button stays hidden for pre-existing comments, appears only directly after user submission, supports dismissing, triggers `POST /api/cards/:id/continue` with `User Comment to Continue From:` prompt & live `Continuing` progress, stays hidden after agent reply, and stays hidden on `Cancelled` or already-running cards |
 | `e2e/cancelled-status.spec.ts` | Playwright real-browser E2E suite for the **Cancelled** status — verifies 7-column single-row Kanban layout, clicking **Cancel Card** in the modal (clearing conflict highlight/button, showing cancelled notice, hiding Check Status & Resolve Conflict, disabling Run Agent Now), reopening a cancelled card via the status dropdown, stopping an actively running agent when moved to **Cancelled**, and creating a card directly in **Cancelled** |
 | `e2e/max-concurrent-cards.spec.ts` | Playwright real-browser E2E suite for **Max Concurrent Running Cards** — verifies default `0/2 max` indicator on **In Progress**, updating the limit via **Settings**, queueing excess runs with the `Queued` pill and **Cancel Queue** button, and immediately draining queued cards when the limit is raised in **Settings** |
 | `e2e/hot-reload.spec.ts` | Playwright real-browser E2E suite for server hot-reload agent recovery — verifies running an agent, restarting the server process mid-run without refreshing the browser, automatic WebSocket reconnection, `reattached` progress tag & step, live streaming of post-reload output and `PR_URL` transition to **PR Review**, and killing a reattached running agent from the UI |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
-| `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels, active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
+| `src/app/comment-action.test.ts` | `src/app/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
+| `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels (incl. `continue`), active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
@@ -343,9 +374,9 @@ flowchart TB
 | `src/server/agent/scheduler.test.ts` | `src/server/agent/scheduler.ts` — triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards) |
 | `src/server/agent/executor.test.ts` | `src/server/agent/{executor,run-watcher,run-finalizer}.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard |
 | `src/server/agent/recovery.test.ts` | `src/server/agent/{recovery,run-files}.ts` — stale state reconciliation, detached hot-reload reattachment, mid-restart finalization, kill after reload, and dead `runDir` cleanup |
-| `src/server/agent.test.ts` | `src/server/agent/{prompt,executor}.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, and conflict-resolution execution |
-| `src/server/http/concurrency.test.ts` | `src/server/http/routes.ts` — default `maxConcurrentCards: 2`, invalid config normalization, `202 { queued: true }` on `/run` and `/resolve-conflict` at capacity, preserving `resolve_conflict` mode across queueing, and draining queued cards via `PUT /api/config` |
+| `src/server/agent.test.ts` | `src/server/agent/{prompt,executor}.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment |
+| `src/server/http/concurrency.test.ts` | `src/server/http/routes.ts` — default `maxConcurrentCards: 2`, invalid config normalization, `202 { queued: true }` on `/run`, `/resolve-conflict`, and `/continue` at capacity, preserving `resolve_conflict` & `continue` (`triggerCommentId`) across queueing, and draining queued cards via `PUT /api/config` |
 | `src/server/http/sync-and-pickup.test.ts` | `src/server/http/routes.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume |
 | `src/server/server-hot-reload.test.ts` | `src/server/server.ts` — server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion) |
-| `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run` and `/resolve-conflict` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), live `agentProgress` WebSocket streaming, Chalice-style repository layout, and production source-file modularity (< 400 lines) guard |
+| `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WebSocket streaming, Chalice-style repository layout, and production source-file modularity (< 400 lines) guard |
 | `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated Chalice documentation integrity suite verifying Chalice layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale pre-Chalice paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |

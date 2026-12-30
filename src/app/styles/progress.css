@@ -263,7 +263,9 @@
 }
 
 .card-mode-update,
-.progress-tag-mode-update {
+.progress-tag-mode-update,
+.card-mode-continue,
+.progress-tag-mode-continue {
   background: rgba(59, 130, 246, 0.16);
   border-color: rgba(59, 130, 246, 0.45);
   color: #93c5fd;

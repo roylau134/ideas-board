@@ -46,6 +46,7 @@ export function drainQueue(): void {
     if (!card || card.column === 'cancelled') continue;
     void runAgentForCard(next.cardId, {
       mode: next.mode,
+      triggerCommentId: next.triggerCommentId,
       heartbeatIntervalMs: next.heartbeatIntervalMs,
     });
   }
@@ -100,7 +101,7 @@ export function stopAgentForCard(
 
 export async function runAgentForCard(
   cardId: string,
-  options?: { mode?: AgentTaskMode; heartbeatIntervalMs?: number },
+  options?: { mode?: AgentTaskMode; triggerCommentId?: string; heartbeatIntervalMs?: number },
 ): Promise<void> {
   if (runningCards.has(cardId)) return;
 
@@ -133,6 +134,7 @@ export async function runAgentForCard(
     enqueueWaitingCard({
       cardId,
       mode: options?.mode,
+      triggerCommentId: options?.triggerCommentId,
       heartbeatIntervalMs: options?.heartbeatIntervalMs,
     });
     if (card.agentStatus !== 'queued') {
@@ -144,7 +146,9 @@ export async function runAgentForCard(
   cancelScheduledCard(cardId);
   runningCards.add(cardId);
   const mode = resolveAgentTaskMode(card, options?.mode);
-  const prompt = buildPrompt(card, config.repoPrompt, mode);
+  const prompt = buildPrompt(card, config.repoPrompt, mode, {
+    triggerCommentId: options?.triggerCommentId,
+  });
   const invocation = buildAgentInvocation(config.agentCommand, prompt);
   const streamNote = invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';
   const initialLog = `🤖 ${getStartActionLabel(mode)} in \`${repoPath}\` using \`${config.agentCommand}\`${streamNote}...\n`;

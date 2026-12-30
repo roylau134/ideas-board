@@ -54,6 +54,7 @@ const path = require('node:path');
 const prompt = process.argv[2] || '';
 const match = prompt.match(/Task Title:\\s*(.+)/);
 const name = (match ? match[1] : 'unknown').trim();
+fs.writeFileSync(path.join(__dirname, name + '.prompt.txt'), prompt, 'utf8');
 const releaseFile = path.join(__dirname, name + '.release');
 const deadline = Date.now() + 8000;
 const timer = setInterval(() => {
@@ -101,16 +102,31 @@ const timer = setInterval(() => {
     const c2 = await createCard('api-c2');
     const c3 = await createCard('api-c3');
     const c4 = await createCard('api-c4', 'pr_review');
+    const c5 = await createCard('api-c5', 'pr_review');
+
+    const commentRes = await fetch(`${baseUrl}/api/cards/${c5.id}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Please preserve this follow-up comment across queueing' }),
+    });
+    assert.equal(commentRes.status, 201);
+    const c5Comment = (await commentRes.json()) as { id: string };
 
     const r1 = await fetch(`${baseUrl}/api/cards/${c1.id}/run`, { method: 'POST' });
     const r2 = await fetch(`${baseUrl}/api/cards/${c2.id}/run`, { method: 'POST' });
     const r3 = await fetch(`${baseUrl}/api/cards/${c3.id}/run`, { method: 'POST' });
     const r4 = await fetch(`${baseUrl}/api/cards/${c4.id}/resolve-conflict`, { method: 'POST' });
+    const r5 = await fetch(`${baseUrl}/api/cards/${c5.id}/continue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId: c5Comment.id }),
+    });
 
     assert.equal(r1.status, 202);
     assert.equal(r2.status, 202);
     assert.equal(r3.status, 202);
     assert.equal(r4.status, 202);
+    assert.equal(r5.status, 202);
 
     const b1 = (await r1.json()) as { ok: boolean; queued: boolean };
     const b2 = (await r2.json()) as { ok: boolean; queued: boolean };
@@ -121,6 +137,13 @@ const timer = setInterval(() => {
       queued: boolean;
       card: BoardState['cards'][number];
     };
+    const b5 = (await r5.json()) as {
+      ok: boolean;
+      mode: string;
+      queued: boolean;
+      commentId: string;
+      card: BoardState['cards'][number];
+    };
 
     assert.equal(b1.queued, false);
     assert.equal(b2.queued, false);
@@ -129,8 +152,12 @@ const timer = setInterval(() => {
     assert.equal(b4.mode, 'resolve_conflict');
     assert.equal(b4.queued, true);
     assert.equal(b4.card.agentStatus, 'queued');
+    assert.equal(b5.mode, 'continue');
+    assert.equal(b5.queued, true);
+    assert.equal(b5.commentId, c5Comment.id);
+    assert.equal(b5.card.agentStatus, 'queued');
 
-    // Raising maxConcurrentCards from 2 to 3 drains api-c3 immediately while api-c4 stays queued.
+    // Raising maxConcurrentCards from 2 to 3 drains api-c3 immediately while api-c4 & api-c5 stay queued.
     const raiseRes = await fetch(`${baseUrl}/api/config`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -143,7 +170,8 @@ const timer = setInterval(() => {
         s.cards.find((c) => c.id === c1.id)?.agentStatus === 'running' &&
         s.cards.find((c) => c.id === c2.id)?.agentStatus === 'running' &&
         s.cards.find((c) => c.id === c3.id)?.agentStatus === 'running' &&
-        s.cards.find((c) => c.id === c4.id)?.agentStatus === 'queued',
+        s.cards.find((c) => c.id === c4.id)?.agentStatus === 'queued' &&
+        s.cards.find((c) => c.id === c5.id)?.agentStatus === 'queued',
       'api-c3 started after raising limit to 3',
     );
 
@@ -159,18 +187,32 @@ const timer = setInterval(() => {
       'api-c4 running in resolve_conflict mode',
     );
 
+    // Release api-c2 -> api-c5 should start in continue mode with the triggering user comment preserved.
+    fs.writeFileSync(path.join(tempDir, 'api-c2.release'), 'ok', 'utf8');
+    await waitState(
+      (s) => {
+        const card5 = s.cards.find((c) => c.id === c5.id);
+        return card5?.agentStatus === 'running' && card5.agentProgress?.mode === 'continue';
+      },
+      'api-c5 running in continue mode',
+    );
+
     // Release remaining workers.
-    for (const name of ['api-c2', 'api-c3', 'api-c4']) {
+    for (const name of ['api-c3', 'api-c4', 'api-c5']) {
       fs.writeFileSync(path.join(tempDir, `${name}.release`), 'ok', 'utf8');
     }
 
     await waitState(
       (s) =>
-        [c1.id, c2.id, c3.id, c4.id].every((id) => {
+        [c1.id, c2.id, c3.id, c4.id, c5.id].every((id) => {
           const card = s.cards.find((c) => c.id === id);
           return card?.column === 'pr_review' && card.agentStatus === 'idle';
         }),
-      'all 4 cards completed',
+      'all 5 cards completed',
     );
+
+    const c5Prompt = fs.readFileSync(path.join(tempDir, 'api-c5.prompt.txt'), 'utf8');
+    assert.match(c5Prompt, /User Comment to Continue From:/);
+    assert.match(c5Prompt, /Please preserve this follow-up comment across queueing/);
   });
 });

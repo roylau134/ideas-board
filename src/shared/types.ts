@@ -129,7 +129,7 @@ export interface PickupToggleResponse {
   config: RepoConfig;
 }
 
-export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict';
+export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict' | 'continue';
 
 export function canResolveConflict(card: Pick<Card, 'column' | 'prUrl'>): boolean {
   if (card.column === 'cancelled') return false;
