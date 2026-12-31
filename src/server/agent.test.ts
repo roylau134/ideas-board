@@ -179,6 +179,44 @@ describe('resolve conflict helpers and runner', () => {
     assert.doesNotMatch(conflictPrompt, /\?raw=true/);
   });
 
+  it('enforces append-only new commits and merge-only base sync across all non-plan modes (run & continue), and omits it in plan mode', () => {
+    const todoCard = createTestCard('todo');
+    const prCard = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const updateCard = createTestCard('request_ai_update', 'https://github.com/org/repo/pull/8');
+
+    const nonPlanCases: Array<{
+      card: ReturnType<typeof createTestCard>;
+      mode: 'implement' | 'update' | 'continue' | 'resolve_conflict';
+      runMode: 'run' | 'continue';
+    }> = [
+      { card: todoCard, mode: 'implement', runMode: 'run' },
+      { card: todoCard, mode: 'implement', runMode: 'continue' },
+      { card: updateCard, mode: 'update', runMode: 'run' },
+      { card: updateCard, mode: 'update', runMode: 'continue' },
+      { card: prCard, mode: 'continue', runMode: 'run' },
+      { card: prCard, mode: 'continue', runMode: 'continue' },
+      { card: prCard, mode: 'resolve_conflict', runMode: 'run' },
+      { card: prCard, mode: 'resolve_conflict', runMode: 'continue' },
+    ];
+
+    for (const { card, mode, runMode } of nonPlanCases) {
+      const prompt = buildPrompt(card, '', mode, { runMode });
+      assert.match(prompt, /Git History Policy \(strict\):/, `${mode}/${runMode} should include Git History Policy`);
+      assert.match(prompt, /new commit/i, `${mode}/${runMode} should require new commits`);
+      assert.match(prompt, /do NOT amend/i, `${mode}/${runMode} should forbid amending`);
+      assert.match(prompt, /No rebase at all/i, `${mode}/${runMode} should forbid rebasing`);
+      assert.match(prompt, /always use `git merge`/i, `${mode}/${runMode} should require git merge`);
+      assert.match(prompt, /`main`\/`master`/, `${mode}/${runMode} should mention main/master`);
+      assert.doesNotMatch(prompt, /merge or rebase|rebase onto/i, `${mode}/${runMode} must not suggest rebasing`);
+    }
+
+    for (const runMode of ['run', 'continue'] as const) {
+      const planPrompt = buildPrompt(todoCard, '', 'plan', { runMode });
+      assert.doesNotMatch(planPrompt, /Git History Policy \(strict\):/, `plan/${runMode} should omit Git History Policy`);
+      assert.doesNotMatch(planPrompt, /merge or rebase|rebase onto/i, `plan/${runMode} must not suggest rebasing`);
+    }
+  });
+
   it('does not add pre-PR merge conflict check ceremony to prompts (server guards PR conflicts instead)', () => {
     const todoCard = createTestCard('todo');
     const implementPrompt = buildPrompt(todoCard, '', 'implement');

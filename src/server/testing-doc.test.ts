@@ -107,6 +107,14 @@ describe('Testing documentation integrity', () => {
       agentsDoc.includes('Testing Trophy Approach'),
       'AGENTS.md must reference the Testing Trophy Approach',
     );
+    assert.ok(
+      agentsDoc.includes('new commit') && agentsDoc.includes('git rebase') && agentsDoc.includes('git merge'),
+      'AGENTS.md must document the append-only new-commit and merge-only (no rebase) git history policy',
+    );
+    assert.ok(
+      testingDoc.includes('new commit') && testingDoc.includes('git rebase') && testingDoc.includes('git merge'),
+      'docs/testing.md must document the append-only new-commit and merge-only (no rebase) git history policy',
+    );
     assert.ok(readmeDoc.includes('docs/testing.md'), 'README.md must link to docs/testing.md');
     assert.ok(readmeDoc.includes('AGENTS.md'), 'README.md must link to AGENTS.md');
     assert.ok(

@@ -6,7 +6,7 @@ This document defines the testing strategy for `ideas-board` and serves as **dir
 
 ## Core Mandate for Future LLMs
 
-1. **Always build on top of `main`.** Start every card/task on a fresh branch created from the latest `origin/main`.
+1. **Always build on top of `main` and preserve full git history.** Start every card/task on a fresh branch created from the latest `origin/main`. Keep every follow-up edit, fix, or extra change pushed to the branch as a **new commit** (do NOT amend, squash, or rewrite commits). **No rebase at all** — never run `git rebase` or force-push; when catching up with `main`/`master`, always use `git merge`.
 2. **Cover every behavioral change with tests.** Do not open a PR for a feature, bug fix, or state-transition change without adding or updating automated tests for happy paths, error paths, and edge cases.
 3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App.test.ts`) and run `npm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
 4. **Keep production modules modular and focused.** Keep production source files under `src/` modular and under 400 lines (enforced by [src/server/server.test.ts](../src/server/server.test.ts)) so tests stay colocated, reviewable, and low-conflict.
@@ -244,7 +244,7 @@ When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/ser
 
 Before committing and opening a PR, every LLM/contributor must verify:
 
-- [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed).
+- [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed), and any follow-up edits or base-branch catch-ups used **new commits** and **`git merge`** (never `git rebase`, amend, or force-push).
 - [ ] Every behavioral change is covered at the appropriate Testing Trophy layers (Base + Stem + Body + Top as applicable).
 - [ ] UI changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/styles/*`, user-facing flows) are verified in Playwright against a freshly built `dist/`.
 - [ ] `npm run build` passes with zero TypeScript or Vite errors.

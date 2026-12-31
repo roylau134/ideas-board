@@ -14,6 +14,7 @@ Follow [docs/testing.md](docs/testing.md) for every task. This repository follow
 ## Non-Negotiable Operating Rules
 
 - **Build on `main`:** Always create each card's branch directly from the latest `origin/main`.
+- **Preserve full git history (append-only commits, merge-only base sync):** Keep every follow-up edit, fix, or extra change pushed to a branch as a **new commit** (do NOT amend, squash, or rewrite commits). Never run `git rebase` or force-push (`git push --force` / `--force-with-lease`). When catching up with `main`/`master`, always use `git merge`, never `git rebase`.
 - **Cover every behavioral change:** Add or update automated tests covering happy paths, error paths, and edge cases. Never weaken assertions, delete valid tests, or skip failing tests.
 - **Keep source files modular:** Keep production source files under `src/` modular and under 400 lines (enforced by `src/server/server.test.ts`).
 - **Keep tests isolated and deterministic:** Set `IDEAS_BOARD_DATA_FILE` to a temp path *before* dynamically importing `./store.js` or `./agent.js`, allocate ephemeral ports (or reuse `src/server/test-helpers.ts`), set `IDEAS_BOARD_SYNC_INTERVAL_MS=0`, never call real `agy`/`claude`/`gh` CLIs, and clean up all timers, sockets, child processes, detached runs, and temp directories.

@@ -56,7 +56,7 @@ flowchart TD
         Entry["src/server/server.ts\nComposition Root, Startup Recovery & Graceful Shutdown"]
         HTTP["src/server/http/\nroutes.ts, agent-routes.ts, utils.ts, websocket.ts\nREST API + Static Dist + /ws Broadcasts"]
         Store["src/server/store.ts\nAtomic .ideas-board.json Persistence"]
-        Agent["src/server/agent.ts -> src/server/agent/\ntypes, state (incl. FIFO waitingQueue), run-files, prompt, scheduler,\nexecutor (maxConcurrentCards & drainQueue), run-watcher, run-finalizer, recovery"]
+        Agent["src/server/agent.ts -> src/server/agent/\ntypes, state (incl. FIFO waitingQueue), run-files, prompt (incl. GIT_HISTORY_GUIDANCE: new commits, no rebase, merge-only), scheduler,\nexecutor (maxConcurrentCards & drainQueue), run-watcher, run-finalizer, recovery"]
         AgentRunner["src/server/agent-runner.mjs\nDetached Sidecar Runner (survives server hot reload)\nPersists spec/runner/output.ndjson/stop/exit in .ideas-board-runs/"]
         AgentProgress["src/server/agent-progress.ts -> src/server/agent-progress/\ninvocation (stream-json + --model), text-utils, json-events, parser, tracker"]
         LocalModels["src/server/models.ts -> src/server/models/\nparsers.ts, scanner.ts\nLocal Machine LLM Model Discovery (agy / ollama / llm / opencode)"]

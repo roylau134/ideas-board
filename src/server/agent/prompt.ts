@@ -62,9 +62,9 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
       case 'continue':
         return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue addressing the user comment from where the previous run stopped without redoing completed work. Push new commits to the existing branch/PR (do NOT rebase or force-push so all commits and history are preserved), output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR is ready for review.';
       case 'update':
-        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue applying the requested updates from where the previous run stopped without redoing completed work. Push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
+        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue applying the requested updates from where the previous run stopped without redoing completed work. Push new commits to the existing branch/PR (do NOT amend, rebase, or force-push so all commits and history are preserved), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
       case 'implement':
-        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue from where the previous run stopped without redoing completed work. Finish implementing the task, prepare/open or update the PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
+        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue from where the previous run stopped without redoing completed work. Keep any extra edits or fixes as new commits (do NOT amend, rebase, or force-push), finish implementing the task, prepare/open or update the PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
     }
   }
   switch (mode) {
@@ -75,11 +75,18 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
     case 'continue':
       return 'Instruction: Continue working on this task by addressing the user comment above. If a branch or PR already exists for this task, push the new commits to that existing branch/PR (do NOT rebase or force-push so all commits and history are preserved); otherwise implement on a new branch and prepare/open a PR. Output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR is ready for review.';
     case 'update':
-      return 'Instruction: Apply the requested updates to the existing PR/branch, push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
+      return 'Instruction: Apply the requested updates to the existing PR/branch as new commits (do NOT amend, rebase, or force-push so all commits and history are preserved), push the new commits, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
     case 'implement':
-      return 'Instruction: Implement this task on a branch, prepare/open a PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
+      return 'Instruction: Implement this task on a branch (keeping any follow-up edits or fixes as new commits; never amend, rebase, or force-push), prepare/open a PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
   }
 }
+
+const GIT_HISTORY_GUIDANCE = [
+  'Git History Policy (strict):',
+  '- Keep every follow-up edit, fix, or extra change pushed to the branch as a **new commit** so the full history of what was done is visible (do NOT amend, squash, or rewrite existing commits).',
+  '- **No rebase at all** — never run `git rebase` or force-push (`git push --force` / `--force-with-lease`).',
+  '- When catching up with `main`/`master` (the base branch), **always use `git merge`** (e.g. `git fetch origin && git merge origin/main` or `origin/master`), never `git rebase`, so all commit history is preserved.',
+].join('\n');
 
 const PR_SCREENSHOT_GUIDANCE = [
   'UI Screenshots (when this task changes visible UI):',
@@ -144,6 +151,7 @@ export function buildPrompt(
     approvedPlanText,
     commentsText ? `Comment History:\n${commentsText}` : '',
     triggerCommentText,
+    mode !== 'plan' ? GIT_HISTORY_GUIDANCE : '',
     mode !== 'resolve_conflict' && mode !== 'plan' ? PR_SCREENSHOT_GUIDANCE : '',
     getInstruction(mode, runMode),
   ]
