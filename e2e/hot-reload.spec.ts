@@ -152,6 +152,7 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
         agentCommand: `node ${mockAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 
@@ -230,6 +231,7 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
         agentCommand: `node ${longAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 

@@ -45,6 +45,7 @@ describe('stopAgentForCard', () => {
       repoPrompt: '',
       agentCommand: 'node -e setInterval(()=>{},1000)',
       autoPickDelaySec: 5,
+      requirePlanApproval: false,
     });
   });
 

@@ -46,6 +46,7 @@ describe('resolve conflict helpers and runner', () => {
       repoPrompt: 'Always run tests',
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 5,
+      requirePlanApproval: false,
     });
   });
 
@@ -319,6 +320,7 @@ describe('out-of-credit handling and continue flow', () => {
       repoPrompt: 'Always run tests',
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 5,
+      requirePlanApproval: false,
     });
   });
 

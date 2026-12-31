@@ -404,6 +404,7 @@ flowchart TB
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
 | `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
+| `src/app/plan-review-state.test.ts` | `src/app/plan-review-state.ts` — `Plan Review` column `Plan First` / `Manual` toggle state, tooltips, and empty-state guidance copy |
 | `src/app/model-state.test.ts` | `src/app/model-state.ts` — dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`) |
 | `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
 | `src/app/log-format.test.ts` | `src/app/log-format.ts` — human-readable log line & activity formatting (translating `step_update`, snake_case events, and tool calls into plain English for non-dev users) |

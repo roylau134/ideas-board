@@ -111,6 +111,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - `src/app/markdown.test.ts` — Pure Markdown AST parser (`parseMarkdownBlocks`, `parseInlineMarkdown`, `sanitizeUrl`) covering headings, lists, code blocks, `mermaid` diagrams, tables, blockquotes, inline formatting, images, and unsafe URL rejection.
 - `src/app/model-state.test.ts` — Local LLM model dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`).
 - `src/app/pickup-state.test.ts` — Waiting/queued/running card counts, header & TODO pickup labels, paused banner copy.
+- `src/app/plan-review-state.test.ts` — `Plan Review` column header toggle (`Plan First` / `Manual`), tooltips, and contextual empty-state guidance copy.
 - `src/app/pr-status.test.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback`.
 - `src/app/refresh-state.test.ts` — Header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), 30s countdown/progress clamping, diagnostic tooltips, and compact merged RHS RefreshControl layout.
 - `src/app/resolve-conflict.test.ts` — Task mode labels, active conflict-resolution detection, modal & compact card Resolve Conflict button states (hidden for `done`/`cancelled`), pinned feedback banners, and board/header card status badges.

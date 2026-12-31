@@ -47,6 +47,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         repoPath: tempDir,
         agentCommand: 'node -e process.exit(0)',
         autoPickDelaySec: 1,
+        requirePlanApproval: false,
       }),
     });
 
@@ -112,6 +113,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         repoPath: tempDir,
         agentCommand: 'node -e process.exit(0)',
         autoPickDelaySec: 1,
+        requirePlanApproval: false,
       }),
     });
 
@@ -530,6 +532,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         agentCommand: `node ${progressScript}`,
         autoPickDelaySec: 60,
         autoPickupPaused: false,
+        requirePlanApproval: false,
       }),
     });
 
@@ -629,6 +632,7 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
         agentCommand: `node ${quotaScript}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 

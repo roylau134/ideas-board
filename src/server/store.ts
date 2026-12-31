@@ -37,7 +37,7 @@ const DEFAULT_STATE: BoardState = {
     autoPickDelaySec: 5,
     autoPickupPaused: false,
     maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
-    requirePlanApproval: false,
+    requirePlanApproval: true,
   },
   cards: [],
   nextCardNumber: 1,

@@ -39,7 +39,9 @@ export function resumeAutoPickup(): string[] {
   const scheduledCardIds: string[] = [];
   for (const card of cards) {
     if (
-      (card.column === 'todo' || card.column === 'request_ai_update') &&
+      (card.column === 'todo' ||
+        card.column === 'request_ai_update' ||
+        (card.column === 'plan_review' && !card.plan)) &&
       card.agentStatus === 'idle' &&
       !runningCards.has(card.id)
     ) {
@@ -91,9 +93,11 @@ export function scheduleCardIfEligible(
   cancelScheduledCard(cardId);
 
   const shouldPromoteFromTriage = Boolean(options?.promoteFromTriage && card.column === 'triage');
+  const shouldDraftPlanInPlanReview = card.column === 'plan_review' && !card.plan;
   const isEligible =
     card.column === 'todo' ||
     card.column === 'request_ai_update' ||
+    shouldDraftPlanInPlanReview ||
     shouldPromoteFromTriage;
 
   if (!isEligible) {
@@ -130,6 +134,16 @@ export function scheduleCardIfEligible(
     }
     if (latest.column === 'triage') {
       store.updateCard(cardId, { column: 'todo' });
+    }
+    if (latest.column === 'plan_review') {
+      if (latest.plan) {
+        if (latest.agentStatus === 'queued') {
+          store.updateCard(cardId, { agentStatus: 'idle' });
+        }
+        return;
+      }
+      void runAgentForCard(cardId, { mode: 'plan' });
+      return;
     }
     void runAgentForCard(cardId);
   }, delayMs);
