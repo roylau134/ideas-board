@@ -15,6 +15,7 @@ import {
   syncTracker,
   type SyncOptions,
 } from '../pr-sync.js';
+import { fetchCliArgs } from '../cli-args.js';
 import { scanAndStoreLocalModels } from '../models.js';
 import { store } from '../store.js';
 import { handleAgentActionRoutes } from './agent-routes.js';
@@ -166,6 +167,15 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
 
       if (pathname === '/api/sync/status' && req.method === 'GET') {
         return sendJson(res, 200, syncTracker.getStatus(store));
+      }
+
+      if (pathname === '/api/cli-args' && req.method === 'GET') {
+        const agentCommand =
+          url.searchParams.get('agentCommand') ?? store.getState().config.agentCommand;
+        const refresh =
+          url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+        const result = await fetchCliArgs({ agentCommand, refresh });
+        return sendJson(res, 200, result);
       }
 
       if (pathname === '/api/models' && req.method === 'GET') {
