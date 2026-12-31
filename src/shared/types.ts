@@ -12,6 +12,10 @@ export function isTerminalColumn(column: ColumnId): boolean {
   return column === 'done' || column === 'cancelled';
 }
 
+export function isPreImplementationColumn(column: ColumnId): boolean {
+  return column === 'triage' || column === 'todo' || column === 'plan_review';
+}
+
 export interface ColumnDef {
   id: ColumnId;
   title: string;

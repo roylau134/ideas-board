@@ -42,7 +42,9 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
   if (stopReason) {
     tracker.finalize('stopped', `${stopReason} (${elapsedLabel})`, finishedDate);
     const resolvedPrUrl =
-      tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
+      mode === 'plan'
+        ? undefined
+        : (tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl());
     store.updateCardProgress(
       cardId,
       spec.progressCommentId,
@@ -154,7 +156,9 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
           ? `signal ${exitMeta.signal}`
           : 'unknown status';
     const resolvedPrUrl =
-      tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
+      mode === 'plan'
+        ? undefined
+        : (tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl());
     const creditError = detectOutOfCredit(tracker.getRawOutputTail());
 
     if (creditError) {
