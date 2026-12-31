@@ -69,7 +69,7 @@ const PR_SCREENSHOT_GUIDANCE = [
   'UI Screenshots (when this task changes visible UI):',
   '- Capture screenshot(s) showing the updated UI (e.g., with Playwright).',
   '- Push the image(s) to a dedicated `pr-screenshots` branch (e.g. `screenshots/<branch-or-card>/<name>.png`) rather than committing them to the PR branch, so the PR diff and `main` stay clean.',
-  '- Embed each image in the PR body or comment (`gh pr create --body` / `gh pr edit --body` / `gh pr comment --body`) using `![caption](https://github.com/<owner>/<repo>/blob/pr-screenshots/<path>?raw=true)` so it renders in both public and private GitHub repos.',
+  '- Embed each image directly in the PR description (`gh pr create --body` or `gh pr edit --body`, e.g. under a `## Screenshots` section) using `![caption](https://github.com/<owner>/<repo>/blob/pr-screenshots/<path>?raw=true)` so it renders in both public and private GitHub repos.',
 ].join('\n');
 
 export interface BuildPromptOptions {
