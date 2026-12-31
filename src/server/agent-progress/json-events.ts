@@ -1,3 +1,4 @@
+import { parseAgyEvent } from './agy-events.js';
 import {
   isNoisyProtocolEvent,
   parseFallbackJsonEvent,
@@ -146,6 +147,13 @@ export function parseJsonEvent(
 ): ParsedProgressEvent | null {
   const type = typeof obj.type === 'string' ? obj.type : undefined;
   const subtype = typeof obj.subtype === 'string' ? obj.subtype : undefined;
+
+  if (!type && typeof obj.event === 'string') {
+    const agyParsed = parseAgyEvent(obj.event, obj, ts);
+    if (agyParsed.handled) {
+      return agyParsed.event;
+    }
+  }
 
   if (type === 'init' || (type === 'system' && subtype === 'init')) {
     const model = typeof obj.model === 'string' && obj.model ? obj.model : undefined;
@@ -335,6 +343,7 @@ export function parseJsonEvent(
       activity: `Result: ${statusLabel}${statsSummary}`,
       step: summaryLine,
       logText,
+      resultText: resultText || undefined,
       isStructured: true,
     };
   }

@@ -389,4 +389,73 @@ console.log(jsonLine);
     const restartedState = (await stateRes.json()) as BoardState;
     assert.equal(restartedState.config.requirePlanApproval, false);
   });
+
+  it('extracts the real plan from agy event-keyed stream-json output instead of Updated progress logs', async () => {
+    const agyStreamStubPath = path.join(tempDir, 'stub-agy-stream-plan.mjs');
+    fs.writeFileSync(
+      agyStreamStubPath,
+      `const planBody = [
+  '# Plan for IDEA-58',
+  '',
+  '## Root Cause',
+  '- agy stream-json uses event-keyed envelopes (init, step_update, result).',
+  '',
+  '## Steps',
+  '1. Parse agy step_update text_delta and result.response.',
+].join('\\n');
+
+const events = [
+  { event: 'init', conversation_id: 'c1', init: { cwd: process.cwd(), permission_mode: 'auto' } },
+  { event: 'step_update', step_update: { step_index: 0, state: 'DONE', step_type: 'user_input' } },
+  { event: 'step_update', step_update: { step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: '# Plan for IDEA-58\\n\\n' } },
+  { event: 'step_update', step_update: { step_index: 1, state: 'DONE', step_type: 'agent_response', text_delta: '## Root Cause\\n' } },
+  { event: 'result', result: { conversation_id: 'c1', status: 'SUCCESS', response: planBody, duration_seconds: 1.4, usage: { input_tokens: 500, output_tokens: 80 } } },
+];
+for (const ev of events) {
+  console.log(JSON.stringify(ev));
+}
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${agyStreamStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Bug: Plan review',
+        description: 'Should show real plan instead of Updated progress logs',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+
+    const plannedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.column === 'plan_review' && c.agentStatus === 'idle',
+    );
+
+    const content = plannedCard.plan?.content ?? '';
+    assert.match(content, /^# Plan for IDEA-58/m);
+    assert.match(content, /Parse agy step_update text_delta and result\.response\./);
+    assert.doesNotMatch(content, /Updated progress/);
+    assert.doesNotMatch(content, /Session started/);
+    assert.doesNotMatch(content, /• Init|• Result/);
+  });
 });

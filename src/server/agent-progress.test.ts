@@ -411,4 +411,117 @@ describe('AgentProgressTracker', () => {
     assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/acme/repo/pull/99');
     assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
   });
+
+  it('parses agy event-keyed stream-json envelopes without spamming Updated progress and captures finalResultText', () => {
+    const t0 = new Date('2026-01-01T12:14:26.000Z');
+    const tracker = new AgentProgressTracker({
+      mode: 'plan',
+      command: 'agy --dangerously-skip-permissions -p',
+      streamFormat: 'stream-json',
+      initialLog: 'Drafting plan...\n',
+      now: t0,
+    });
+
+    const lines = [
+      JSON.stringify({
+        event: 'init',
+        conversation_id: 'conv-1',
+        init: { cwd: '/repo', tools: ['read_file'], permission_mode: 'auto' },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: { step_index: 0, state: 'DONE', step_type: 'user_input' },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_index: 1,
+          state: 'ACTIVE',
+          step_type: 'agent_response',
+          thinking_delta: 'Checking files...',
+        },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_index: 2,
+          state: 'ACTIVE',
+          step_type: 'tool_use',
+          tool_name: 'read_file',
+          parameters: { Path: 'src/server/agent/run-finalizer.ts' },
+        },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_index: 2,
+          state: 'DONE',
+          step_type: 'tool_use',
+          tool_name: 'read_file',
+        },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_index: 3,
+          state: 'ACTIVE',
+          step_type: 'agent_response',
+          text_delta: '# Implementation Plan\n\n',
+        },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_index: 3,
+          state: 'DONE',
+          step_type: 'agent_response',
+          text_delta: '1. Parse agy events\n',
+          duration_seconds: 2.5,
+        },
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          step_index: 3,
+          state: 'DONE',
+          step_type: 'agent_response',
+        },
+      }),
+      JSON.stringify({
+        event: 'result',
+        result: {
+          conversation_id: 'conv-1',
+          status: 'SUCCESS',
+          response: '# Implementation Plan\n\n1. Parse agy events\n',
+          duration_seconds: 3.1,
+          usage: { input_tokens: 1200, output_tokens: 45 },
+        },
+      }),
+    ];
+
+    tracker.onChunk('stdout', `${lines.join('\n')}\n`, t0);
+    tracker.flush(t0);
+
+    const comment = tracker.getCommentText();
+    assert.match(comment, /🚀 Session started/);
+    assert.match(comment, /🔧 read_file: src\/server\/agent\/run-finalizer\.ts/);
+    assert.match(comment, /📎 read_file \(done\)/);
+    assert.match(comment, /# Implementation Plan/);
+    assert.match(comment, /1\. Parse agy events/);
+    assert.match(comment, /📊 Result: success \(tokens: 1200 in \/ 45 out, 3\.1s\)/);
+    assert.doesNotMatch(comment, /Updated progress/);
+    assert.equal(tracker.getFinalResultText(), '# Implementation Plan\n\n1. Parse agy events');
+  });
+
+  it('parses agy event-keyed error envelopes cleanly', () => {
+    const t0 = new Date('2026-01-01T12:14:26.000Z');
+    const errEvent = parseProgressLine(
+      JSON.stringify({ event: 'error', error: { message: 'Quota exceeded' } }),
+      'stdout',
+      t0,
+    );
+    assert.equal(errEvent?.phase, 'error');
+    assert.match(errEvent?.activity ?? '', /Error: Quota exceeded/);
+    assert.match(errEvent?.logText ?? '', /❌ Error: Quota exceeded/);
+  });
 });
