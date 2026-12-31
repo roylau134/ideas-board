@@ -1,11 +1,15 @@
 import { getAgentProgressSummary } from '../../shared/progress.js';
 import type { AgentProgress, AgentTaskMode } from '../../shared/types.js';
-import { extractExplicitPrUrl, parseGithubPrUrl } from '../pr-sync/parsers.js';
+import {
+  extractAllGithubPrUrls,
+  extractExplicitPrUrl,
+} from '../pr-sync/parsers.js';
 import { formatClock, parseProgressLine } from './parser.js';
 
 const MAX_LOG_LENGTH = 8000;
 const TRUNCATED_LOG_TAIL = 7500;
 const MAX_RAW_OUTPUT_ANALYSIS_CHARS = 16_384;
+const MAX_PARSED_OUTPUT_ANALYSIS_CHARS = 32_768;
 const MAX_RECENT_STEPS = 10;
 const PR_SCAN_OVERLAP_CHARS = 512;
 const HEADLESS_PERMISSION_DENIED_RE =
@@ -17,8 +21,10 @@ export interface AgentProgressTrackerOptions {
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
+  initialPrompt?: string;
   initialLog: string;
   initialActivity?: string;
+  ignoredPrUrls?: Iterable<string>;
   now?: Date;
 }
 
@@ -31,19 +37,26 @@ export class AgentProgressTracker {
   private lastDeltaEndedWithoutNewline = false;
   private scanTail = '';
   private rawOutputTail = '';
+  private parsedOutputTail = '';
+  private finalResultText = '';
   private detectedExplicitPrUrl?: string;
   private detectedAnyPrUrl?: string;
+  private ignoredPrUrls: Set<string>;
   private headlessPermissionDenied = false;
 
   constructor(options: AgentProgressTrackerOptions) {
     const startIso = (options.now ?? new Date()).toISOString();
     const initialActivity = options.initialActivity ?? 'Starting agent process...';
+    this.ignoredPrUrls = new Set(
+      Array.from(options.ignoredPrUrls ?? [], (url) => url.trim().toLowerCase()).filter(Boolean),
+    );
     this.progress = {
       pid: options.pid,
       runId: options.runId,
       mode: options.mode,
       command: options.command,
       streamFormat: options.streamFormat,
+      ...(options.initialPrompt ? { initialPrompt: options.initialPrompt } : {}),
       startedAt: startIso,
       lastActivityAt: startIso,
       lastHeartbeatAt: startIso,
@@ -78,9 +91,12 @@ export class AgentProgressTracker {
       this.detectedExplicitPrUrl = explicit;
       this.detectedAnyPrUrl = explicit;
     } else {
-      const bare = parseGithubPrUrl(scanWindow)?.canonicalUrl;
-      if (bare) {
-        this.detectedAnyPrUrl = bare;
+      const bareUrls = extractAllGithubPrUrls(scanWindow);
+      for (let i = bareUrls.length - 1; i >= 0; i--) {
+        if (!this.ignoredPrUrls.has(bareUrls[i].toLowerCase())) {
+          this.detectedAnyPrUrl = bareUrls[i];
+          break;
+        }
       }
     }
     this.scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
@@ -100,6 +116,22 @@ export class AgentProgressTracker {
 
   getRawOutputTail(): string {
     return this.rawOutputTail;
+  }
+
+  getParsedOutputTail(): string {
+    return this.parsedOutputTail;
+  }
+
+  getFinalResultText(): string {
+    return this.finalResultText;
+  }
+
+  private appendParsedOutput(text: string): void {
+    if (!text) return;
+    this.parsedOutputTail += text;
+    if (this.parsedOutputTail.length > MAX_PARSED_OUTPUT_ANALYSIS_CHARS) {
+      this.parsedOutputTail = this.parsedOutputTail.slice(-MAX_PARSED_OUTPUT_ANALYSIS_CHARS);
+    }
   }
 
   private appendBaseLog(text: string): void {
@@ -134,13 +166,19 @@ export class AgentProgressTracker {
     if (event.step) {
       this.pushStep(event.step);
     }
+    if (event.resultText) {
+      this.finalResultText = event.resultText;
+      this.scanTextForSignals(event.resultText);
+    }
     if (event.logText) {
       this.scanTextForSignals(event.logText);
       if (this.lastDeltaEndedWithoutNewline && !event.isDelta) {
         this.appendBaseLog('\n');
+        this.appendParsedOutput('\n');
         this.lastDeltaEndedWithoutNewline = false;
       }
       this.appendBaseLog(event.logText);
+      this.appendParsedOutput(event.logText);
       if (event.isDelta) {
         this.lastDeltaEndedWithoutNewline = !event.logText.endsWith('\n');
       } else {

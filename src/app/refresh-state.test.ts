@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { BraidTestProvider } from 'braid-design-system/test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import App from './App.js';
@@ -351,7 +352,9 @@ describe('RefreshControl and RHS header layout', () => {
   });
 
   it('places the merged compact refresh control in the header RHS and removes the duplicate Refresh button', () => {
-    const html = renderToStaticMarkup(createElement(App));
+    const html = renderToStaticMarkup(
+      createElement(BraidTestProvider, null, createElement(App)),
+    );
     const headerLeftMatch = html.match(
       /<div class="header-left">([\s\S]*?)<\/div><div class="header-actions">/,
     );

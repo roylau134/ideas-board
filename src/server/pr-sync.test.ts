@@ -353,6 +353,75 @@ describe('PR merge sync engine', () => {
     assert.equal(store.getCard(targetCard.id)?.column, 'done');
     assert.equal(store.getCard(otherCard.id)?.column, 'pr_review');
   });
+
+  it('does not backfill or auto-move a card when a merged reference PR is echoed by the agent', async () => {
+    const card = store.createCard({
+      title: 'Card with reference PR',
+      description: 'Use https://github.com/acme/app/pull/42 as reference.',
+      column: 'pr_review',
+    });
+    createdCardIds.push(card.id);
+    store.addComment(card.id, 'user', 'Also see https://github.com/acme/app/pull/43');
+    store.addComment(
+      card.id,
+      'agent',
+      'Reviewed https://github.com/acme/app/pull/42 and https://github.com/acme/app/pull/43 while working.',
+    );
+
+    const calledRepos: string[] = [];
+    const result = await syncMergedPrs({
+      store,
+      fetchPrStates: async (ownerRepo) => {
+        calledRepos.push(ownerRepo);
+        return new Map([
+          [42, { number: 42, state: 'merged' }],
+          [43, { number: 43, state: 'merged' }],
+        ]);
+      },
+    });
+
+    assert.deepEqual(calledRepos, []);
+    assert.deepEqual(result.mergedCardIds, []);
+    assert.deepEqual(result.updatedPrUrlCardIds, []);
+    assert.equal(store.getCard(card.id)?.column, 'pr_review');
+    assert.equal(store.getCard(card.id)?.prUrl, undefined);
+  });
+
+  it('does not auto-move pre-implementation cards (triage, todo, plan_review) even if prUrl is merged', async () => {
+    const triageCard = createTestCard({
+      column: 'triage',
+      prUrl: 'https://github.com/acme/app/pull/91',
+    });
+    const todoCard = createTestCard({
+      column: 'todo',
+      prUrl: 'https://github.com/acme/app/pull/92',
+    });
+    const planReviewCard = createTestCard({
+      column: 'plan_review',
+      prUrl: 'https://github.com/acme/app/pull/93',
+    });
+
+    const calledRepos: string[] = [];
+    const result = await syncMergedPrs({
+      store,
+      fetchPrStates: async (ownerRepo) => {
+        calledRepos.push(ownerRepo);
+        return new Map([
+          [91, { number: 91, state: 'merged' }],
+          [92, { number: 92, state: 'merged' }],
+          [93, { number: 93, state: 'merged' }],
+        ]);
+      },
+    });
+
+    assert.deepEqual(calledRepos, []);
+    assert.equal(result.checkedRepos, 0);
+    assert.equal(result.trackedPrCards, 0);
+    assert.deepEqual(result.mergedCardIds, []);
+    assert.equal(store.getCard(triageCard.id)?.column, 'triage');
+    assert.equal(store.getCard(todoCard.id)?.column, 'todo');
+    assert.equal(store.getCard(planReviewCard.id)?.column, 'plan_review');
+  });
 });
 
 after(() => {

@@ -6,6 +6,7 @@ import {
   extractBranchNames,
   extractMergedPrNumbersFromGitLog,
   extractPrUrl,
+  extractReferencePrs,
   parseGithubPrUrl,
   parseGithubRemoteUrl,
   parseRemotePrItem,
@@ -185,9 +186,71 @@ describe('PR sync parsers', () => {
     const counts = countPrTracking([
       makeCard({ id: 'a', prUrl: 'https://github.com/acme/app/pull/10' }),
       makeCard({ id: 'b' }),
-      makeCard({ id: 'c', column: 'todo' }),
-      makeCard({ id: 'd', column: 'done', prUrl: 'https://github.com/acme/app/pull/12' }),
+      makeCard({ id: 'c', column: 'todo', prUrl: 'https://github.com/acme/app/pull/11' }),
+      makeCard({ id: 'd', column: 'triage', prUrl: 'https://github.com/acme/app/pull/14' }),
+      makeCard({ id: 'e', column: 'plan_review', prUrl: 'https://github.com/acme/app/pull/15' }),
+      makeCard({ id: 'f', column: 'done', prUrl: 'https://github.com/acme/app/pull/12' }),
     ]);
     assert.deepEqual(counts, { trackedPrCards: 1, untrackedPrReviewCards: 1 });
+  });
+
+  it('extracts reference PRs from description and user comments and excludes them from bare/shorthand agent extraction', () => {
+    const cardWithDescRef = makeCard({
+      description: 'Follow the pattern in https://github.com/acme/repo/pull/42/files and PR #43.',
+      comments: [
+        {
+          id: 'c1',
+          author: 'user',
+          text: 'Also check https://github.com/acme/repo/pull/44 as reference.',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+        {
+          id: 'c2',
+          author: 'agent',
+          text: 'Reviewed https://github.com/acme/repo/pull/42, https://github.com/acme/repo/pull/44, and PR #43.',
+          createdAt: '2026-12-28T00:01:00.000Z',
+        },
+      ],
+    });
+
+    const refs = extractReferencePrs(cardWithDescRef, 'acme/repo');
+    assert.deepEqual(Array.from(refs).sort(), [
+      'https://github.com/acme/repo/pull/42',
+      'https://github.com/acme/repo/pull/43',
+      'https://github.com/acme/repo/pull/44',
+    ]);
+    assert.equal(extractPrUrl(cardWithDescRef, 'acme/repo'), undefined);
+
+    const cardWithRefAndNewBarePr = makeCard({
+      description: 'Reference: https://github.com/acme/repo/pull/42',
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'Based on https://github.com/acme/repo/pull/42, opened https://github.com/acme/repo/pull/99.',
+          createdAt: '2026-12-28T00:01:00.000Z',
+        },
+      ],
+    });
+    assert.equal(
+      extractPrUrl(cardWithRefAndNewBarePr, 'acme/repo'),
+      'https://github.com/acme/repo/pull/99',
+    );
+
+    const cardWithRefAndExplicitPr = makeCard({
+      description: 'Reference: https://github.com/acme/repo/pull/42',
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'PR_URL: https://github.com/acme/repo/pull/100',
+          createdAt: '2026-12-28T00:01:00.000Z',
+        },
+      ],
+    });
+    assert.equal(
+      extractPrUrl(cardWithRefAndExplicitPr, 'acme/repo'),
+      'https://github.com/acme/repo/pull/100',
+    );
   });
 });

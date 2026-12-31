@@ -1,3 +1,4 @@
+import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
@@ -53,15 +54,34 @@ export function BoardHeader({
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   return (
-    <header className="header">
+    <Box
+      component="header"
+      background="surface"
+      paddingX="medium"
+      paddingY="small"
+      className="header"
+    >
       <div className="header-left">
-        <h1 className="header-title">Ideas Board</h1>
+        <Heading level="4" component="h1">
+          Ideas Board
+        </Heading>
         <span className={`badge ${connected ? '' : 'offline'}`}>
-          {connected ? 'Live' : 'Disconnected'}
+          <Badge tone={connected ? 'positive' : 'critical'} weight="strong">
+            {connected ? 'Live' : 'Disconnected'}
+          </Badge>
         </span>
-        <button className="repo-pill" onClick={onOpenSettings}>
+        <button
+          type="button"
+          className="repo-pill"
+          onClick={onOpenSettings}
+          title={repoPath || 'Set local repo path...'}
+        >
           <FolderGit2 size={15} />
-          <span>{repoPath || 'Set local repo path...'}</span>
+          <span className="repo-pill-text">
+            <Text size="xsmall" tone="secondary">
+              {repoPath || 'Set local repo path...'}
+            </Text>
+          </span>
         </button>
         <ModelSelector
           selectedModel={agentModel}
@@ -75,33 +95,41 @@ export function BoardHeader({
       </div>
 
       <div className="header-actions">
-        <button
-          type="button"
-          className={`btn ${pickupDisplay.paused ? 'btn-warning' : ''}`}
-          onClick={() => onTogglePickup(!pickupDisplay.paused)}
-          disabled={togglingPickup}
-          title={pickupDisplay.headerButtonTitle}
-          aria-pressed={pickupDisplay.paused}
-        >
-          {pickupDisplay.paused ? <Play size={15} /> : <BotOff size={15} />}
-          {pickupDisplay.headerButtonLabel}
-        </button>
-        <RefreshControl
-          display={refreshDisplay}
-          autoRefreshEnabled={autoRefreshEnabled}
-          disabled={isSyncBusy}
-          onRefreshNow={onSyncNow}
-          onToggleAutoRefresh={onToggleAutoRefresh}
-        />
-        <button className="btn" onClick={onOpenSettings}>
-          <Settings size={15} />
-          Repo Settings
-        </button>
-        <button className="btn btn-primary" onClick={onOpenNewCard}>
-          <Plus size={15} />
-          New Card
-        </button>
+        <Inline space="xsmall" alignY="center">
+          <button
+            type="button"
+            className={`btn ${pickupDisplay.paused ? 'btn-warning' : ''}`}
+            onClick={() => onTogglePickup(!pickupDisplay.paused)}
+            disabled={togglingPickup}
+            title={pickupDisplay.headerButtonTitle}
+            aria-pressed={pickupDisplay.paused}
+          >
+            {pickupDisplay.paused ? <Play size={15} /> : <BotOff size={15} />}
+            <Text size="small" weight="medium">
+              {pickupDisplay.headerButtonLabel}
+            </Text>
+          </button>
+          <RefreshControl
+            display={refreshDisplay}
+            autoRefreshEnabled={autoRefreshEnabled}
+            disabled={isSyncBusy}
+            onRefreshNow={onSyncNow}
+            onToggleAutoRefresh={onToggleAutoRefresh}
+          />
+          <Button size="small" variant="soft" onClick={onOpenSettings}>
+            <span className="braid-btn-inner">
+              <Settings size={14} />
+              Repo Settings
+            </span>
+          </Button>
+          <Button size="small" variant="solid" onClick={onOpenNewCard}>
+            <span className="braid-btn-inner">
+              <Plus size={14} />
+              New Card
+            </span>
+          </Button>
+        </Inline>
       </div>
-    </header>
+    </Box>
   );
 }

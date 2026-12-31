@@ -50,6 +50,7 @@ describe('triage auto-move to TODO and agent pickup', () => {
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 5,
       autoPickupPaused: false,
+      requirePlanApproval: false,
     });
   });
 
@@ -225,6 +226,7 @@ describe('auto-pickup pause and resume', () => {
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 5,
       autoPickupPaused: false,
+      requirePlanApproval: false,
     });
   });
 

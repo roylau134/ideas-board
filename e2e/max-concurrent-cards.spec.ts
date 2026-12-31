@@ -136,6 +136,7 @@ const timer = setInterval(() => {
         agentCommand: `node ${workerScript}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 

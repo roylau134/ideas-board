@@ -1,3 +1,4 @@
+import { Box, Text } from 'braid-design-system';
 import {
   AlertTriangle,
   Clock,
@@ -60,7 +61,11 @@ export function BoardCard({
       : null;
 
   return (
-    <div
+    <Box
+      background="surface"
+      borderRadius="large"
+      boxShadow="borderNeutralLight"
+      padding="small"
       className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''} ${card.column === 'cancelled' ? 'card-cancelled' : ''}`}
       draggable
       onDragStart={onDragStart}
@@ -69,7 +74,11 @@ export function BoardCard({
       <div className="card-header-row">
         <CardKeyBadge card={card} />
       </div>
-      <div className="card-title">{card.title}</div>
+      <div className="card-title">
+        <Text size="small" weight="medium">
+          {card.title}
+        </Text>
+      </div>
       {runningSummary && card.agentProgress && (
         <div className={`card-progress card-progress-${runningSummary.health}`}>
           <div className="card-progress-row">
@@ -173,6 +182,6 @@ export function BoardCard({
           )}
         </span>
       </div>
-    </div>
+    </Box>
   );
 }

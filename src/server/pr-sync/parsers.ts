@@ -1,4 +1,5 @@
 import {
+  isPreImplementationColumn,
   isTerminalColumn,
   type Card,
   type PrLifecycleState,
@@ -8,6 +9,8 @@ import {
 import type { ParsedGithubPr, RemotePrInfo } from './types.js';
 
 const GITHUB_PR_URL_RE = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/i;
+const GITHUB_PR_URL_GLOBAL_RE =
+  /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/gi;
 const EXPLICIT_PR_URL_RE = /PR_URL:\s*(https?:\/\/github\.com\/[^\s)\]>'"]+)/gi;
 const SHORTHAND_PR_NUMBER_RE = /\b(?:PR\s*#?|pull\/)(\d+)\b/gi;
 const BRANCH_MENTION_RE =
@@ -102,6 +105,47 @@ export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
   return branches;
 }
 
+export function extractAllGithubPrUrls(text: string): string[] {
+  const urls: string[] = [];
+  for (const match of text.matchAll(GITHUB_PR_URL_GLOBAL_RE)) {
+    const parsed = parseGithubPrUrl(match[0]);
+    if (parsed) urls.push(parsed.canonicalUrl);
+  }
+  return urls;
+}
+
+export function extractReferencePrs(
+  card: Pick<Card, 'description' | 'comments'>,
+  defaultRepo?: string | null,
+): Set<string> {
+  const refs = new Set<string>();
+  const validDefaultRepo =
+    defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo) ? defaultRepo : null;
+
+  const collectFromText = (text: string) => {
+    if (!text) return;
+    for (const url of extractAllGithubPrUrls(text)) {
+      refs.add(url);
+    }
+    if (validDefaultRepo) {
+      for (const match of text.matchAll(SHORTHAND_PR_NUMBER_RE)) {
+        const num = Number(match[1]);
+        if (Number.isInteger(num) && num > 0) {
+          refs.add(`https://github.com/${validDefaultRepo}/pull/${num}`);
+        }
+      }
+    }
+  };
+
+  collectFromText(card.description);
+  for (const comment of card.comments) {
+    if (comment.author !== 'user') continue;
+    collectFromText(comment.text);
+  }
+
+  return refs;
+}
+
 export function extractPrUrl(card: Card, defaultRepo?: string | null): string | undefined {
   if (card.prUrl) {
     const parsed = parseGithubPrUrl(card.prUrl);
@@ -113,10 +157,18 @@ export function extractPrUrl(card: Card, defaultRepo?: string | null): string | 
     if (explicit) return explicit;
   }
 
+  const ignoredRefs = new Set(
+    Array.from(extractReferencePrs(card, defaultRepo), (url) => url.toLowerCase()),
+  );
+
   for (let i = card.comments.length - 1; i >= 0; i--) {
     if (card.comments[i].author !== 'agent') continue;
-    const parsed = parseGithubPrUrl(card.comments[i].text);
-    if (parsed) return parsed.canonicalUrl;
+    const urls = extractAllGithubPrUrls(card.comments[i].text);
+    for (let j = urls.length - 1; j >= 0; j--) {
+      if (!ignoredRefs.has(urls[j].toLowerCase())) {
+        return urls[j];
+      }
+    }
   }
 
   if (defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)) {
@@ -126,7 +178,10 @@ export function extractPrUrl(card: Card, defaultRepo?: string | null): string | 
       for (let j = matches.length - 1; j >= 0; j--) {
         const num = Number(matches[j][1]);
         if (Number.isInteger(num) && num > 0) {
-          return `https://github.com/${defaultRepo}/pull/${num}`;
+          const candidate = `https://github.com/${defaultRepo}/pull/${num}`;
+          if (!ignoredRefs.has(candidate.toLowerCase())) {
+            return candidate;
+          }
         }
       }
     }
@@ -146,7 +201,7 @@ export function countPrTracking(
   let untrackedPrReviewCards = 0;
 
   for (const card of cards) {
-    if (isTerminalColumn(card.column)) continue;
+    if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column)) continue;
     const url = extractPrUrl(card, defaultRepo);
     if (url) {
       trackedPrCards += 1;

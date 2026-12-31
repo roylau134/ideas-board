@@ -51,6 +51,7 @@ describe('server hot reload agent recovery', () => {
       agentCommand: 'node -e process.exit(0)',
       autoPickDelaySec: 60,
       autoPickupPaused: true,
+      requirePlanApproval: false,
     });
   });
 

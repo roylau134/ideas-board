@@ -42,7 +42,9 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
   if (stopReason) {
     tracker.finalize('stopped', `${stopReason} (${elapsedLabel})`, finishedDate);
     const resolvedPrUrl =
-      tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
+      mode === 'plan'
+        ? undefined
+        : (tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl());
     store.updateCardProgress(
       cardId,
       spec.progressCommentId,
@@ -95,7 +97,11 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
       );
     } else if (mode === 'plan') {
-      const planContent = extractPlanFromOutput(tracker.getRawOutputTail());
+      const planSource =
+        tracker.getFinalResultText() ||
+        tracker.getParsedOutputTail() ||
+        tracker.getRawOutputTail();
+      const planContent = extractPlanFromOutput(planSource);
       tracker.finalize('completed', `Plan ready in ${elapsedLabel}`, finishedDate);
       store.updateCardProgress(
         cardId,
@@ -153,7 +159,9 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
           ? `signal ${exitMeta.signal}`
           : 'unknown status';
     const resolvedPrUrl =
-      tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl();
+      mode === 'plan'
+        ? undefined
+        : (tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl());
     const creditError = detectOutOfCredit(tracker.getRawOutputTail());
 
     if (creditError) {

@@ -26,33 +26,35 @@
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+.header-actions .btn {
+  min-height: 36px;
+  padding: 6px 12px;
 }
 
 .badge {
-  font-size: 0.75rem;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(34, 197, 94, 0.15);
-  color: var(--success);
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  display: inline-flex;
+  align-items: center;
 }
 
 .badge.offline {
-  background: rgba(239, 68, 68, 0.15);
-  color: var(--danger);
-  border-color: rgba(239, 68, 68, 0.3);
+  display: inline-flex;
+  align-items: center;
 }
 
 .refresh-pill {
   position: relative;
   display: inline-flex;
   flex-direction: column;
+  justify-content: space-between;
+  min-height: 32px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg);
   overflow: hidden;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.2;
   white-space: nowrap;
   transition: border-color 0.2s, background 0.2s;
@@ -61,14 +63,15 @@
 .refresh-pill-row {
   display: inline-flex;
   align-items: stretch;
+  flex: 1;
 }
 
 .refresh-trigger-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 7px;
-  min-height: 26px;
+  padding: 4px 8px;
+  min-height: 28px;
   border: none;
   background: transparent;
   color: inherit;
@@ -111,13 +114,13 @@
 }
 
 .refresh-syncing {
-  border-color: rgba(59, 130, 246, 0.6);
-  background: rgba(59, 130, 246, 0.12);
-  color: #93c5fd;
+  border-color: rgba(39, 101, 207, 0.45);
+  background: rgba(39, 101, 207, 0.08);
+  color: var(--accent);
 }
 
 .refresh-syncing .refresh-detail {
-  color: #bfdbfe;
+  color: var(--accent);
 }
 
 .refresh-paused {
@@ -226,17 +229,34 @@
   color: #fde68a;
 }
 
+.sync-banner-wrap.sync-banner-error,
+.sync-banner-wrap.sync-banner-success,
+.sync-banner-wrap.sync-banner-warning {
+  background: transparent;
+  border-bottom: none;
+  color: inherit;
+}
+
 .repo-pill {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
+  min-height: 36px;
+  max-width: 260px;
+  padding: 6px 10px;
   border-radius: 6px;
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text-muted);
   font-size: 0.85rem;
   cursor: pointer;
+}
+
+.repo-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .repo-pill:hover {
@@ -248,7 +268,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 6px 3px 8px;
+  min-height: 36px;
+  padding: 4px 6px 4px 8px;
   border-radius: 6px;
   background: var(--bg);
   border: 1px solid var(--border);

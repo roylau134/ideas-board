@@ -1,9 +1,10 @@
-import type { RefObject } from 'react';
-import { Activity } from 'lucide-react';
+import { useState, type RefObject } from 'react';
+import { Activity, FileText } from 'lucide-react';
 import { formatBytes, type AgentProgressSummary } from '../../shared/progress';
 import type { AgentProgress, Card } from '../../shared/types';
 import { formatReadableActivity, formatReadableLogLine } from '../log-format';
 import { getAgentTaskModeLabel } from '../resolve-conflict';
+import { InitialPromptModal } from './InitialPromptModal';
 
 interface AgentProgressPanelProps {
   agentStatus: Card['agentStatus'];
@@ -18,6 +19,8 @@ export function AgentProgressPanel({
   summary,
   stepsRef,
 }: AgentProgressPanelProps) {
+  const [showPromptModal, setShowPromptModal] = useState(false);
+  const hasInitialPrompt = Boolean(progress.initialPrompt?.trim());
   const progressTitle =
     progress.mode === 'resolve_conflict'
       ? agentStatus === 'running'
@@ -114,6 +117,23 @@ export function AgentProgressPanel({
             );
           })}
         </div>
+      )}
+
+      {hasInitialPrompt && (
+        <div className="progress-panel-footer">
+          <button
+            type="button"
+            className="btn btn-sm progress-prompt-btn"
+            onClick={() => setShowPromptModal(true)}
+          >
+            <FileText size={13} />
+            View Initial Prompt
+          </button>
+        </div>
+      )}
+
+      {showPromptModal && hasInitialPrompt && (
+        <InitialPromptModal progress={progress} onClose={() => setShowPromptModal(false)} />
       )}
     </div>
   );

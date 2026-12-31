@@ -161,6 +161,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
         agentCommand: 'agy --dangerously-skip-permissions -p',
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 
@@ -250,7 +251,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await todoCol.locator('.card', { hasText: 'Run with selected local model' }).click();
     const cardModal = page.locator('.modal');
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(cardModal.locator('.comments')).toContainText('model: `claude-opus-5-5-high`');
+    await expect(cardModal.locator('.comments')).toContainText('model: claude-opus-5-5-high');
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
@@ -276,9 +277,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await expect(modal).toBeVisible();
 
     // Point agent command to a nonexistent agy binary and click Scan Models
-    const cmdInput = modal
-      .locator('.field', { hasText: 'Local Agent CLI Command' })
-      .locator('input.input');
+    const cmdInput = modal.getByLabel('Local Agent CLI Command');
     await cmdInput.fill('/nonexistent/bin/agy -p');
 
     await modal.getByRole('button', { name: 'Scan Models' }).click();

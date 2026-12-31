@@ -6,6 +6,7 @@ import {
   setAutoPickupApi,
   stopCardAgentApi,
   syncBoardNowApi,
+  updateConfigApi,
 } from '../api/boardApi';
 import { computePickupDisplayState } from '../pickup-state';
 import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
@@ -34,7 +35,7 @@ export function useBoardSync() {
       autoPickDelaySec: 5,
       autoPickupPaused: false,
       maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
-      requirePlanApproval: false,
+      requirePlanApproval: true,
     },
     cards: [],
   });
@@ -51,6 +52,7 @@ export function useBoardSync() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [togglingPickup, setTogglingPickup] = useState(false);
+  const [togglingPlanApproval, setTogglingPlanApproval] = useState(false);
   const [recentSyncNotice, setRecentSyncNotice] = useState<string | null>(null);
   const [resolvingCardIds, setResolvingCardIds] = useState<Record<string, boolean>>({});
   const [cardActionError, setCardActionError] = useState<string | null>(null);
@@ -268,16 +270,8 @@ export function useBoardSync() {
         lastFetchError,
       }),
     [
-      connected,
-      autoRefreshEnabled,
-      isRefreshing,
-      syncing,
-      lastUpdatedAt,
-      nextRefreshAt,
-      nowMs,
-      effectiveIntervalMs,
-      syncStatus,
-      lastFetchError,
+      connected, autoRefreshEnabled, isRefreshing, syncing, lastUpdatedAt,
+      nextRefreshAt, nowMs, effectiveIntervalMs, syncStatus, lastFetchError,
     ],
   );
 
@@ -308,6 +302,25 @@ export function useBoardSync() {
       setLastFetchError(err instanceof Error ? err.message : 'Failed to update LLM pickup state');
     } finally {
       setTogglingPickup(false);
+    }
+  }, []);
+
+  const togglePlanApproval = useCallback(async (nextValue: boolean) => {
+    setTogglingPlanApproval(true);
+    try {
+      const result = await updateConfigApi({ requirePlanApproval: nextValue });
+      if (!result.ok) {
+        setLastFetchError(result.error);
+        return;
+      }
+      stateVersionRef.current += 1;
+      setState((prev) => ({ ...prev, config: result.config }));
+      setLastFetchError(null);
+    } catch (err) {
+      console.error(err);
+      setLastFetchError(err instanceof Error ? err.message : 'Failed to update plan approval setting');
+    } finally {
+      setTogglingPlanApproval(false);
     }
   }, []);
 
@@ -365,29 +378,11 @@ export function useBoardSync() {
   );
 
   return {
-    state,
-    connected,
-    autoRefreshEnabled,
-    setAutoRefreshEnabled,
-    nowMs,
-    syncStatus,
-    syncing,
-    togglingPickup,
-    recentSyncNotice,
-    setRecentSyncNotice,
-    resolvingCardIds,
-    cardActionError,
-    setCardActionError,
-    refreshDisplay,
-    pickupDisplay,
-    applyCardUpdate,
-    applyConfigUpdate,
-    applyLocalModelsUpdate,
-    applySyncStatus,
-    syncNow,
-    toggleAutoPickup,
-    moveCard,
-    stopAgent,
-    resolveConflictFromCard,
+    state, connected, autoRefreshEnabled, setAutoRefreshEnabled, nowMs,
+    syncStatus, syncing, togglingPickup, togglingPlanApproval,
+    recentSyncNotice, setRecentSyncNotice, resolvingCardIds,
+    cardActionError, setCardActionError, refreshDisplay, pickupDisplay,
+    applyCardUpdate, applyConfigUpdate, applyLocalModelsUpdate, applySyncStatus,
+    syncNow, toggleAutoPickup, togglePlanApproval, moveCard, stopAgent, resolveConflictFromCard,
   };
 }

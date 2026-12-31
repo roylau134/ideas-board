@@ -86,11 +86,11 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
         repoPath: tempDir,
         agentCommand: `${process.execPath} ${stubCliPath}`,
         autoPickupPaused: true,
-        requirePlanApproval: true,
       }),
     });
     assert.equal(cfgRes.status, 200);
     const cfg = (await cfgRes.json()) as BoardState['config'];
+    // New boards default to requirePlanApproval: true
     assert.equal(cfg.requirePlanApproval, true);
 
     // Create card in TODO
@@ -228,5 +228,234 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
       method: 'POST',
     });
     assert.equal(approveCancelled.status, 400);
+  });
+
+  it('extracts clean Markdown and Mermaid from stream-json CLI output with escaped newlines and unicode', async () => {
+    const streamStubPath = path.join(tempDir, 'stub-stream-plan.mjs');
+    fs.writeFileSync(
+      streamStubPath,
+      `const plan = [
+  'PLAN_START',
+  '# Implementation Plan — Usability & Flow',
+  '',
+  '## System Flow',
+  '\`\`\`mermaid',
+  'flowchart TD',
+  '    A["TODO"] --> B{"Plan\\\\nReview"}',
+  '\`\`\`',
+  'PLAN_END',
+].join('\\n');
+// Simulate Go encoding/json which escapes &, <, > as \\u0026, \\u003c, \\u003e
+const jsonLine = JSON.stringify({
+  type: 'assistant',
+  message: { content: [{ type: 'text', text: plan }] },
+})
+  .replace(/&/g, '\\\\u0026')
+  .replace(/>/g, '\\\\u003e')
+  .replace(/</g, '\\\\u003c');
+console.log(jsonLine);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${streamStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Stream-JSON plan card',
+        description: 'Verify stream-json plan output is decoded cleanly',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+
+    const plannedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.column === 'plan_review' && c.agentStatus === 'idle',
+    );
+    const content = plannedCard.plan?.content ?? '';
+    assert.match(content, /^# Implementation Plan — Usability & Flow/m);
+    assert.match(content, /A\["TODO"\] --> B\{"Plan\\nReview"\}/);
+    assert.doesNotMatch(content, /\\u0026|\\u003e/);
+    assert.ok(content.includes('\n'), 'Expected real newlines in extracted plan');
+  });
+
+  it('auto-schedules plan drafting when moving a card without a plan into plan_review, and preserves existing plans or paused state', async () => {
+    // Turn off requirePlanApproval (Manual mode) and enable auto-pickup with 1s delay
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${stubCliPath}`,
+        autoPickDelaySec: 1,
+        autoPickupPaused: false,
+        requirePlanApproval: false,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+    const savedCfg = (await cfgRes.json()) as BoardState['config'];
+    assert.equal(savedCfg.requirePlanApproval, false);
+
+    // Create a card in triage, then drag/move it into plan_review -> should auto-draft a plan even in Manual mode
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Dragged into plan review',
+        description: 'Should auto-draft plan when moved into plan_review',
+        column: 'triage',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const dragged = (await createRes.json()) as Card;
+
+    const moveRes = await fetch(`${baseUrl}/api/cards/${dragged.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'plan_review' }),
+    });
+    assert.equal(moveRes.status, 200);
+
+    const drafted = await waitForCard(
+      baseUrl,
+      dragged.id,
+      (c) => c.column === 'plan_review' && c.agentStatus === 'idle' && Boolean(c.plan?.content),
+    );
+    assert.equal(drafted.plan?.status, 'awaiting_approval');
+    assert.match(drafted.plan?.content ?? '', /Update shared types/);
+
+    // Moving a card that ALREADY has a plan back into plan_review should stay idle and NOT overwrite it
+    await fetch(`${baseUrl}/api/cards/${dragged.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'triage' }),
+    });
+    const moveBackRes = await fetch(`${baseUrl}/api/cards/${dragged.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'plan_review' }),
+    });
+    assert.equal(moveBackRes.status, 200);
+    const movedBack = (await moveBackRes.json()) as Card;
+    assert.equal(movedBack.agentStatus, 'idle');
+
+    // When autoPickupPaused is true, moving a card without a plan into plan_review stays idle
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoPickupPaused: true }),
+    });
+    const pausedCardRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Paused plan review card', column: 'triage' }),
+    });
+    const pausedCard = (await pausedCardRes.json()) as Card;
+    const pausedMoveRes = await fetch(`${baseUrl}/api/cards/${pausedCard.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'plan_review' }),
+    });
+    assert.equal(pausedMoveRes.status, 200);
+    const pausedMoved = (await pausedMoveRes.json()) as Card;
+    assert.equal(pausedMoved.agentStatus, 'idle');
+
+    // Persisted requirePlanApproval: false is preserved across server restart
+    await stopChildGracefully(child!);
+    const restartPort = await getFreePort();
+    baseUrl = `http://127.0.0.1:${restartPort}`;
+    child = await startTestServer({ port: restartPort, dataFile });
+    await waitForServer(baseUrl);
+
+    const stateRes = await fetch(`${baseUrl}/api/state`);
+    const restartedState = (await stateRes.json()) as BoardState;
+    assert.equal(restartedState.config.requirePlanApproval, false);
+  });
+
+  it('extracts the real plan from agy event-keyed stream-json output instead of Updated progress logs', async () => {
+    const agyStreamStubPath = path.join(tempDir, 'stub-agy-stream-plan.mjs');
+    fs.writeFileSync(
+      agyStreamStubPath,
+      `const planBody = [
+  '# Plan for IDEA-58',
+  '',
+  '## Root Cause',
+  '- agy stream-json uses event-keyed envelopes (init, step_update, result).',
+  '',
+  '## Steps',
+  '1. Parse agy step_update text_delta and result.response.',
+].join('\\n');
+
+const events = [
+  { event: 'init', conversation_id: 'c1', init: { cwd: process.cwd(), permission_mode: 'auto' } },
+  { event: 'step_update', step_update: { step_index: 0, state: 'DONE', step_type: 'user_input' } },
+  { event: 'step_update', step_update: { step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: '# Plan for IDEA-58\\n\\n' } },
+  { event: 'step_update', step_update: { step_index: 1, state: 'DONE', step_type: 'agent_response', text_delta: '## Root Cause\\n' } },
+  { event: 'result', result: { conversation_id: 'c1', status: 'SUCCESS', response: planBody, duration_seconds: 1.4, usage: { input_tokens: 500, output_tokens: 80 } } },
+];
+for (const ev of events) {
+  console.log(JSON.stringify(ev));
+}
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${agyStreamStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Bug: Plan review',
+        description: 'Should show real plan instead of Updated progress logs',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+
+    const plannedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.column === 'plan_review' && c.agentStatus === 'idle',
+    );
+
+    const content = plannedCard.plan?.content ?? '';
+    assert.match(content, /^# Plan for IDEA-58/m);
+    assert.match(content, /Parse agy step_update text_delta and result\.response\./);
+    assert.doesNotMatch(content, /Updated progress/);
+    assert.doesNotMatch(content, /Session started/);
+    assert.doesNotMatch(content, /• Init|• Result/);
   });
 });

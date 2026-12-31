@@ -11,7 +11,6 @@
 .column {
   display: flex;
   flex-direction: column;
-  background: rgba(30, 41, 59, 0.55);
   border: 1px solid var(--border);
   border-radius: 10px;
   min-height: 0;
@@ -29,8 +28,8 @@
 
 .column-cancelled {
   border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.08);
 }
 
 .column-cancelled .column-header {
@@ -57,6 +56,8 @@
   color: var(--text-muted);
   font-size: 0.7rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -78,6 +79,50 @@
 .column-pickup-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.column-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.column-plan-btn:hover:not(:disabled) {
+  border-color: rgba(139, 92, 246, 0.6);
+  color: #c4b5fd;
+}
+
+.column-plan-btn.active {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.5);
+  color: #c4b5fd;
+}
+
+.column-plan-btn.active:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.28);
+}
+
+.column-plan-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.column-empty-hint {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 10px 11px;
 }
 
 .column-header {
@@ -118,17 +163,17 @@
   gap: 4px;
   padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  background: rgba(59, 130, 246, 0.12);
-  color: #93c5fd;
+  border: 1px solid rgba(39, 101, 207, 0.35);
+  background: rgba(39, 101, 207, 0.08);
+  color: var(--accent);
   font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .column-sync-btn:hover:not(:disabled) {
-  background: rgba(59, 130, 246, 0.24);
-  color: var(--text);
+  background: rgba(39, 101, 207, 0.16);
+  color: var(--accent-hover);
 }
 
 .column-sync-btn:disabled {
