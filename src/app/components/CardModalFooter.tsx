@@ -1,3 +1,4 @@
+import { Button } from 'braid-design-system';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -120,28 +121,34 @@ export function CardModalFooter({
       )}
 
       <div className="modal-footer">
-        <button type="button" className="btn btn-danger" onClick={onDelete}>
-          <Trash2 size={14} /> Delete
-        </button>
+        <Button type="button" size="small" tone="critical" variant="soft" onClick={onDelete}>
+          <span className="braid-btn-inner">
+            <Trash2 size={14} /> Delete
+          </span>
+        </Button>
         <div className="modal-footer-actions">
           {(agentStatus === 'running' || agentStatus === 'queued') && (
-            <button
+            <Button
               type="button"
-              className="btn btn-danger"
+              size="small"
+              tone="critical"
+              variant="solid"
               onClick={onStop}
-              disabled={stoppingAgent}
+              loading={stoppingAgent}
             >
-              {stoppingAgent ? (
-                <RefreshCw size={13} className="spin" />
-              ) : (
-                <Square size={13} fill="currentColor" />
-              )}
-              {stoppingAgent
-                ? 'Stopping...'
-                : agentStatus === 'running'
-                  ? 'Kill Agent'
-                  : 'Cancel Queue'}
-            </button>
+              <span className="braid-btn-inner">
+                {stoppingAgent ? (
+                  <RefreshCw size={13} className="spin" />
+                ) : (
+                  <Square size={13} fill="currentColor" />
+                )}
+                {stoppingAgent
+                  ? 'Stopping...'
+                  : agentStatus === 'running'
+                    ? 'Kill Agent'
+                    : 'Cancel Queue'}
+              </span>
+            </Button>
           )}
           {resolveButton.visible && (
             <button

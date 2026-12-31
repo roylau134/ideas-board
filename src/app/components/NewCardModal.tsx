@@ -1,4 +1,14 @@
 import { useState } from 'react';
+import {
+  Box,
+  Button,
+  Dropdown,
+  Heading,
+  Inline,
+  Stack,
+  Textarea,
+  TextField,
+} from 'braid-design-system';
 import { X } from 'lucide-react';
 import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
 
@@ -20,57 +30,63 @@ export function NewCardModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+      <Box
+        component="form"
+        background="surface"
+        borderRadius="xlarge"
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSubmit}
+      >
         <div className="modal-header">
-          <strong>New Card</strong>
-          <button type="button" className="btn" onClick={onClose}>
+          <Heading level="4">New Card</Heading>
+          <button type="button" className="btn" onClick={onClose} aria-label="Close new card modal">
             <X size={15} />
           </button>
         </div>
         <div className="modal-body">
-          <div className="field">
-            <label>Title</label>
-            <input
-              className="input"
+          <Stack space="medium">
+            <TextField
+              id="new-card-title"
+              label="Title"
               autoFocus
               placeholder="e.g. Add dark mode toggle"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setTitle(e.currentTarget.value)}
             />
-          </div>
-          <div className="field">
-            <label>Description</label>
-            <textarea
-              className="textarea"
+            <Textarea
+              id="new-card-description"
+              label="Description"
               placeholder="Details, acceptance criteria..."
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => setDescription(e.currentTarget.value)}
+              lines={3}
             />
-          </div>
-          <div className="field">
-            <label>Initial Column</label>
-            <select
-              className="select"
+            <Dropdown
+              id="new-card-column"
+              label="Initial Column"
               value={column}
-              onChange={(e) => setColumn(e.target.value as ColumnId)}
+              onChange={(e) => setColumn(e.currentTarget.value as ColumnId)}
             >
               {COLUMNS.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
                 </option>
               ))}
-            </select>
-          </div>
+            </Dropdown>
+          </Stack>
         </div>
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary">
-            Create Card
-          </button>
+          <Inline space="small" align="right">
+            <Button type="button" size="small" variant="soft" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" size="small" variant="solid">
+              Create Card
+            </Button>
+          </Inline>
         </div>
-      </form>
+      </Box>
     </div>
   );
 }

@@ -176,7 +176,7 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await expect(conflictCard.locator('button.card-resolve-btn')).toBeVisible();
 
     // Open card modal and click quick "Cancel Card" button
-    await conflictCard.click();
+    await conflictCard.locator('.card-title').click();
     const modal = page.locator('.modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByRole('button', { name: 'Resolve Conflict' })).toBeVisible();
@@ -280,8 +280,8 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     // Create a new card directly in Cancelled via New Card modal
     await page.getByRole('button', { name: 'New Card' }).click();
     const newCardModal = page.locator('.modal');
-    await newCardModal.locator('input.input').fill('Parked idea');
-    await newCardModal.locator('select.select').selectOption('cancelled');
+    await newCardModal.getByLabel('Title').fill('Parked idea');
+    await newCardModal.getByLabel('Initial Column').selectOption('cancelled');
     await newCardModal.getByRole('button', { name: 'Create Card' }).click();
 
     const parkedCard = cancelledCol.locator('.card', { hasText: 'Parked idea' });

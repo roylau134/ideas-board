@@ -1,4 +1,14 @@
 import { useState } from 'react';
+import {
+  Box,
+  Button,
+  Checkbox,
+  Heading,
+  Inline,
+  Stack,
+  Textarea,
+  TextField,
+} from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
 import {
   normalizeMaxConcurrentCards,
@@ -50,130 +60,123 @@ export function SettingsModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSave}>
+      <Box
+        component="form"
+        background="surface"
+        borderRadius="xlarge"
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={handleSave}
+      >
         <div className="modal-header">
-          <strong>Repository &amp; Agent Settings</strong>
+          <Heading level="4">Repository &amp; Agent Settings</Heading>
           <button type="button" className="btn" onClick={onClose} aria-label="Close settings modal">
             <X size={15} />
           </button>
         </div>
         <div className="modal-body">
-          <div className="field">
-            <label>Local Cloned Repo Path</label>
-            <input
-              className="input"
+          <Stack space="medium">
+            <TextField
+              id="settings-repo-path"
+              label="Local Cloned Repo Path"
               placeholder="/Users/roy/git/my-project"
               value={form.repoPath}
-              onChange={(e) => setForm({ ...form, repoPath: e.target.value })}
+              onChange={(e) => setForm({ ...form, repoPath: e.currentTarget.value })}
             />
-          </div>
-          <div className="field">
-            <label>Repo-Based Prompt (Background Context for LLM)</label>
-            <textarea
-              className="textarea"
+            <Textarea
+              id="settings-repo-prompt"
+              label="Repo-Based Prompt (Background Context for LLM)"
               placeholder="Describe architecture, conventions, test commands, PR guidelines..."
               value={form.repoPrompt}
-              onChange={(e) => setForm({ ...form, repoPrompt: e.target.value })}
+              onChange={(e) => setForm({ ...form, repoPrompt: e.currentTarget.value })}
+              lines={3}
             />
-          </div>
-          <div className="field">
-            <label>Local Agent CLI Command</label>
-            <input
-              className="input"
+            <TextField
+              id="settings-agent-command"
+              label="Local Agent CLI Command"
               value={form.agentCommand}
-              onChange={(e) => setForm({ ...form, agentCommand: e.target.value })}
+              onChange={(e) => setForm({ ...form, agentCommand: e.currentTarget.value })}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="settings-agent-model">Available LLM Model (Local Machine)</label>
-            <div className="model-input-row">
-              <select
-                id="settings-agent-model"
-                className="select"
-                aria-label="Settings LLM model"
-                value={form.agentModel ?? ''}
-                onChange={(e) => setForm({ ...form, agentModel: e.target.value })}
+            <div className="field">
+              <label htmlFor="settings-agent-model">Available LLM Model (Local Machine)</label>
+              <div className="model-input-row">
+                <select
+                  id="settings-agent-model"
+                  className="select"
+                  aria-label="Settings LLM model"
+                  value={form.agentModel ?? ''}
+                  onChange={(e) => setForm({ ...form, agentModel: e.target.value })}
+                >
+                  <option value="">Default (CLI default)</option>
+                  {modelOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="soft"
+                  onClick={() => void onScanModels(form.agentCommand)}
+                  loading={scanningModels}
+                >
+                  <span className="braid-btn-inner">
+                    <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
+                    {scanningModels ? 'Scanning...' : 'Scan Models'}
+                  </span>
+                </Button>
+              </div>
+              <div
+                className={`model-scan-status model-scan-status-${scanStatus.tone}`}
+                role="status"
               >
-                <option value="">Default (CLI default)</option>
-                {modelOptions.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn model-modal-scan-btn"
-                onClick={() => void onScanModels(form.agentCommand)}
-                disabled={scanningModels}
-              >
-                <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
-                {scanningModels ? 'Scanning...' : 'Scan Models'}
-              </button>
+                {scanStatus.text}
+              </div>
             </div>
-            <div
-              className={`model-scan-status model-scan-status-${scanStatus.tone}`}
-              role="status"
-            >
-              {scanStatus.text}
-            </div>
-          </div>
-          <div className="field">
-            <label>Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)</label>
-            <input
-              className="input"
+            <TextField
+              id="settings-auto-pick-delay"
+              label="Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)"
               type="number"
-              min={1}
-              value={form.autoPickDelaySec}
+              value={String(form.autoPickDelaySec)}
               onChange={(e) =>
-                setForm({ ...form, autoPickDelaySec: Number(e.target.value) || 5 })
+                setForm({ ...form, autoPickDelaySec: Number(e.currentTarget.value) || 5 })
               }
             />
-          </div>
-          <div className="field">
-            <label htmlFor="settings-max-concurrent">Max Concurrent Running Cards</label>
-            <input
+            <TextField
               id="settings-max-concurrent"
-              className="input"
+              label="Max Concurrent Running Cards"
               type="number"
-              min={1}
               value={maxConcurrentInput}
-              onChange={(e) => setMaxConcurrentInput(e.target.value)}
+              onChange={(e) => setMaxConcurrentInput(e.currentTarget.value)}
             />
-          </div>
-          <div className="field">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={Boolean(form.autoPickupPaused)}
-                onChange={(e) => setForm({ ...form, autoPickupPaused: e.target.checked })}
-              />
-              <span>Pause automatic LLM pickup (keep TODO cards waiting until resumed)</span>
-            </label>
-          </div>
-          <div className="field">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={Boolean(form.requirePlanApproval)}
-                onChange={(e) => setForm({ ...form, requirePlanApproval: e.target.checked })}
-              />
-              <span>
-                Require plan approval before implementation (LLM drafts a plan in Plan Review
-                before making code changes)
-              </span>
-            </label>
-          </div>
+            <Checkbox
+              id="settings-pause-pickup"
+              label="Pause automatic LLM pickup (keep TODO cards waiting until resumed)"
+              checked={Boolean(form.autoPickupPaused)}
+              onChange={(e) => setForm({ ...form, autoPickupPaused: e.currentTarget.checked })}
+            />
+            <Checkbox
+              id="settings-require-plan-approval"
+              label="Require plan approval before implementation (LLM drafts a plan in Plan Review before making code changes)"
+              checked={Boolean(form.requirePlanApproval)}
+              onChange={(e) =>
+                setForm({ ...form, requirePlanApproval: e.currentTarget.checked })
+              }
+            />
+          </Stack>
         </div>
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary">
-            Save Settings
-          </button>
+          <Inline space="small" align="right">
+            <Button type="button" size="small" variant="soft" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" size="small" variant="solid">
+              Save Settings
+            </Button>
+          </Inline>
         </div>
-      </form>
+      </Box>
     </div>
   );
 }

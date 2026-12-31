@@ -1,3 +1,4 @@
+import { Badge, Box } from 'braid-design-system';
 import { Ban, Pause, Play, RefreshCw } from 'lucide-react';
 import type { Card, ColumnId, SyncStatus } from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
@@ -50,7 +51,10 @@ export function BoardColumn({
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   return (
-    <section
+    <Box
+      component="section"
+      background="neutralLight"
+      borderRadius="large"
       className={`column ${isTodoPaused ? 'column-pickup-paused' : ''} ${isCancelledCol ? 'column-cancelled' : ''}`}
       onDragOver={(e) => e.preventDefault()}
       onDrop={() => onDropCard(column.id)}
@@ -87,12 +91,12 @@ export function BoardColumn({
             </button>
           )}
           {untrackedCount > 0 && (
-            <span
-              className="column-warning-pill"
+            <Badge
+              tone="caution"
               title={`${untrackedCount} card${untrackedCount === 1 ? '' : 's'} missing a GitHub PR URL — link a PR so auto-refresh can move merged cards to Done`}
             >
               {untrackedCount} no PR
-            </span>
+            </Badge>
           )}
           <span
             className="column-count"
@@ -122,6 +126,6 @@ export function BoardColumn({
           />
         ))}
       </div>
-    </section>
+    </Box>
   );
 }

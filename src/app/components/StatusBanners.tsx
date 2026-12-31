@@ -1,4 +1,5 @@
-import { AlertTriangle, BotOff, CheckCircle2, Play, RefreshCw, X } from 'lucide-react';
+import { Alert, Box, Button, Inline, Strong, Text } from 'braid-design-system';
+import { Play, RefreshCw } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
 import type { SyncStatus } from '../../shared/types';
@@ -32,78 +33,84 @@ export function StatusBanners({
 }: StatusBannersProps) {
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
+  const hasAnyBanner =
+    (pickupDisplay.paused && Boolean(pickupDisplay.bannerText)) ||
+    Boolean(refreshDisplay.errorSummary) ||
+    Boolean(cardActionError) ||
+    Boolean(recentSyncNotice);
+
+  if (!hasAnyBanner) {
+    return null;
+  }
+
   return (
-    <>
+    <Box paddingX="medium" paddingTop="xsmall" className="braid-banners">
       {pickupDisplay.paused && pickupDisplay.bannerText && (
-        <div className="sync-banner sync-banner-warning" role="status">
-          <div className="sync-banner-text">
-            <BotOff size={15} />
-            <span>
-              <strong>LLM auto-pickup paused:</strong> {pickupDisplay.bannerText}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-warning"
-            onClick={onResumePickup}
-            disabled={togglingPickup}
-          >
-            <Play size={13} />
-            Resume Pickup
-          </button>
+        <div className="sync-banner-wrap sync-banner-warning" role="status">
+          <Alert tone="caution">
+            <Inline space="small" alignY="center" collapseBelow="tablet">
+              <Text size="small">
+                <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
+              </Text>
+              <Button
+                size="small"
+                variant="soft"
+                onClick={onResumePickup}
+                loading={togglingPickup}
+              >
+                <span className="braid-btn-inner">
+                  <Play size={13} />
+                  Resume Pickup
+                </span>
+              </Button>
+            </Inline>
+          </Alert>
         </div>
       )}
 
       {refreshDisplay.errorSummary && (
-        <div className="sync-banner sync-banner-error" role="alert">
-          <div className="sync-banner-text">
-            <AlertTriangle size={15} />
-            <span>
-              <strong>PR auto-sync error:</strong> {refreshDisplay.errorSummary}
-            </span>
-          </div>
-          <button type="button" className="btn btn-sm" onClick={onRetrySync} disabled={isSyncBusy}>
-            <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
-            Retry Sync
-          </button>
+        <div className="sync-banner-wrap sync-banner-error" role="alert">
+          <Alert tone="critical">
+            <Inline space="small" alignY="center" collapseBelow="tablet">
+              <Text size="small">
+                <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
+              </Text>
+              <Button size="small" variant="soft" onClick={onRetrySync} loading={isSyncBusy}>
+                <span className="braid-btn-inner">
+                  <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
+                  Retry Sync
+                </span>
+              </Button>
+            </Inline>
+          </Alert>
         </div>
       )}
 
       {cardActionError && (
-        <div className="sync-banner sync-banner-error" role="alert">
-          <div className="sync-banner-text">
-            <AlertTriangle size={15} />
-            <span>
-              <strong>Resolve conflict failed:</strong> {cardActionError}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onDismissCardActionError}
-            aria-label="Dismiss resolve conflict error"
+        <div className="sync-banner-wrap sync-banner-error" role="alert">
+          <Alert
+            tone="critical"
+            closeLabel="Dismiss resolve conflict error"
+            onClose={onDismissCardActionError}
           >
-            <X size={13} />
-          </button>
+            <Text size="small">
+              <Strong>Resolve conflict failed:</Strong> {cardActionError}
+            </Text>
+          </Alert>
         </div>
       )}
 
       {recentSyncNotice && (
-        <div className="sync-banner sync-banner-success" role="status">
-          <div className="sync-banner-text">
-            <CheckCircle2 size={15} />
-            <span>{recentSyncNotice}</span>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={onDismissSyncNotice}
-            aria-label="Dismiss sync notice"
+        <div className="sync-banner-wrap sync-banner-success" role="status">
+          <Alert
+            tone="positive"
+            closeLabel="Dismiss sync notice"
+            onClose={onDismissSyncNotice}
           >
-            <X size={13} />
-          </button>
+            <Text size="small">{recentSyncNotice}</Text>
+          </Alert>
         </div>
       )}
-    </>
+    </Box>
   );
 }
