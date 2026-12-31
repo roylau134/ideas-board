@@ -58,9 +58,9 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
       case 'plan':
         return 'Instruction: The previous planning run stopped because it ran out of credit/quota. Do NOT modify any code, commit changes, or open a PR yet. Finish drafting a clear, structured Markdown implementation plan (summary, files to change, step-by-step approach, a `mermaid` system flow diagram when helpful, optional screenshot/image references, and testing strategy) wrapped between `PLAN_START` and `PLAN_END` lines, then stop so the user can review, edit, and approve the plan.';
       case 'resolve_conflict':
-        return 'Instruction: The previous conflict-resolution run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue resolving the merge conflicts from where the previous run stopped without redoing completed work. Run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
+        return 'Instruction: The previous conflict-resolution run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue resolving the merge conflicts from where the previous run stopped without redoing completed work. Always merge the base branch into the task branch (do NOT rebase or force-push) so all commits and history are preserved. Run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
       case 'continue':
-        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue addressing the user comment from where the previous run stopped without redoing completed work. Fetch the latest base branch and resolve any merge conflicts cleanly before pushing to the branch/PR, output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR has no conflicts and is ready for review.';
+        return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue addressing the user comment from where the previous run stopped without redoing completed work. Fetch the latest base branch, merge it into the task branch (do NOT rebase or force-push so all commits and history are preserved), and resolve any merge conflicts cleanly before pushing to the branch/PR, output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR has no conflicts and is ready for review.';
       case 'update':
         return 'Instruction: The previous agent run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue applying the requested updates from where the previous run stopped without redoing completed work. Push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
       case 'implement':
@@ -71,9 +71,9 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
     case 'plan':
       return 'Instruction: Inspect the repository and analyze this task, but do NOT modify any files, create branches, commit changes, or open a PR yet. Draft a clear, structured implementation plan in Markdown covering: (1) approach & design decisions, (2) a `mermaid` fenced code block illustrating the system flow or architecture when helpful, (3) files to add/modify, (4) edge cases & any relevant screenshot/image links (`![caption](url)`), and (5) testing plan. Wrap the final Markdown plan between `PLAN_START` and `PLAN_END` on their own lines, then stop so the user can review, edit, and approve it before any code changes.';
     case 'resolve_conflict':
-      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
+      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch and merge it into the task branch (do NOT rebase or force-push — always use `git merge` so all extra changes and commit history are preserved), resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
     case 'continue':
-      return 'Instruction: Continue working on this task by addressing the user comment above. If a branch or PR already exists for this task, fetch the latest base branch, merge or rebase it, resolve any merge conflicts cleanly, and update and push to that existing branch/PR; otherwise implement on a new branch and prepare/open a PR. Output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR has no conflicts and is ready for review.';
+      return 'Instruction: Continue working on this task by addressing the user comment above. If a branch or PR already exists for this task, fetch the latest base branch, merge it into the task branch (do NOT rebase or force-push — always use `git merge` so all extra changes and commit history are preserved), resolve any merge conflicts cleanly, and push the new commits to that existing branch/PR; otherwise implement on a new branch and prepare/open a PR. Output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR has no conflicts and is ready for review.';
     case 'update':
       return 'Instruction: Apply the requested updates to the existing PR/branch, push the updates, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is updated and ready for review.';
     case 'implement':
@@ -84,7 +84,7 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
 const PR_CONFLICT_CHECK_GUIDANCE = [
   'Before PR Creation / Push (Merge Conflict Check):',
   '- Fetch the latest base branch (e.g. `git fetch origin main` or the repository default branch).',
-  '- Rebase onto or merge the latest base branch into your task branch and resolve any merge conflicts cleanly before pushing or creating/updating the PR.',
+  '- Merge the latest base branch into your task branch (e.g. `git merge origin/main`) and resolve any merge conflicts cleanly before pushing or creating/updating the PR. Never rebase or force-push — always push additional commits so the full history is preserved.',
   '- Re-run the relevant build/tests after resolving any conflicts so the PR is conflict-free and ready to merge.',
 ].join('\n');
 
@@ -138,7 +138,7 @@ export function buildPrompt(
 
   const prConflictText =
     mode !== 'plan' && card.prStatus?.mergeable === 'conflicting'
-      ? 'PR Merge Status: Merge conflicts detected against the base branch — fetch the latest base branch, merge or rebase it into the task branch, and resolve all conflict markers cleanly before pushing.'
+      ? 'PR Merge Status: Merge conflicts detected against the base branch — fetch the latest base branch, merge it into the task branch (do NOT rebase or force-push so commit history is preserved), and resolve all conflict markers cleanly before pushing.'
       : '';
 
   return [

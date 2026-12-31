@@ -123,6 +123,9 @@ describe('resolve conflict helpers and runner', () => {
     assert.match(prompt, /Repository Context:\nRun npm test/);
     assert.match(prompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/7/);
     assert.match(prompt, /Resolve any merge conflicts/);
+    assert.match(prompt, /do NOT rebase or force-push/i);
+    assert.match(prompt, /git merge/);
+    assert.doesNotMatch(prompt, /merge or rebase|rebase onto/i);
 
     const cardNoPr = createTestCard('pr_review', '   ');
     const promptNoPr = buildPrompt(cardNoPr, '', 'resolve_conflict');
@@ -179,6 +182,9 @@ describe('resolve conflict helpers and runner', () => {
     const todoCard = createTestCard('todo');
     const implementPrompt = buildPrompt(todoCard, '', 'implement');
     assert.match(implementPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.match(implementPrompt, /Merge the latest base branch into your task branch/);
+    assert.match(implementPrompt, /Never rebase or force-push/);
+    assert.doesNotMatch(implementPrompt, /merge or rebase|rebase onto/i);
     assert.match(implementPrompt, /resolve any merge conflicts cleanly before pushing or creating\/updating the PR/);
 
     const updateCard = createTestCard('request_ai_update');
@@ -585,14 +591,23 @@ describe('continue from user comment mode', () => {
       triggerCommentId: userComment.id,
     });
     assert.match(continuePrompt, /PR Merge Status: Merge conflicts detected against the base branch/);
-    assert.match(continuePrompt, /fetch the latest base branch, merge or rebase it, resolve any merge conflicts cleanly/i);
+    assert.match(continuePrompt, /fetch the latest base branch, merge it into the task branch \(do NOT rebase or force-push/i);
+    assert.doesNotMatch(continuePrompt, /merge or rebase|rebase onto/i);
 
     const resumeContinuePrompt = buildPrompt(latestCard, '', 'continue', {
       runMode: 'continue',
       triggerCommentId: userComment.id,
     });
     assert.match(resumeContinuePrompt, /PR Merge Status: Merge conflicts detected against the base branch/);
+    assert.match(resumeContinuePrompt, /do NOT rebase or force-push/i);
     assert.match(resumeContinuePrompt, /resolve any merge conflicts cleanly before pushing/i);
+    assert.doesNotMatch(resumeContinuePrompt, /merge or rebase|rebase onto/i);
+
+    const resumeResolveConflictPrompt = buildPrompt(latestCard, '', 'resolve_conflict', {
+      runMode: 'continue',
+    });
+    assert.match(resumeResolveConflictPrompt, /Always merge the base branch into the task branch \(do NOT rebase or force-push\)/i);
+    assert.doesNotMatch(resumeResolveConflictPrompt, /merge or rebase|rebase onto/i);
 
     // Plan mode does not include PR conflict merge instructions
     const planPrompt = buildPrompt(latestCard, '', 'plan');
