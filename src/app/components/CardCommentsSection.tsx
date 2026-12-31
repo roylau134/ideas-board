@@ -1,12 +1,18 @@
-import { useEffect, useState, type RefObject } from 'react';
-import { Play, X } from 'lucide-react';
+import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
+import { Bot, MessageSquare, Play, User, X } from 'lucide-react';
 import type { Card, Comment } from '../../shared/types';
 import {
   getPendingCommentContinueAction,
   type RecentUserComment,
 } from '../comment-action';
+import {
+  filterComments,
+  getCommentCounts,
+  segmentAgentComment,
+  type CommentFilter,
+} from '../comment-format';
 import { formatLogTimestamp } from '../date';
-import { parseReadableLogBlock } from '../log-format';
+import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardCommentsSectionProps {
   card: Card;
@@ -28,6 +34,7 @@ export function CardCommentsSection({
   const [recentUserComment, setRecentUserComment] = useState<RecentUserComment | null>(null);
   const [continuing, setContinuing] = useState(false);
   const [rawCommentIds, setRawCommentIds] = useState<Record<string, boolean>>({});
+  const [filter, setFilter] = useState<CommentFilter>('all');
 
   useEffect(() => {
     setCommentText('');
@@ -35,6 +42,7 @@ export function CardCommentsSection({
     setRecentUserComment(null);
     setContinuing(false);
     setRawCommentIds({});
+    setFilter('all');
   }, [card.id]);
 
   function toggleRawLog(commentId: string) {
@@ -42,9 +50,10 @@ export function CardCommentsSection({
   }
 
   const pendingContinueComment = getPendingCommentContinueAction(card, recentUserComment);
+  const counts = getCommentCounts(card.comments);
+  const visibleComments = filterComments(card.comments, filter);
 
-  async function addComment(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitComment() {
     const trimmed = commentText.trim();
     if (!trimmed || submittingComment) return;
     onActionError(null);
@@ -74,6 +83,18 @@ export function CardCommentsSection({
       onActionError('Failed to add comment.');
     } finally {
       setSubmittingComment(false);
+    }
+  }
+
+  function addComment(e: React.FormEvent) {
+    e.preventDefault();
+    void submitComment();
+  }
+
+  function handleComposerKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      void submitComment();
     }
   }
 
@@ -109,101 +130,178 @@ export function CardCommentsSection({
 
   return (
     <>
-      <div className="field">
-        <label>Comments &amp; Agent Updates ({card.comments.length})</label>
-        <div className="comments" ref={commentsRef}>
-          {card.comments.map((c) => {
-            const isAgent = c.author === 'agent';
-            const showRaw = Boolean(rawCommentIds[c.id]);
-            const entries = isAgent && !showRaw ? parseReadableLogBlock(c.text) : null;
-            return (
-              <div
-                key={c.id}
-                className={`comment ${isAgent ? 'comment-agent' : ''}`}
-              >
-                <div className="comment-header">
-                  <strong>{isAgent ? '🤖 Agent' : '👤 You'}</strong>
-                  <span className="comment-header-meta">
-                    {isAgent && (
-                      <button
-                        type="button"
-                        className="comment-raw-toggle"
-                        onClick={() => toggleRawLog(c.id)}
-                        title={showRaw ? 'Switch to readable log view' : 'Show raw log output'}
-                      >
-                        {showRaw ? 'Readable' : 'Raw'}
-                      </button>
-                    )}
-                    <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
-                      {formatLogTimestamp(c.createdAt, now)}
-                    </time>
-                  </span>
-                </div>
-                {entries ? (
-                  <div className="agent-log-list">
-                    {entries.map((entry, idx) => (
-                      <div
-                        key={`${c.id}-${idx}`}
-                        className={`agent-log-row agent-log-row-${entry.kind}`}
-                        title={entry.raw}
-                      >
-                        {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
-                        {entry.icon && <span className="log-icon">{entry.icon}</span>}
-                        <span className="log-text">{entry.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className={isAgent ? 'comment-raw-text' : undefined}>{c.text}</div>
-                )}
-              </div>
-            );
-          })}
+      <div className="jira-comments-header">
+        <span className="jira-comments-title">
+          <MessageSquare size={15} />
+          Activity ({counts.all})
+        </span>
+        <div className="jira-comments-tabs" role="tablist" aria-label="Filter activity">
+          {(
+            [
+              { id: 'all', label: 'All', count: counts.all },
+              { id: 'user', label: 'Comments', count: counts.user },
+              { id: 'agent', label: 'Agent', count: counts.agent },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              className={`jira-tab-btn ${filter === tab.id ? 'active' : ''}`}
+              onClick={() => setFilter(tab.id)}
+            >
+              {tab.label}
+              <span className="jira-tab-count">{tab.count}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      <form onSubmit={(e) => void addComment(e)} className="comment-form">
-        <input
-          className="input"
-          placeholder="Leave a comment or feedback for the AI..."
-          value={commentText}
-          onChange={(e) => setCommentText(e.target.value)}
-        />
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={submittingComment || !commentText.trim()}
-        >
-          {submittingComment ? 'Sending...' : 'Send'}
-        </button>
-      </form>
+      <div className="comments jira-comments-list" ref={commentsRef}>
+        {visibleComments.length === 0 ? (
+          <div className="jira-comments-empty">
+            {counts.all === 0
+              ? 'No comments or agent updates yet.'
+              : `No ${filter === 'user' ? 'user comments' : 'agent updates'} yet.`}
+          </div>
+        ) : (
+          visibleComments.map((c) => {
+            const isAgent = c.author === 'agent';
+            const showRaw = Boolean(rawCommentIds[c.id]);
+            const segments = isAgent && !showRaw ? segmentAgentComment(c.text) : null;
+            return (
+              <article
+                key={c.id}
+                className={`comment jira-comment ${isAgent ? 'comment-agent' : 'comment-user'}`}
+              >
+                <div
+                  className={`jira-comment-avatar ${
+                    isAgent ? 'jira-comment-avatar-agent' : 'jira-comment-avatar-user'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isAgent ? <Bot size={15} /> : <User size={15} />}
+                </div>
+                <div className="jira-comment-card">
+                  <div className="comment-header jira-comment-header">
+                    <span className="jira-comment-author">
+                      <strong>{isAgent ? 'Agent' : 'You'}</strong>
+                      <span
+                        className={`jira-role-badge ${
+                          isAgent ? 'jira-role-badge-agent' : 'jira-role-badge-user'
+                        }`}
+                      >
+                        {isAgent ? 'AI' : 'Author'}
+                      </span>
+                    </span>
+                    <span className="comment-header-meta">
+                      {isAgent && (
+                        <button
+                          type="button"
+                          className="comment-raw-toggle"
+                          onClick={() => toggleRawLog(c.id)}
+                          title={showRaw ? 'Switch to readable view' : 'Show raw output'}
+                        >
+                          {showRaw ? 'Readable' : 'Raw'}
+                        </button>
+                      )}
+                      <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
+                        {formatLogTimestamp(c.createdAt, now)}
+                      </time>
+                    </span>
+                  </div>
 
-      {pendingContinueComment && (
-        <div className="comment-continue-bar" role="region" aria-label="Continue with comment">
-          <span className="comment-continue-label">Comment added</span>
-          <div className="comment-continue-actions">
+                  <div className="jira-comment-content">
+                    {isAgent ? (
+                      showRaw ? (
+                        <div className="comment-raw-text">{c.text}</div>
+                      ) : (
+                        segments?.map((segment, segIdx) =>
+                          segment.type === 'log' ? (
+                            <div key={`${c.id}-log-${segIdx}`} className="agent-log-list">
+                              {segment.entries.map((entry, idx) => (
+                                <div
+                                  key={`${c.id}-${segIdx}-${idx}`}
+                                  className={`agent-log-row agent-log-row-${entry.kind}`}
+                                  title={entry.raw}
+                                >
+                                  {entry.timestamp && (
+                                    <span className="log-time">{entry.timestamp}</span>
+                                  )}
+                                  {entry.icon && <span className="log-icon">{entry.icon}</span>}
+                                  <span className="log-text">{entry.text}</span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <MarkdownRenderer
+                              key={`${c.id}-md-${segIdx}`}
+                              content={segment.content}
+                              className="comment-markdown"
+                            />
+                          ),
+                        )
+                      )
+                    ) : (
+                      <MarkdownRenderer content={c.text} className="comment-markdown" />
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      <div className="jira-comment-composer">
+        <form onSubmit={addComment} className="comment-form jira-comment-form">
+          <textarea
+            className="textarea jira-comment-textarea"
+            placeholder="Leave a comment or feedback for the AI..."
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            onKeyDown={handleComposerKeyDown}
+          />
+          <div className="jira-comment-form-footer">
+            <span className="jira-comment-hint">Markdown supported · ⌘/Ctrl + Enter to send</span>
             <button
-              type="button"
-              className="btn btn-sm btn-continue"
-              onClick={() => void continueWithComment()}
-              disabled={continuing}
-              title="Directly trigger the LLM to continue work with your comment"
+              type="submit"
+              className="btn btn-primary"
+              disabled={submittingComment || !commentText.trim()}
             >
-              <Play size={12} />
-              {continuing ? 'Starting...' : 'Continue with comment'}
-            </button>
-            <button
-              type="button"
-              className="comment-continue-dismiss"
-              onClick={() => setRecentUserComment(null)}
-              title="Dismiss"
-              aria-label="Dismiss continue prompt"
-            >
-              <X size={13} />
+              {submittingComment ? 'Sending...' : 'Send'}
             </button>
           </div>
-        </div>
-      )}
+        </form>
+
+        {pendingContinueComment && (
+          <div className="comment-continue-bar" role="region" aria-label="Continue with comment">
+            <span className="comment-continue-label">Comment added</span>
+            <div className="comment-continue-actions">
+              <button
+                type="button"
+                className="btn btn-sm btn-continue"
+                onClick={() => void continueWithComment()}
+                disabled={continuing}
+                title="Directly trigger the LLM to continue work with your comment"
+              >
+                <Play size={12} />
+                {continuing ? 'Starting...' : 'Continue with comment'}
+              </button>
+              <button
+                type="button"
+                className="comment-continue-dismiss"
+                onClick={() => setRecentUserComment(null)}
+                title="Dismiss"
+                aria-label="Dismiss continue prompt"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </>
   );
 }
