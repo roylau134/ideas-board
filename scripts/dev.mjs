@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 
 const commands = [
-  ['npm', ['run', 'server:dev']],
-  ['npm', ['run', 'dev']],
+  ['pnpm', ['run', 'server:dev']],
+  ['pnpm', ['run', 'dev']],
 ];
 
 const children = commands.map(([cmd, args]) =>

@@ -8,10 +8,10 @@ This document defines the testing strategy for `ideas-board` and serves as **dir
 
 1. **Always build on top of `main` and preserve full git history.** Start every card/task on a fresh branch created from the latest `origin/main`. Keep every follow-up edit, fix, or extra change pushed to the branch as a **new commit** (do NOT amend, squash, or rewrite commits). **No rebase at all** — never run `git rebase` or force-push; when catching up with `main`/`master`, always use `git merge`.
 2. **Cover every behavioral change with tests.** Do not open a PR for a feature, bug fix, or state-transition change without adding or updating automated tests for happy paths, error paths, and edge cases.
-3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App.test.ts`) and run `npm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
+3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App.test.ts`) and run `pnpm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
 4. **Keep production modules modular and focused.** Keep production source files under `src/` modular and under 400 lines (enforced by [src/server/server.test.ts](../src/server/server.test.ts)) so tests stay colocated, reviewable, and low-conflict.
 5. **Keep the system diagram and testing docs in sync.** Whenever work updates system design, testing approach, workflows, or adds/renames a test suite (`src/**/*.test.ts` or `e2e/*.spec.ts`), update [docs/system-diagram.md](system-diagram.md) (Mermaid diagrams and Test Coverage Map) and the **Test Suite Inventory** below in the same PR.
-6. **Verify before opening a PR.** Run `npm run test:all` (or `npm run build` + `npm test`, plus `npm run test:e2e` whenever UI, API, or browser flows are touched) and confirm every suite passes. Never weaken assertions, delete valid tests, or skip failing tests just to turn a run green.
+6. **Verify before opening a PR.** Run `pnpm run test:all` (or `pnpm run build` + `pnpm test`, plus `pnpm run test:e2e` whenever UI, API, or browser flows are touched) and confirm every suite passes. Never weaken assertions, delete valid tests, or skip failing tests just to turn a run green.
 7. **Explain docs-only exceptions.** If a change is strictly prose/formatting with zero behavioral impact, state explicitly in the PR why no behavioral tests were added (note: documentation structure, cross-links, and suite inventory are still enforced by [src/server/testing-doc.test.ts](../src/server/testing-doc.test.ts)).
 
 ---
@@ -40,7 +40,7 @@ The **Testing Trophy Approach** combines two reinforcing principles tailored to 
                   |Tests|                  pure helpers, parsers & state derivations
               ____|_____|____
              / Static Checks \          <- 1. Base: Strict TypeScript (tsc -b) +
-            /  & Vite Build   \            Vite production bundle (npm run build)
+            /  & Vite Build   \            Vite production bundle (pnpm run build)
            /___________________\
 ```
 
@@ -62,19 +62,19 @@ All test and build commands live in [package.json](../package.json):
 
 | Command | Trophy Layer(s) | What It Runs |
 | --- | --- | --- |
-| `npm run build` | **Base** | `tsc -b && vite build` — strict TypeScript checks across `src/` (including colocated `*.test.ts`) + production frontend bundle into `dist/` |
-| `npm test` | **Stem + Body** (+ embedded UI check) | `tsx --test "src/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, and doc-integrity suites under `src/` |
-| `npm run test:e2e` | **Base + Top** | `npm run build && playwright test` — builds `dist/` and runs all real-browser Playwright specs under `e2e/` |
-| `npm run test:all` | **All 4 Layers** | `npm test && npm run test:e2e` — full pre-PR verification across every layer |
+| `pnpm run build` | **Base** | `tsc -b && vite build` — strict TypeScript checks across `src/` (including colocated `*.test.ts`) + production frontend bundle into `dist/` |
+| `pnpm test` | **Stem + Body** (+ embedded UI check) | `tsx --test "src/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, and doc-integrity suites under `src/` |
+| `pnpm run test:e2e` | **Base + Top** | `pnpm run build && playwright test` — builds `dist/` and runs all real-browser Playwright specs under `e2e/` |
+| `pnpm run test:all` | **All 4 Layers** | `pnpm test && pnpm run test:e2e` — full pre-PR verification across every layer |
 
 Targeted runs while iterating (always run the full relevant scripts before opening a PR):
 
 ```bash
 # Run a single colocated test file
-npx tsx --test src/server/agent/executor.test.ts
+pnpm exec tsx --test src/server/agent/executor.test.ts
 
 # Run a single Playwright E2E spec
-npm run build && npx playwright test e2e/resolve-conflict.spec.ts
+pnpm run build && pnpm exec playwright test e2e/resolve-conflict.spec.ts
 ```
 
 ---
@@ -101,7 +101,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 
 ### Layer 1 — Base (Static Analysis & Build)
 - TypeScript strict mode (`tsconfig.json` includes all of `src/`, type-checking app, server, shared modules, and colocated `*.test.ts` files).
-- Production Vite bundle check (`npm run build`).
+- Production Vite bundle check (`pnpm run build`).
 
 ### Layer 2 — Stem (Focused Colocated Unit Tests)
 - `src/app/comment-action.test.ts` — Post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply).
@@ -142,8 +142,8 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - `src/server/http/sync-and-pickup.test.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume.
 - `src/server/server-hot-reload.test.ts` — Server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion).
 - `src/server/server.test.ts` — Full live Node HTTP + WebSocket contract suite on ephemeral ports: triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202` / `400` / `409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WS streaming, modular repository layout, and production source-file modularity (< 400 lines) guard.
-- `src/server/ci-workflow.test.ts` — GitHub Actions CI pipeline verification (`.github/workflows/ci.yml` triggers, least-privilege permissions, concurrency cancellation, `npm ci`, `npm run build`, `npm test`, and Playwright `npm run test:e2e`).
-- `src/server/testing-doc.test.ts` — Documentation & governance integrity tests verifying Testing Trophy rules, `AGENTS.md` / `README.md` cross-links, valid local markdown links, valid `package.json` npm script references, absence of stale legacy repository paths, and 100% test-suite registration across `docs/testing.md` and `docs/system-diagram.md`.
+- `src/server/ci-workflow.test.ts` — GitHub Actions CI pipeline verification (`.github/workflows/ci.yml` triggers, least-privilege permissions, concurrency cancellation, `pnpm/action-setup@v4`, `pnpm install --frozen-lockfile`, `pnpm run build`, `pnpm test`, and Playwright `pnpm run test:e2e`).
+- `src/server/testing-doc.test.ts` — Documentation & governance integrity tests verifying Testing Trophy rules, `AGENTS.md` / `README.md` cross-links, valid local markdown links, `pnpm` packageManager/lockfile hygiene, valid `package.json` pnpm script references, absence of stale legacy repository paths, and 100% test-suite registration across `docs/testing.md` and `docs/system-diagram.md`.
 
 ### Layer 4 — Top (Selective Playwright Browser E2E Tests)
 - `e2e/card-id.spec.ts` — Real-browser Playwright suite for JIRA-style card IDs: board & modal ID badges (`IDEA-1`), URL deep-link sync (`/?card=IDEA-1`, `/card/idea-1`), **Copy link** button feedback, and configurable prefix in **Settings**.
@@ -161,7 +161,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - `e2e/local-models.spec.ts` — Real-browser Playwright suite for local LLM model discovery & selection: scanning available local models via the header **Scan** button, selecting & persisting a model across page reloads, re-scanning inside **Repo Settings** to pick up newly available models, passing `--model <id>` & `IDEAS_BOARD_AGENT_MODEL` when running a card agent, and displaying clear error feedback when scanning an unavailable CLI binary.
 - `e2e/readable-logs.spec.ts` — Real-browser Playwright suite verifying human-readable progress steps & agent logs (replacing raw `step_update`/`stream-json`/tool jargon with plain English and supporting the **Raw** / **Readable** toggle).
 - `e2e/resolve-conflict.spec.ts` — Real-browser Playwright suite covering Resolve Conflict flows (with and without `prUrl`), immediate spinning UI/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent**, `400` validation banners, stale-running recovery, manual runs while paused, and narrow-viewport layout.
-- `src/app/App.test.ts` — Embedded Playwright browser test (run under `npm test` when `dist/index.html` and Chromium/Chrome are available) verifying `PR Review` **Sync** auto-moves with a mocked `gh` CLI, conflict-colored badges/cards, compact card-level Resolve Conflict button, and `CardModal` **Check Status** feedback.
+- `src/app/App.test.ts` — Embedded Playwright browser test (run under `pnpm test` when `dist/index.html` and Chromium/Chrome are available) verifying `PR Review` **Sync** auto-moves with a mocked `gh` CLI, conflict-colored badges/cards, compact card-level Resolve Conflict button, and `CardModal` **Check Status** feedback.
 
 ---
 
@@ -214,9 +214,9 @@ When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/ser
 - Wait for `GET /api/state` to return `200`, assert HTTP status codes + JSON payloads + WebSocket `state`/`sync` frames, and terminate the child cleanly (`stopChildGracefully` sends `SIGTERM`, escalating to `SIGKILL` on timeout) in `after()`.
 
 ### 4. Top: Playwright Browser E2E Tests
-- Place dedicated browser E2E specs under `e2e/*.spec.ts` (configured by [playwright.config.ts](../playwright.config.ts)) and execute them with `npm run test:e2e` (which automatically builds `dist/` first via `npm run build && playwright test`).
+- Place dedicated browser E2E specs under `e2e/*.spec.ts` (configured by [playwright.config.ts](../playwright.config.ts)) and execute them with `pnpm run test:e2e` (which automatically builds `dist/` first via `pnpm run build && playwright test`).
 - **Browser binary resolution:** [playwright.config.ts](../playwright.config.ts) uses Playwright's bundled Chromium when installed, automatically falls back to system Google Chrome on macOS (`/Applications/Google Chrome.app`), and supports overriding via `PLAYWRIGHT_CHANNEL`.
-- **Embedded browser check:** [src/app/App.test.ts](../src/app/App.test.ts) runs under `npm test` with a mocked `gh` script prepended to `PATH` and skips gracefully only if `dist/index.html` or a browser binary is absent. For new UI features, prefer adding/updating specs in `e2e/*.spec.ts` so `npm run test:e2e` and `npm run test:all` fail loudly on any browser regression.
+- **Embedded browser check:** [src/app/App.test.ts](../src/app/App.test.ts) runs under `pnpm test` with a mocked `gh` script prepended to `PATH` and skips gracefully only if `dist/index.html` or a browser binary is absent. For new UI features, prefer adding/updating specs in `e2e/*.spec.ts` so `pnpm run test:e2e` and `pnpm run test:all` fail loudly on any browser regression.
 - **What to assert in Playwright:**
   - Critical end-to-end user journeys (card creation, 7-column layout, modal open/close/re-open mid-run, action buttons, immediate pending/spinner feedback, live WebSocket updates without manual refresh).
   - Real-time recovery and error UX (server hot-reload reconnection, `400`/`409` error banners, PR status badges, auto-moves to **Done** / **Triage**, **Cancel Card** & reopen, **Kill Agent** and retry flows).
@@ -236,7 +236,7 @@ When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/ser
 | Importing `./store.js` before setting `IDEAS_BOARD_DATA_FILE` | Mutates the developer's real `.ideas-board.json` and causes cross-test pollution | Create `tempDir`, assign `process.env.IDEAS_BOARD_DATA_FILE`, then dynamically `await import('./store.js')` |
 | Leaving the 5s background PR sync active in server/E2E tests | Triggers unexpected `gh` invocations and flaky WebSocket timing | Always set `IDEAS_BOARD_SYNC_INTERVAL_MS=0` (or use `startTestServer` from `src/server/test-helpers.ts`) |
 | Calling live `agy`, `claude`, or `gh` CLIs in automated tests | Slow, non-deterministic, burns quota, fails offline | Use `node -e ...` stub commands, injected fake fetchers, or a temporary mock `gh` binary first on `PATH` |
-| Relying only on unit tests for UI/CSS changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/styles/*`) | Misses broken DOM wiring, modal state bugs, CSS overflow, and WebSocket UI updates | Unit-test pure helpers in `src/app/*.test.ts` **and** verify in Playwright (`npm run test:e2e`) against fresh `dist/` |
+| Relying only on unit tests for UI/CSS changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/styles/*`) | Misses broken DOM wiring, modal state bugs, CSS overflow, and WebSocket UI updates | Unit-test pure helpers in `src/app/*.test.ts` **and** verify in Playwright (`pnpm run test:e2e`) against fresh `dist/` |
 | Using fixed `waitForTimeout` / arbitrary sleep loops | Produces slow, timing-dependent flakes under load | Use `mock.timers` for unit/module timers and event/condition waits (`expect(locator)`, WS message promises) |
 | Weakening assertions, deleting valid tests, or skipping failures | Hides regressions behind a false green run | Fix the root cause, or update assertions only when the specification intentionally changed |
 | Letting production files bloat past 400 lines | Increases review friction, merge conflicts, and test coupling | Split responsibilities into cohesive submodules under `src/app/` or `src/server/` and colocate their tests |
@@ -251,8 +251,8 @@ Before committing and opening a PR, every LLM/contributor must verify:
 - [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed), and any follow-up edits or base-branch catch-ups used **new commits** and **`git merge`** (never `git rebase`, amend, or force-push).
 - [ ] Every behavioral change is covered at the appropriate Testing Trophy layers (Base + Stem + Body + Top as applicable).
 - [ ] UI changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/styles/*`, user-facing flows) are verified in Playwright against a freshly built `dist/`.
-- [ ] `npm run build` passes with zero TypeScript or Vite errors.
-- [ ] `npm test` passes with zero failing suites and no leaked processes, timers, or temp directories.
-- [ ] `npm run test:e2e` (or `npm run test:all`) passes whenever UI, API, or browser flows were touched.
+- [ ] `pnpm run build` passes with zero TypeScript or Vite errors.
+- [ ] `pnpm test` passes with zero failing suites and no leaked processes, timers, or temp directories.
+- [ ] `pnpm run test:e2e` (or `pnpm run test:all`) passes whenever UI, API, or browser flows were touched.
 - [ ] [docs/system-diagram.md](system-diagram.md) and [docs/testing.md](testing.md) reflect any updated architecture, workflow, or new/renamed test suite (`src/**/*.test.ts` or `e2e/*.spec.ts`).
 - [ ] PR description lists **which Testing Trophy layers were covered**, exact commands executed, and their pass counts (or explicitly justifies a docs-only exception).
