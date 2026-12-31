@@ -231,6 +231,7 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
         agentCommand: `node ${longAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 
