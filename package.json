@@ -3,16 +3,17 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "server": "tsx src/server/server.ts",
     "server:dev": "tsx watch src/server/server.ts",
-    "start": "npm run build && npm run server",
+    "start": "pnpm run build && pnpm run server",
     "start:local": "node scripts/dev.mjs",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "test:e2e": "npm run build && playwright test",
-    "test:all": "npm test && npm run test:e2e"
+    "test:e2e": "pnpm run build && playwright test",
+    "test:all": "pnpm test && pnpm run test:e2e"
   },
   "dependencies": {
     "@vanilla-extract/css": "^1.21.3",

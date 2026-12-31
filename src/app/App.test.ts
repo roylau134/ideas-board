@@ -102,7 +102,7 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
   before(async () => {
     const distIndex = path.join(process.cwd(), 'dist', 'index.html');
     if (!fs.existsSync(distIndex)) {
-      skipReason = 'dist/index.html not built (run npm run build first)';
+      skipReason = 'dist/index.html not built (run pnpm run build first)';
       return;
     }
 

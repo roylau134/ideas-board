@@ -65,6 +65,7 @@ describe('Testing documentation integrity', () => {
   const readmeDoc = readRepoFile('README.md');
   const systemDiagramDoc = readRepoFile('docs/system-diagram.md');
   const pkg = JSON.parse(readRepoFile('package.json')) as {
+    packageManager?: string;
     scripts: Record<string, string>;
   };
 
@@ -158,21 +159,35 @@ describe('Testing documentation integrity', () => {
     }
   });
 
-  it('references only valid npm scripts defined in package.json', () => {
+  it('uses pnpm as the repository package manager and references only valid pnpm scripts defined in package.json', () => {
+    assert.match(
+      pkg.packageManager ?? '',
+      /^pnpm@\d+\.\d+\.\d+/,
+      'package.json must declare a pinned pnpm packageManager version',
+    );
+    assert.ok(
+      fs.existsSync(path.join(REPO_ROOT, 'pnpm-lock.yaml')),
+      'Expected pnpm-lock.yaml to exist',
+    );
+    assert.ok(
+      !fs.existsSync(path.join(REPO_ROOT, 'package-lock.json')),
+      'Expected legacy package-lock.json to be removed',
+    );
+
     const docsToCheck: Array<[string, string]> = [
       ['docs/testing.md', testingDoc],
       ['AGENTS.md', agentsDoc],
       ['README.md', readmeDoc],
     ];
-    const npmRunRegex = /\bnpm run ([a-zA-Z0-9:_-]+)/g;
+    const pnpmRunRegex = /\bpnpm run ([a-zA-Z0-9:_-]+)/g;
 
     for (const [docPath, content] of docsToCheck) {
       let match: RegExpExecArray | null;
-      while ((match = npmRunRegex.exec(content)) !== null) {
+      while ((match = pnpmRunRegex.exec(content)) !== null) {
         const scriptName = match[1];
         assert.ok(
           Object.prototype.hasOwnProperty.call(pkg.scripts, scriptName),
-          `Document ${docPath} references unknown npm script "npm run ${scriptName}"`,
+          `Document ${docPath} references unknown pnpm script "pnpm run ${scriptName}"`,
         );
       }
     }
