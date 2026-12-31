@@ -7,101 +7,21 @@ export interface CliArgOption {
   description: string;
 }
 
-const AGY_CLI_ARGS: CliArgOption[] = [
-  {
-    flag: '-p',
-    aliases: ['--print', '--prompt'],
-    label: '-p',
-    description: 'Run a single prompt non-interactively and print the response (recommended)',
-  },
-  {
-    flag: '--dangerously-skip-permissions',
-    label: '--dangerously-skip-permissions',
-    description: 'Auto-approve all tool permission requests without prompting',
-  },
-  {
-    flag: '--sandbox',
-    label: '--sandbox',
-    description: 'Run in a sandbox with terminal restrictions enabled',
-  },
-  {
-    flag: '--no-server',
-    label: '--no-server',
-    description: 'Run with an embedded language server instead of a shared server',
-  },
-  {
-    flag: '--server',
-    label: '--server',
-    description: 'Attach to a running shared CLI server (fail if none is running)',
-  },
-  {
-    flag: '--disable-slash-commands',
-    label: '--disable-slash-commands',
-    description: 'Disable slash command and skill expansion in print mode',
-  },
-  {
-    flag: '--new-project',
-    label: '--new-project',
-    description: 'Create a new project for this session',
-  },
-  {
-    flag: '--remote-agent',
-    label: '--remote-agent',
-    description: 'Run conversations using remote agents',
-  },
-  {
-    flag: '--remote-control',
-    label: '--remote-control',
-    description: 'Create a remote connection for the CLI session on start up',
-  },
-  {
-    flag: '-c',
-    aliases: ['--continue'],
-    label: '-c',
-    description: 'Continue the most recent conversation',
-  },
-];
+export interface CliArgsResponse {
+  binary: string;
+  args: CliArgOption[];
+  error?: string;
+}
 
-const CLAUDE_CLI_ARGS: CliArgOption[] = [
-  {
-    flag: '-p',
-    aliases: ['--print'],
-    label: '-p',
-    description: 'Run a single prompt non-interactively and print the response (recommended)',
-  },
-  {
-    flag: '--dangerously-skip-permissions',
-    label: '--dangerously-skip-permissions',
-    description: 'Auto-approve all tool permission requests without prompting',
-  },
-  {
-    flag: '--verbose',
-    label: '--verbose',
-    description: 'Enable verbose output',
-  },
-  {
-    flag: '-c',
-    aliases: ['--continue'],
-    label: '-c',
-    description: 'Continue the most recent conversation',
-  },
-];
+const IGNORED_FLAGS = new Set(['-h', '--help', '-V', '--version']);
 
-const CLI_ARGS_BY_BIN: Record<string, CliArgOption[]> = {
-  agy: AGY_CLI_ARGS,
-  claude: CLAUDE_CLI_ARGS,
-};
+const ANSI_ESCAPE_RE = /\u001B\[[0-?]*[ -/]*[@-~]/g;
 
 export function extractCliBinaryName(agentCommand: string): string {
   const firstToken = agentCommand.trim().split(/\s+/).filter(Boolean)[0] ?? '';
   if (!firstToken) return '';
   const base = firstToken.split(/[\\/]/).pop() ?? firstToken;
   return base.replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
-}
-
-export function getCliArgOptions(agentCommand: string): CliArgOption[] {
-  const bin = extractCliBinaryName(agentCommand);
-  return CLI_ARGS_BY_BIN[bin] ?? [];
 }
 
 function getAllFlagNames(option: CliArgOption): string[] {
@@ -147,4 +67,109 @@ export function toggleCliArg(
   }
 
   return [cmd, ...args, option.flag].join(' ');
+}
+
+interface RawParsedFlag {
+  flags: string[];
+  description: string;
+}
+
+/**
+ * Parse CLI `--help` output into a deduplicated list of `CliArgOption` entries.
+ * Supports both single-flag columns (`  --flag   Description`) and
+ * comma-separated short/long columns (`  -p, --print <prompt>   Description`),
+ * and merges explicit alias lines (`Short alias for --print`, `Alias for --print`).
+ */
+export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
+  const cleaned = helpOutput.replace(ANSI_ESCAPE_RE, '');
+  const lines = cleaned.split(/\r?\n/);
+
+  const rawEntries: RawParsedFlag[] = [];
+  let inSubcommands = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    if (/^(available\s+)?(sub)?commands\s*:/i.test(trimmed)) {
+      inSubcommands = true;
+      continue;
+    }
+    if (inSubcommands) {
+      if (/^(options|flags|global options)\s*:/i.test(trimmed)) {
+        inSubcommands = false;
+      } else {
+        continue;
+      }
+    }
+
+    // Match indented flag definitions separated from description by 2+ spaces or a tab.
+    const match = line.match(
+      /^\s+((?:--?[a-zA-Z0-9][a-zA-Z0-9-]*)(?:\s*,\s*--?[a-zA-Z0-9][a-zA-Z0-9-]*)*)(?:\s+(?:<[^>]+>|\[[^\]]+\]|[A-Z][A-Z0-9_-]*))?(?:\s{2,}|\t+)(.+)$/,
+    );
+    if (!match) continue;
+
+    const flagPart = match[1];
+    const description = match[2].trim();
+    const flags = flagPart
+      .split(',')
+      .map((s) => s.trim())
+      .filter((f) => f.startsWith('-') && !IGNORED_FLAGS.has(f));
+
+    if (flags.length === 0 || !description) continue;
+    rawEntries.push({ flags, description });
+  }
+
+  // First pass: collect alias references like "Short alias for --print" or "Alias for --print"
+  const aliasToTarget = new Map<string, string>();
+  const targetToAliases = new Map<string, string[]>();
+
+  for (const entry of rawEntries) {
+    const aliasMatch = entry.description.match(/^(?:short\s+)?alias\s+for\s+(--?[a-zA-Z0-9][a-zA-Z0-9-]*)/i);
+    if (aliasMatch && entry.flags.length === 1) {
+      const aliasFlag = entry.flags[0];
+      const targetFlag = aliasMatch[1];
+      aliasToTarget.set(aliasFlag, targetFlag);
+      const list = targetToAliases.get(targetFlag) ?? [];
+      if (!list.includes(aliasFlag)) list.push(aliasFlag);
+      targetToAliases.set(targetFlag, list);
+    }
+  }
+
+  // Second pass: build final CliArgOption list, preferring short flag as primary when available
+  const seen = new Set<string>();
+  const result: CliArgOption[] = [];
+
+  for (const entry of rawEntries) {
+    if (entry.flags.length === 1 && aliasToTarget.has(entry.flags[0])) {
+      continue;
+    }
+
+    const allFlags = [...entry.flags];
+    for (const f of entry.flags) {
+      const linked = targetToAliases.get(f);
+      if (linked) {
+        for (const alias of linked) {
+          if (!allFlags.includes(alias)) allFlags.push(alias);
+        }
+      }
+    }
+
+    const shortFlag = allFlags.find((f) => /^-[a-zA-Z0-9]$/.test(f));
+    const primaryFlag = shortFlag ?? allFlags[0];
+    if (seen.has(primaryFlag)) continue;
+    for (const f of allFlags) seen.add(f);
+
+    const aliases = allFlags.filter((f) => f !== primaryFlag);
+    const label = aliases.length > 0 ? `${primaryFlag}, ${aliases[0]}` : primaryFlag;
+
+    result.push({
+      flag: primaryFlag,
+      ...(aliases.length > 0 ? { aliases } : {}),
+      label,
+      description: entry.description,
+    });
+  }
+
+  return result;
 }

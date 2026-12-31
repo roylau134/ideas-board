@@ -1,77 +1,131 @@
-import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import {
   DEFAULT_AGENT_COMMAND,
   extractCliBinaryName,
-  getCliArgOptions,
   isCliArgEnabled,
+  parseCliHelpOutput,
   toggleCliArg,
+  type CliArgOption,
 } from './cli-args.js';
 
-describe('cli-args', () => {
+describe('cli-args helpers', () => {
   it('defaults agent command to agy -p', () => {
     assert.equal(DEFAULT_AGENT_COMMAND, 'agy -p');
   });
 
-  it('extracts CLI binary names from bare commands and full paths', () => {
+  it('extracts normalized CLI binary name from commands and paths', () => {
     assert.equal(extractCliBinaryName('agy -p'), 'agy');
     assert.equal(extractCliBinaryName('/usr/local/bin/agy --sandbox -p'), 'agy');
     assert.equal(extractCliBinaryName('C:\\tools\\claude.exe -p'), 'claude');
     assert.equal(extractCliBinaryName('   '), '');
   });
 
-  it('returns available options for agy and claude, and empty list for unknown commands', () => {
-    const agyOptions = getCliArgOptions('agy -p');
-    assert.ok(agyOptions.some((o) => o.flag === '-p'));
-    assert.ok(agyOptions.some((o) => o.flag === '--dangerously-skip-permissions'));
-    assert.ok(agyOptions.some((o) => o.flag === '--sandbox'));
+  it('parses agy --help output and merges short/long aliases', () => {
+    const sampleAgyHelp = `
+Usage of agy:
+  --dangerously-skip-permissions  Auto-approve all tool permission requests without prompting
+  -c                              Short alias for --continue
+  --continue                      Continue the most recent conversation
+  -p                              Short alias for --print
+  --print                         Run a single prompt non-interactively and print the response
+  --prompt                        Alias for --print
+  --sandbox                       Run in a sandbox with terminal restrictions enabled
+  -h                              Show help
 
-    const claudeOptions = getCliArgOptions('claude -p');
-    assert.ok(claudeOptions.some((o) => o.flag === '-p'));
-    assert.ok(claudeOptions.some((o) => o.flag === '--verbose'));
+Available subcommands:
+  models          List available models
+`;
 
-    assert.deepEqual(getCliArgOptions('node custom-agent.mjs'), []);
-    assert.deepEqual(getCliArgOptions(''), []);
+    const parsed = parseCliHelpOutput(sampleAgyHelp);
+    assert.equal(parsed.length, 4);
+
+    const printOpt = parsed.find((o) => o.flag === '-p');
+    assert.ok(printOpt);
+    assert.equal(printOpt.label, '-p, --print');
+    assert.deepEqual(printOpt.aliases, ['--print', '--prompt']);
+    assert.equal(
+      printOpt.description,
+      'Run a single prompt non-interactively and print the response',
+    );
+
+    const continueOpt = parsed.find((o) => o.flag === '-c');
+    assert.ok(continueOpt);
+    assert.equal(continueOpt.label, '-c, --continue');
+    assert.deepEqual(continueOpt.aliases, ['--continue']);
+
+    const skipPerm = parsed.find((o) => o.flag === '--dangerously-skip-permissions');
+    assert.ok(skipPerm);
+    assert.equal(skipPerm.label, '--dangerously-skip-permissions');
+    assert.equal(
+      skipPerm.description,
+      'Auto-approve all tool permission requests without prompting',
+    );
+  });
+
+  it('parses GNU/Commander style --help output with comma-separated flags', () => {
+    const sampleClaudeHelp = `
+Usage: claude [options] [prompt]
+
+Options:
+  -p, --print                     Print response and exit
+  --dangerously-skip-permissions  Bypass all permission checks
+  --output-format <format>        Output format (text, json, stream-json)
+  -h, --help                      Display help for command
+  -V, --version                   Output the version number
+`;
+
+    const parsed = parseCliHelpOutput(sampleClaudeHelp);
+    assert.equal(parsed.length, 3);
+    assert.deepEqual(parsed[0], {
+      flag: '-p',
+      aliases: ['--print'],
+      label: '-p, --print',
+      description: 'Print response and exit',
+    });
+    assert.equal(parsed[1].flag, '--dangerously-skip-permissions');
+    assert.equal(parsed[2].flag, '--output-format');
+    assert.equal(parsed[2].description, 'Output format (text, json, stream-json)');
   });
 
   it('detects enabled flags including aliases', () => {
-    const agyOptions = getCliArgOptions('agy');
-    const printOpt = agyOptions.find((o) => o.flag === '-p')!;
-    const skipOpt = agyOptions.find((o) => o.flag === '--dangerously-skip-permissions')!;
+    const printOpt: CliArgOption = {
+      flag: '-p',
+      aliases: ['--print', '--prompt'],
+      label: '-p, --print',
+      description: 'Print mode',
+    };
 
-    assert.equal(isCliArgEnabled('agy', printOpt), false);
     assert.equal(isCliArgEnabled('agy -p', printOpt), true);
     assert.equal(isCliArgEnabled('agy --print', printOpt), true);
     assert.equal(isCliArgEnabled('agy --prompt', printOpt), true);
-    assert.equal(isCliArgEnabled('agy -p', skipOpt), false);
-    assert.equal(isCliArgEnabled('agy --dangerously-skip-permissions -p', skipOpt), true);
+    assert.equal(isCliArgEnabled('agy --sandbox', printOpt), false);
   });
 
   it('toggles flags on and off while keeping -p at the end', () => {
-    const agyOptions = getCliArgOptions('agy');
-    const printOpt = agyOptions.find((o) => o.flag === '-p')!;
-    const skipOpt = agyOptions.find((o) => o.flag === '--dangerously-skip-permissions')!;
-    const sandboxOpt = agyOptions.find((o) => o.flag === '--sandbox')!;
+    const printOpt: CliArgOption = {
+      flag: '-p',
+      aliases: ['--print', '--prompt'],
+      label: '-p, --print',
+      description: 'Print mode',
+    };
+    const skipPermOpt: CliArgOption = {
+      flag: '--dangerously-skip-permissions',
+      label: '--dangerously-skip-permissions',
+      description: 'Skip permissions',
+    };
 
-    // Adding a flag when -p is present inserts before -p
-    const withSkip = toggleCliArg('agy -p', skipOpt, true);
+    const withSkip = toggleCliArg('agy -p', skipPermOpt, true);
     assert.equal(withSkip, 'agy --dangerously-skip-permissions -p');
 
-    // Adding another flag inserts before -p
-    const withSandbox = toggleCliArg(withSkip, sandboxOpt, true);
-    assert.equal(withSandbox, 'agy --dangerously-skip-permissions --sandbox -p');
+    assert.equal(toggleCliArg(withSkip, skipPermOpt, true), withSkip);
 
-    // Idempotent when already enabled
-    assert.equal(toggleCliArg(withSandbox, skipOpt, true), withSandbox);
+    const withoutPrint = toggleCliArg(withSkip, printOpt, false);
+    assert.equal(withoutPrint, 'agy --dangerously-skip-permissions');
 
-    // Removing a flag leaves others intact
-    const withoutSkip = toggleCliArg(withSandbox, skipOpt, false);
-    assert.equal(withoutSkip, 'agy --sandbox -p');
-
-    // Removing -p also strips aliases like --print
     assert.equal(toggleCliArg('agy --print --sandbox', printOpt, false), 'agy --sandbox');
 
-    // Re-enabling -p appends it at the end
-    assert.equal(toggleCliArg('agy --sandbox', printOpt, true), 'agy --sandbox -p');
+    const withPrintAgain = toggleCliArg(withoutPrint, printOpt, true);
+    assert.equal(withPrintAgain, 'agy --dangerously-skip-permissions -p');
   });
 });
