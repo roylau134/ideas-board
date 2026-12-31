@@ -223,12 +223,12 @@
 }
 
 .progress-current {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 500;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 7px 9px;
+  padding: 7px 10px;
   color: #e2e8f0;
   overflow-x: auto;
   white-space: nowrap;
@@ -237,22 +237,60 @@
 .progress-steps {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-height: 120px;
+  gap: 4px;
+  max-height: 140px;
   overflow-y: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
-  color: var(--text-muted);
+  font-size: 0.78rem;
+  color: #cbd5e1;
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 6px 8px;
+  padding: 7px 9px;
 }
 
 .progress-step {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.progress-step .log-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.progress-step-tool_done {
+  color: var(--text-muted);
+}
+
+.progress-step-error,
+.progress-step-warning {
+  color: #fca5a5;
+}
+
+.progress-step-result {
+  color: #86efac;
+}
+
+.log-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.log-icon {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+}
+
+.log-text {
+  min-width: 0;
+  word-break: break-word;
 }
 
 .card-mode-tag {
@@ -278,4 +316,71 @@
   background: rgba(59, 130, 246, 0.16);
   border-color: rgba(59, 130, 246, 0.45);
   color: #93c5fd;
+}
+
+.comment-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.comment-raw-toggle {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+
+.comment-raw-toggle:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
+}
+
+.agent-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: normal;
+}
+
+.agent-log-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+
+.agent-log-row-tool_done {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.agent-log-row-thinking {
+  color: #cbd5e1;
+  font-style: italic;
+}
+
+.agent-log-row-warning {
+  color: #fde68a;
+}
+
+.agent-log-row-error {
+  color: #fca5a5;
+}
+
+.agent-log-row-result {
+  color: #86efac;
+  font-weight: 500;
+}
+
+.comment-raw-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  white-space: pre-wrap;
 }
