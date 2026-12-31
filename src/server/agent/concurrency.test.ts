@@ -93,6 +93,7 @@ const timer = setInterval(() => {
       repoPath: tempDir,
       repoPrompt: '',
       agentCommand: `node ${workerScript}`,
+      requirePlanApproval: false,
       autoPickDelaySec: 5,
       autoPickupPaused: false,
       maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,

@@ -20,6 +20,7 @@ export default function App() {
     syncStatus,
     syncing,
     togglingPickup,
+    togglingPlanApproval,
     recentSyncNotice,
     setRecentSyncNotice,
     resolvingCardIds,
@@ -33,6 +34,7 @@ export default function App() {
     applySyncStatus,
     syncNow,
     toggleAutoPickup,
+    togglePlanApproval,
     moveCard,
     stopAgent,
     resolveConflictFromCard,
@@ -136,6 +138,9 @@ export default function App() {
             pickupDisplay={pickupDisplay}
             togglingPickup={togglingPickup}
             onTogglePickup={(nextPaused) => void toggleAutoPickup(nextPaused)}
+            requirePlanApproval={Boolean(state.config.requirePlanApproval)}
+            togglingPlanApproval={togglingPlanApproval}
+            onTogglePlanApproval={(nextValue) => void togglePlanApproval(nextValue)}
             syncing={syncing}
             syncStatus={syncStatus}
             onSyncNow={() => void syncNow()}

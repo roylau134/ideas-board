@@ -161,6 +161,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
         agentCommand: 'agy --dangerously-skip-permissions -p',
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 

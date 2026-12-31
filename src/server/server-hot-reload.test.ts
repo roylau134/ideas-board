@@ -56,6 +56,7 @@ describe('Server hot reload & restart agent catch-back integration', () => {
           agentCommand: `node ${agentScript}`,
           autoPickDelaySec: 60,
           autoPickupPaused: true,
+          requirePlanApproval: false,
         }),
       });
 
@@ -185,6 +186,7 @@ describe('Server hot reload & restart agent catch-back integration', () => {
           agentCommand: "node -e console.log('WATCH_AGENT_ALIVE');setInterval(()=>{},1000)",
           autoPickDelaySec: 60,
           autoPickupPaused: true,
+          requirePlanApproval: false,
         }),
       });
 

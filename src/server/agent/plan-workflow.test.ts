@@ -86,11 +86,11 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
         repoPath: tempDir,
         agentCommand: `${process.execPath} ${stubCliPath}`,
         autoPickupPaused: true,
-        requirePlanApproval: true,
       }),
     });
     assert.equal(cfgRes.status, 200);
     const cfg = (await cfgRes.json()) as BoardState['config'];
+    // New boards default to requirePlanApproval: true
     assert.equal(cfg.requirePlanApproval, true);
 
     // Create card in TODO
@@ -295,5 +295,98 @@ console.log(jsonLine);
     assert.match(content, /A\["TODO"\] --> B\{"Plan\\nReview"\}/);
     assert.doesNotMatch(content, /\\u0026|\\u003e/);
     assert.ok(content.includes('\n'), 'Expected real newlines in extracted plan');
+  });
+
+  it('auto-schedules plan drafting when moving a card without a plan into plan_review, and preserves existing plans or paused state', async () => {
+    // Turn off requirePlanApproval (Manual mode) and enable auto-pickup with 1s delay
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${stubCliPath}`,
+        autoPickDelaySec: 1,
+        autoPickupPaused: false,
+        requirePlanApproval: false,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+    const savedCfg = (await cfgRes.json()) as BoardState['config'];
+    assert.equal(savedCfg.requirePlanApproval, false);
+
+    // Create a card in triage, then drag/move it into plan_review -> should auto-draft a plan even in Manual mode
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Dragged into plan review',
+        description: 'Should auto-draft plan when moved into plan_review',
+        column: 'triage',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const dragged = (await createRes.json()) as Card;
+
+    const moveRes = await fetch(`${baseUrl}/api/cards/${dragged.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'plan_review' }),
+    });
+    assert.equal(moveRes.status, 200);
+
+    const drafted = await waitForCard(
+      baseUrl,
+      dragged.id,
+      (c) => c.column === 'plan_review' && c.agentStatus === 'idle' && Boolean(c.plan?.content),
+    );
+    assert.equal(drafted.plan?.status, 'awaiting_approval');
+    assert.match(drafted.plan?.content ?? '', /Update shared types/);
+
+    // Moving a card that ALREADY has a plan back into plan_review should stay idle and NOT overwrite it
+    await fetch(`${baseUrl}/api/cards/${dragged.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'triage' }),
+    });
+    const moveBackRes = await fetch(`${baseUrl}/api/cards/${dragged.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'plan_review' }),
+    });
+    assert.equal(moveBackRes.status, 200);
+    const movedBack = (await moveBackRes.json()) as Card;
+    assert.equal(movedBack.agentStatus, 'idle');
+
+    // When autoPickupPaused is true, moving a card without a plan into plan_review stays idle
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoPickupPaused: true }),
+    });
+    const pausedCardRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Paused plan review card', column: 'triage' }),
+    });
+    const pausedCard = (await pausedCardRes.json()) as Card;
+    const pausedMoveRes = await fetch(`${baseUrl}/api/cards/${pausedCard.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ column: 'plan_review' }),
+    });
+    assert.equal(pausedMoveRes.status, 200);
+    const pausedMoved = (await pausedMoveRes.json()) as Card;
+    assert.equal(pausedMoved.agentStatus, 'idle');
+
+    // Persisted requirePlanApproval: false is preserved across server restart
+    await stopChildGracefully(child!);
+    const restartPort = await getFreePort();
+    baseUrl = `http://127.0.0.1:${restartPort}`;
+    child = await startTestServer({ port: restartPort, dataFile });
+    await waitForServer(baseUrl);
+
+    const stateRes = await fetch(`${baseUrl}/api/state`);
+    const restartedState = (await stateRes.json()) as BoardState;
+    assert.equal(restartedState.config.requirePlanApproval, false);
   });
 });

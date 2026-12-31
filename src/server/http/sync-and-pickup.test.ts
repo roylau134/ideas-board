@@ -122,6 +122,7 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
         agentCommand: 'node -e process.exit(0)',
         autoPickDelaySec: 1,
         autoPickupPaused: false,
+        requirePlanApproval: false,
       }),
     });
 
