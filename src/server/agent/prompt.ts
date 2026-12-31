@@ -81,6 +81,13 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   }
 }
 
+const PR_CONFLICT_CHECK_GUIDANCE = [
+  'Before PR Creation / Push (Merge Conflict Check):',
+  '- Fetch the latest base branch (e.g. `git fetch origin main` or the repository default branch).',
+  '- Rebase onto or merge the latest base branch into your task branch and resolve any merge conflicts cleanly before pushing or creating/updating the PR.',
+  '- Re-run the relevant build/tests after resolving any conflicts so the PR is conflict-free and ready to merge.',
+].join('\n');
+
 const PR_SCREENSHOT_GUIDANCE = [
   'UI Screenshots (when this task changes visible UI):',
   '- Capture screenshot(s) showing the updated UI (e.g., with Playwright).',
@@ -138,6 +145,7 @@ export function buildPrompt(
     approvedPlanText,
     commentsText ? `Comment History:\n${commentsText}` : '',
     triggerCommentText,
+    mode !== 'resolve_conflict' && mode !== 'plan' ? PR_CONFLICT_CHECK_GUIDANCE : '',
     mode !== 'resolve_conflict' && mode !== 'plan' ? PR_SCREENSHOT_GUIDANCE : '',
     getInstruction(mode, runMode),
   ]
