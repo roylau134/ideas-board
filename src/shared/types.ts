@@ -74,6 +74,7 @@ export interface AgentProgress {
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
+  initialPrompt?: string;
   startedAt: string;
   lastActivityAt: string;
   lastHeartbeatAt: string;

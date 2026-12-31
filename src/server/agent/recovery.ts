@@ -67,6 +67,7 @@ export function recoverAgentsOnStartup(options?: {
             mode: spec.mode,
             command: spec.command,
             streamFormat: spec.streamFormat,
+            initialPrompt: spec.initialPrompt ?? card.agentProgress?.initialPrompt,
             initialLog: spec.initialLog,
             initialActivity: spec.initialActivity,
             now: new Date(spec.startedAt),
