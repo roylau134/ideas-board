@@ -565,6 +565,80 @@ describe('continue from user comment mode', () => {
       /User Comment to Continue From:\nPlease also add keyboard accessibility to the modal/,
     );
     assert.match(capturedPrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/35/);
+    assert.match(capturedPrompt, /resolve any merge conflicts cleanly/i);
+  });
+
+  it('includes conflict-resolution guidance in continue prompts and surfaces conflicting PR status', () => {
+    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/42');
+    store.updateCard(card.id, {
+      prStatus: {
+        number: 42,
+        state: 'open',
+        mergeable: 'conflicting',
+        checkedAt: new Date().toISOString(),
+      },
+    });
+    const userComment = store.addComment(card.id, 'user', 'Please fix the typo too')!;
+    const latestCard = store.getCard(card.id)!;
+
+    const continuePrompt = buildPrompt(latestCard, '', 'continue', {
+      triggerCommentId: userComment.id,
+    });
+    assert.match(continuePrompt, /PR Merge Status: Merge conflicts detected against the base branch/);
+    assert.match(continuePrompt, /fetch the latest base branch, merge or rebase it, resolve any merge conflicts cleanly/i);
+
+    const resumeContinuePrompt = buildPrompt(latestCard, '', 'continue', {
+      runMode: 'continue',
+      triggerCommentId: userComment.id,
+    });
+    assert.match(resumeContinuePrompt, /PR Merge Status: Merge conflicts detected against the base branch/);
+    assert.match(resumeContinuePrompt, /resolve any merge conflicts cleanly before pushing/i);
+
+    // Plan mode does not include PR conflict merge instructions
+    const planPrompt = buildPrompt(latestCard, '', 'plan');
+    assert.doesNotMatch(planPrompt, /PR Merge Status: Merge conflicts detected/);
+
+    // Non-conflicting PR omits the PR Merge Status warning
+    store.updateCard(card.id, {
+      prStatus: {
+        number: 42,
+        state: 'open',
+        mergeable: 'mergeable',
+        checkedAt: new Date().toISOString(),
+      },
+    });
+    const cleanPrompt = buildPrompt(store.getCard(card.id)!, '', 'continue', {
+      triggerCommentId: userComment.id,
+    });
+    assert.doesNotMatch(cleanPrompt, /PR Merge Status: Merge conflicts detected/);
+  });
+
+  it('allows resolving conflicts cleanly after a continue-with-comment run finishes', async () => {
+    const quickScript = path.join(tempDir, 'quick-agent.mjs');
+    fs.writeFileSync(quickScript, 'process.exit(0);\n', 'utf8');
+    store.updateConfig({ agentCommand: `node ${quickScript}`, autoPickDelaySec: 60 });
+
+    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/43');
+    const userComment = store.addComment(card.id, 'user', 'Update the copy')!;
+
+    await runAgentForCard(card.id, {
+      mode: 'continue',
+      triggerCommentId: userComment.id,
+      heartbeatIntervalMs: 0,
+    });
+    assert.equal(store.getCard(card.id)?.column, 'pr_review');
+    assert.equal(store.getCard(card.id)?.agentProgress?.mode, 'continue');
+
+    await runAgentForCard(card.id, {
+      mode: 'resolve_conflict',
+      heartbeatIntervalMs: 0,
+    });
+    const afterResolve = store.getCard(card.id);
+    assert.equal(afterResolve?.column, 'pr_review');
+    assert.equal(afterResolve?.agentStatus, 'idle');
+    assert.equal(afterResolve?.agentProgress?.mode, 'resolve_conflict');
+    assert.equal(afterResolve?.agentProgress?.phase, 'completed');
+    assert.match(afterResolve?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
   });
 });
 
