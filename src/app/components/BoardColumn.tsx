@@ -1,4 +1,4 @@
-import { Badge, Box } from 'braid-design-system';
+import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, Pause, Play, RefreshCw } from 'lucide-react';
 import type { Card, ColumnId, SyncStatus } from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
@@ -62,7 +62,9 @@ export function BoardColumn({
       <div className="column-header" title={column.description}>
         <span className="column-title">
           {isCancelledCol && <Ban size={13} className="column-title-icon" aria-hidden="true" />}
-          {column.title}
+          <Text size="small" weight="strong" tone={isCancelledCol ? 'secondary' : 'neutral'}>
+            {column.title}
+          </Text>
         </span>
         <span className="column-header-meta">
           {column.id === 'todo' && (
@@ -106,9 +108,11 @@ export function BoardColumn({
                 : undefined
             }
           >
-            {column.id === 'in_progress'
-              ? `${runningCount}/${maxConcurrentCards} max`
-              : cards.length}
+            <Text size="xsmall" tone="secondary">
+              {column.id === 'in_progress'
+                ? `${runningCount}/${maxConcurrentCards} max`
+                : cards.length}
+            </Text>
           </span>
         </span>
       </div>

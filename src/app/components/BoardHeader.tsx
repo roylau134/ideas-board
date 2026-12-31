@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Heading, Inline } from 'braid-design-system';
+import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
@@ -70,9 +70,18 @@ export function BoardHeader({
             {connected ? 'Live' : 'Disconnected'}
           </Badge>
         </span>
-        <button type="button" className="repo-pill" onClick={onOpenSettings}>
+        <button
+          type="button"
+          className="repo-pill"
+          onClick={onOpenSettings}
+          title={repoPath || 'Set local repo path...'}
+        >
           <FolderGit2 size={15} />
-          <span>{repoPath || 'Set local repo path...'}</span>
+          <span className="repo-pill-text">
+            <Text size="xsmall" tone="secondary">
+              {repoPath || 'Set local repo path...'}
+            </Text>
+          </span>
         </button>
         <ModelSelector
           selectedModel={agentModel}
@@ -96,7 +105,9 @@ export function BoardHeader({
             aria-pressed={pickupDisplay.paused}
           >
             {pickupDisplay.paused ? <Play size={15} /> : <BotOff size={15} />}
-            {pickupDisplay.headerButtonLabel}
+            <Text size="small" weight="medium">
+              {pickupDisplay.headerButtonLabel}
+            </Text>
           </button>
           <RefreshControl
             display={refreshDisplay}

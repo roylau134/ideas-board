@@ -77,14 +77,16 @@ export function NewCardModal({ onClose }: { onClose: () => void }) {
           </Stack>
         </div>
         <div className="modal-footer">
-          <Inline space="small" align="right">
-            <Button type="button" size="small" variant="soft" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" size="small" variant="solid">
-              Create Card
-            </Button>
-          </Inline>
+          <Box width="full">
+            <Inline space="small" align="right">
+              <Button type="button" size="small" variant="soft" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" size="small" variant="solid">
+                Create Card
+              </Button>
+            </Inline>
+          </Box>
         </div>
       </Box>
     </div>

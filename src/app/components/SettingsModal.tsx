@@ -3,9 +3,13 @@ import {
   Box,
   Button,
   Checkbox,
+  Column,
+  Columns,
+  Dropdown,
   Heading,
   Inline,
   Stack,
+  Text,
   Textarea,
   TextField,
 } from 'braid-design-system';
@@ -108,43 +112,51 @@ export function SettingsModal({
               value={form.agentCommand}
               onChange={(e) => setForm({ ...form, agentCommand: e.currentTarget.value })}
             />
-            <div className="field">
-              <label htmlFor="settings-agent-model">Available LLM Model (Local Machine)</label>
-              <div className="model-input-row">
-                <select
-                  id="settings-agent-model"
-                  className="select"
-                  aria-label="Settings LLM model"
-                  value={form.agentModel ?? ''}
-                  onChange={(e) => setForm({ ...form, agentModel: e.target.value })}
-                >
-                  <option value="">Default (CLI default)</option>
-                  {modelOptions.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  size="small"
-                  variant="soft"
-                  onClick={() => void onScanModels(form.agentCommand)}
-                  loading={scanningModels}
-                >
-                  <span className="braid-btn-inner">
-                    <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
-                    {scanningModels ? 'Scanning...' : 'Scan Models'}
-                  </span>
-                </Button>
-              </div>
+            <Stack space="xsmall">
+              <Columns space="small" alignY="bottom">
+                <Column>
+                  <Dropdown
+                    id="settings-agent-model"
+                    label="Available LLM Model (Local Machine)"
+                    aria-label="Settings LLM model"
+                    value={form.agentModel ?? ''}
+                    onChange={(e) => setForm({ ...form, agentModel: e.currentTarget.value })}
+                  >
+                    {[
+                      <option key="__default" value="">
+                        Default (CLI default)
+                      </option>,
+                      ...modelOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      )),
+                    ]}
+                  </Dropdown>
+                </Column>
+                <Column width="content">
+                  <Button
+                    type="button"
+                    variant="soft"
+                    onClick={() => void onScanModels(form.agentCommand)}
+                    loading={scanningModels}
+                  >
+                    <span className="braid-btn-inner">
+                      <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
+                      {scanningModels ? 'Scanning...' : 'Scan Models'}
+                    </span>
+                  </Button>
+                </Column>
+              </Columns>
               <div
                 className={`model-scan-status model-scan-status-${scanStatus.tone}`}
                 role="status"
               >
-                {scanStatus.text}
+                <Text size="xsmall" tone="secondary">
+                  {scanStatus.text}
+                </Text>
               </div>
-            </div>
+            </Stack>
             <TextField
               id="settings-auto-pick-delay"
               label="Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)"
@@ -178,14 +190,16 @@ export function SettingsModal({
           </Stack>
         </div>
         <div className="modal-footer">
-          <Inline space="small" align="right">
-            <Button type="button" size="small" variant="soft" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" size="small" variant="solid">
-              Save Settings
-            </Button>
-          </Inline>
+          <Box width="full">
+            <Inline space="small" align="right">
+              <Button type="button" size="small" variant="soft" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" size="small" variant="solid">
+                Save Settings
+              </Button>
+            </Inline>
+          </Box>
         </div>
       </Box>
     </div>

@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Inline, Strong, Text } from 'braid-design-system';
+import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
@@ -48,22 +48,24 @@ export function StatusBanners({
       {pickupDisplay.paused && pickupDisplay.bannerText && (
         <div className="sync-banner-wrap sync-banner-warning" role="status">
           <Alert tone="caution">
-            <Inline space="small" alignY="center" collapseBelow="tablet">
+            <div className="sync-banner-row">
               <Text size="small">
                 <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
               </Text>
-              <Button
-                size="small"
-                variant="soft"
-                onClick={onResumePickup}
-                loading={togglingPickup}
-              >
-                <span className="braid-btn-inner">
-                  <Play size={13} />
-                  Resume Pickup
-                </span>
-              </Button>
-            </Inline>
+              <Box flexShrink={0}>
+                <Button
+                  size="small"
+                  variant="soft"
+                  onClick={onResumePickup}
+                  loading={togglingPickup}
+                >
+                  <span className="braid-btn-inner">
+                    <Play size={13} />
+                    Resume Pickup
+                  </span>
+                </Button>
+              </Box>
+            </div>
           </Alert>
         </div>
       )}
@@ -71,17 +73,19 @@ export function StatusBanners({
       {refreshDisplay.errorSummary && (
         <div className="sync-banner-wrap sync-banner-error" role="alert">
           <Alert tone="critical">
-            <Inline space="small" alignY="center" collapseBelow="tablet">
+            <div className="sync-banner-row">
               <Text size="small">
                 <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
               </Text>
-              <Button size="small" variant="soft" onClick={onRetrySync} loading={isSyncBusy}>
-                <span className="braid-btn-inner">
-                  <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
-                  Retry Sync
-                </span>
-              </Button>
-            </Inline>
+              <Box flexShrink={0}>
+                <Button size="small" variant="soft" onClick={onRetrySync} loading={isSyncBusy}>
+                  <span className="braid-btn-inner">
+                    <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
+                    Retry Sync
+                  </span>
+                </Button>
+              </Box>
+            </div>
           </Alert>
         </div>
       )}
