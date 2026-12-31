@@ -176,7 +176,7 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await expect(conflictCard.locator('button.card-resolve-btn')).toBeVisible();
 
     // Open card modal and click quick "Cancel Card" button
-    await conflictCard.click();
+    await conflictCard.locator(".card-title").click();
     const modal = page.locator('.modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByRole('button', { name: 'Resolve Conflict' })).toBeVisible();
