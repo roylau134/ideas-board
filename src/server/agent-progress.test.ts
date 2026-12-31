@@ -260,8 +260,7 @@ describe('stream-json and plain-text progress parser', () => {
       'stdout',
       fixedDate,
     );
-    assert.equal(emptyStepUpdate?.activity, 'Updated progress');
-    assert.doesNotMatch(emptyStepUpdate?.logText ?? '', /step_update/);
+    assert.equal(emptyStepUpdate, null);
 
     const unknownSnake = parseProgressLine(
       JSON.stringify({ type: 'branch_sync_started', detail: 'origin/main' }),

@@ -7,13 +7,17 @@ import {
 } from './log-format.js';
 
 describe('formatReadableLogLine', () => {
-  it('turns legacy step_update lines into plain English', () => {
-    const entry = formatReadableLogLine('[17:00:08] • step_update');
-    assert.deepEqual(entry, {
-      timestamp: '17:00:08',
+  it('ignores generic Updated progress and legacy step_update spam lines', () => {
+    assert.equal(formatReadableLogLine('[17:00:08] • step_update'), null);
+    assert.equal(formatReadableLogLine('[11:08:48] 📋 Updated progress'), null);
+    assert.equal(formatReadableLogLine('📋 Updated progress'), null);
+
+    const meaningful = formatReadableLogLine('[11:08:49] 📋 Working on: Run tests (1/3 done)');
+    assert.deepEqual(meaningful, {
+      timestamp: '11:08:49',
       icon: '📋',
-      text: 'Updated progress',
-      raw: '[17:00:08] • step_update',
+      text: 'Working on: Run tests (1/3 done)',
+      raw: '[11:08:49] 📋 Working on: Run tests (1/3 done)',
       kind: 'progress',
     });
   });
@@ -69,13 +73,12 @@ describe('formatReadableActivity and parseReadableLogBlock', () => {
     assert.equal(formatReadableActivity('status_changed'), 'Status changed');
   });
 
-  it('parses multiline logs and drops blank lines', () => {
+  it('parses multiline logs and drops blank and Updated progress spam lines', () => {
     const entries = parseReadableLogBlock(
-      '[17:00:08] • step_update\n\n[17:00:09] 🔧 edit_file: /repo/src/app/App.tsx\nDone!',
+      '[17:00:08] • step_update\n[11:08:48] 📋 Updated progress\n\n[17:00:09] 🔧 edit_file: /repo/src/app/App.tsx\nDone!',
     );
-    assert.equal(entries.length, 3);
-    assert.equal(entries[0].text, 'Updated progress');
-    assert.equal(entries[1].text, 'Editing file: app/App.tsx');
-    assert.equal(entries[2].text, 'Done!');
+    assert.equal(entries.length, 2);
+    assert.equal(entries[0].text, 'Editing file: app/App.tsx');
+    assert.equal(entries[1].text, 'Done!');
   });
 });

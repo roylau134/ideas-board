@@ -25,10 +25,11 @@ describe('isStructuredLogLine', () => {
 });
 
 describe('segmentAgentComment', () => {
-  it('keeps pure agent log blocks as a single log segment', () => {
+  it('keeps pure agent log blocks as a single log segment and drops Updated progress spam', () => {
     const text = [
       '[17:00:07] 🚀 Session started (Gemini Neon)',
       '[17:00:08] • step_update',
+      '[17:00:08] 📋 Updated progress',
       '[17:00:09] 🔧 read_file: /repo/src/app/App.tsx',
       '[17:00:20] 📊 Result: success',
     ].join('\n');
@@ -37,8 +38,8 @@ describe('segmentAgentComment', () => {
     assert.equal(segments.length, 1);
     assert.equal(segments[0].type, 'log');
     if (segments[0].type === 'log') {
-      assert.equal(segments[0].entries.length, 4);
-      assert.equal(segments[0].entries[1].text, 'Updated progress');
+      assert.equal(segments[0].entries.length, 3);
+      assert.equal(segments[0].entries[1].text, 'Reading file: app/App.tsx');
     }
   });
 

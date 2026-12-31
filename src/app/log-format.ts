@@ -101,9 +101,6 @@ function formatToolResultBody(body: string, isError: boolean): { icon: string; t
 
 function formatBulletBody(body: string): { icon: string; text: string } {
   const normalized = body.trim();
-  if (/^step_update$/i.test(normalized)) {
-    return { icon: '📋', text: 'Updated progress' };
-  }
 
   const colonIdx = normalized.indexOf(':');
   if (colonIdx > 0) {
@@ -152,10 +149,18 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
     return { timestamp, icon: '💭', text: body.slice(3).trim(), raw: rawLine, kind: 'thinking' };
   }
   if (body.startsWith('📋 ')) {
-    return { timestamp, icon: '📋', text: body.slice(3).trim(), raw: rawLine, kind: 'progress' };
+    const text = body.slice(3).trim();
+    if (/^updated progress$/i.test(text)) {
+      return null;
+    }
+    return { timestamp, icon: '📋', text, raw: rawLine, kind: 'progress' };
   }
   if (body.startsWith('• ')) {
-    const formatted = formatBulletBody(body.slice(2).trim());
+    const inner = body.slice(2).trim();
+    if (/^step_update$/i.test(inner)) {
+      return null;
+    }
+    const formatted = formatBulletBody(inner);
     return { timestamp, ...formatted, raw: rawLine, kind: 'progress' };
   }
   if (body.startsWith('📊 ')) {
