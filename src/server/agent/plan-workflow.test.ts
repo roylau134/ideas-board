@@ -458,4 +458,82 @@ for (const ev of events) {
     assert.doesNotMatch(content, /Session started/);
     assert.doesNotMatch(content, /• Init|• Result/);
   });
+
+  it('keeps cards in plan_review (not in_progress) while drafting a plan and when stopped', async () => {
+    const slowPlanStubPath = path.join(tempDir, 'slow-plan-stub.mjs');
+    fs.writeFileSync(
+      slowPlanStubPath,
+      `setTimeout(() => {
+  console.log('PLAN_START');
+  console.log('1. Slow drafted plan');
+  console.log('PLAN_END');
+}, 5000);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${slowPlanStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Draft plan stays out of in_progress',
+        description: 'Verify plan mode runs in plan_review instead of in_progress',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    // Trigger Draft Plan directly via POST /api/cards/:id/plan
+    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, { method: 'POST' });
+    assert.equal(planRes.status, 202);
+    const planBody = (await planRes.json()) as { ok: boolean; card: Card };
+    assert.equal(planBody.ok, true);
+    assert.equal(planBody.card.column, 'plan_review');
+    assert.equal(planBody.card.agentStatus, 'running');
+
+    // Stop the planning run and confirm it stays in plan_review (never in_progress)
+    const stopRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, { method: 'POST' });
+    assert.equal(stopRes.status, 200);
+    const stoppedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.agentStatus === 'idle',
+    );
+    assert.equal(stoppedCard.column, 'plan_review');
+
+    // Also verify POST /api/cards/:id/run with requirePlanApproval=true runs in plan_review
+    const createRes2 = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Run with Plan First stays out of in_progress',
+        description: 'Verify run in plan mode runs in plan_review',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes2.status, 201);
+    const created2 = (await createRes2.json()) as Card;
+
+    const runRes2 = await fetch(`${baseUrl}/api/cards/${created2.id}/run`, { method: 'POST' });
+    assert.equal(runRes2.status, 202);
+    const runBody2 = (await runRes2.json()) as { ok: boolean; card: Card };
+    assert.equal(runBody2.card.column, 'plan_review');
+    assert.equal(runBody2.card.agentStatus, 'running');
+
+    await fetch(`${baseUrl}/api/cards/${created2.id}/stop`, { method: 'POST' });
+    await waitForCard(baseUrl, created2.id, (c) => c.agentStatus === 'idle');
+  });
 });

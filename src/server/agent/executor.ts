@@ -195,7 +195,7 @@ export async function runAgentForCard(
   });
 
   store.updateCard(cardId, {
-    column: 'in_progress',
+    column: mode === 'plan' ? 'plan_review' : 'in_progress',
     agentStatus: 'running',
     creditError: undefined,
     agentProgress: tracker.getSnapshot(),

@@ -94,7 +94,9 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       store.addComment(
         cardId,
         'agent',
-        `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
+        mode === 'plan'
+          ? `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **Plan Review**.`
+          : `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
       );
     } else if (mode === 'plan') {
       const planSource =
@@ -123,7 +125,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       store.addComment(
         cardId,
         'agent',
-        `📋 Implementation plan ready (exit 0) in ${elapsedLabel}. Moved to **Plan Review** — review the plan and click **Approve & Implement** when ready.`,
+        `📋 Implementation plan ready (exit 0) in ${elapsedLabel}. Ready in **Plan Review** — review the plan and click **Approve & Implement** when ready.`,
       );
     } else {
       tracker.finalize('completed', `Finished cleanly in ${elapsedLabel}`, finishedDate);
