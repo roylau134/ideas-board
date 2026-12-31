@@ -60,13 +60,21 @@ export function BoardCard({
       ? getAgentProgressSummary(card.agentProgress, card.agentStatus, nowMs)
       : null;
 
+  const isConflictCard = cardHasConflict && !isResolvingConflict(card);
+  const isCancelledCard = card.column === 'cancelled';
+  const cardBackground = isConflictCard
+    ? 'criticalLight'
+    : isCancelledCard
+      ? 'neutralSoft'
+      : 'surface';
+
   return (
     <Box
-      background="surface"
+      background={cardBackground}
       borderRadius="large"
       boxShadow="borderNeutralLight"
       padding="small"
-      className={`card ${cardHasConflict && !isResolvingConflict(card) ? 'card-conflict' : ''} ${card.column === 'cancelled' ? 'card-cancelled' : ''}`}
+      className={`card ${isConflictCard ? 'card-conflict' : ''} ${isCancelledCard ? 'card-cancelled' : ''}`}
       draggable
       onDragStart={onDragStart}
       onClick={onSelect}

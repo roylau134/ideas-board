@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BraidProvider } from 'braid-design-system';
 import seekJobs from 'braid-design-system/themes/seekJobs';
-import './index.css';
+import './styles';
 import App from './App';
 
 createRoot(document.getElementById('root')!).render(

@@ -66,6 +66,32 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
               createdAt: now,
               updatedAt: now,
             },
+            {
+              id: 'braid-card-3',
+              title: 'Resolve conflict with Braid critical tone',
+              description: 'Conflict card should use light Braid critical tokens.',
+              column: 'pr_review',
+              prUrl: 'https://github.com/acme/ideas-board/pull/43',
+              prStatus: {
+                state: 'open',
+                mergeable: 'conflicting',
+                checkedAt: now,
+              },
+              comments: [],
+              agentStatus: 'idle',
+              createdAt: now,
+              updatedAt: now,
+            },
+            {
+              id: 'braid-card-4',
+              title: 'Cancelled card with Braid neutral tone',
+              description: 'Cancelled card should remain readable on light theme.',
+              column: 'cancelled',
+              comments: [],
+              agentStatus: 'idle',
+              createdAt: now,
+              updatedAt: now,
+            },
           ],
         },
         null,
@@ -107,9 +133,33 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     // Board columns and cards render with Braid seekJobs light theme background
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bodyBg).toBe('rgb(255, 255, 255)');
-    await expect(
-      page.locator('.card', { hasText: 'Migrate header & banners to Braid' }),
-    ).toBeVisible();
+
+    const normalCard = page.locator('.card', { hasText: 'Migrate header & banners to Braid' });
+    await expect(normalCard).toBeVisible();
+    const normalCardBg = await normalCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(normalCardBg).toBe('rgb(255, 255, 255)');
+
+    // Conflict and cancelled cards use light Braid tones (no dark-slate leftovers)
+    const conflictCard = page.locator('.card-conflict', {
+      hasText: 'Resolve conflict with Braid critical tone',
+    });
+    await expect(conflictCard).toBeVisible();
+    const conflictBg = await conflictCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(conflictBg).not.toBe('rgb(255, 255, 255)');
+    expect(conflictBg).not.toContain('30, 41, 59');
+
+    const cancelledCard = page.locator('.card-cancelled', {
+      hasText: 'Cancelled card with Braid neutral tone',
+    });
+    await expect(cancelledCard).toBeVisible();
+    const cancelledBg = await cancelledCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(cancelledBg).not.toContain('30, 41, 59');
+
+    // Card key badge uses high-contrast Braid foreground color (not legacy #cbd5e1)
+    const keyBadge = normalCard.locator('.card-key-badge');
+    await expect(keyBadge).toBeVisible();
+    const keyBadgeColor = await keyBadge.evaluate((el) => getComputedStyle(el).color);
+    expect(keyBadgeColor).not.toBe('rgb(203, 213, 225)');
 
     if (screenshotDir) {
       await page.screenshot({ path: path.join(screenshotDir, 'board-overview.png') });
@@ -119,6 +169,8 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await page.getByRole('button', { name: 'New Card' }).click();
     const newCardModal = page.locator('.modal');
     await expect(newCardModal).toBeVisible();
+    const modalBg = await newCardModal.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(modalBg).toBe('rgb(255, 255, 255)');
     await expect(newCardModal.getByLabel('Title')).toBeVisible();
     await expect(newCardModal.getByLabel('Description')).toBeVisible();
     await expect(newCardModal.getByLabel('Initial Column')).toBeVisible();
