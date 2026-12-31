@@ -230,11 +230,10 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Triage: New card (default)
     Triage --> TODO: Auto-promote timer / manual move
-    TODO --> PlanReview: Draft Plan / requirePlanApproval
+    TODO --> PlanReview: Draft Plan / requirePlanApproval (runs in Plan Review)
+    PlanReview --> PlanReview: Revise Plan (stays in Plan Review)
     PlanReview --> InProgress: Approve & Implement (with edited Markdown/Mermaid/screenshots)
-    TODO --> InProgress: Auto-pickup or Run Agent Now
-    InProgress --> PlanReview: Plan mode exits 0 (when requirePlanApproval or Draft Plan)
-    PlanReview --> InProgress: Approve & Implement (or Revise Plan)
+    TODO --> InProgress: Auto-pickup or Run Agent Now (when Plan First is off)
     InProgress --> PRReview: Agent exits 0 (PR ready)
     PRReview --> RequestAIUpdate: Needs follow-up changes
     RequestAIUpdate --> InProgress: Auto-pickup / Run Agent Now
