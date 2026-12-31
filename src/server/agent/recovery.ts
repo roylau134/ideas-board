@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Card } from '../../shared/types.js';
 import { AgentProgressTracker } from '../agent-progress/tracker.js';
+import { extractReferencePrs } from '../pr-sync/parsers.js';
 import { store } from '../store.js';
 import {
   cleanupOrphanedRunDirs,
@@ -70,6 +71,7 @@ export function recoverAgentsOnStartup(options?: {
             initialPrompt: spec.initialPrompt ?? card.agentProgress?.initialPrompt,
             initialLog: spec.initialLog,
             initialActivity: spec.initialActivity,
+            ignoredPrUrls: extractReferencePrs(card),
             now: new Date(spec.startedAt),
           });
 

@@ -9,6 +9,7 @@ import {
 } from '../../shared/types.js';
 import { buildAgentInvocation } from '../agent-progress/invocation.js';
 import { AgentProgressTracker } from '../agent-progress/tracker.js';
+import { extractReferencePrs } from '../pr-sync/parsers.js';
 import { store } from '../store.js';
 import {
   buildPrompt,
@@ -189,6 +190,7 @@ export async function runAgentForCard(
     initialPrompt: prompt,
     initialLog,
     initialActivity,
+    ignoredPrUrls: extractReferencePrs(card),
     now: new Date(startedAtMs),
   });
 

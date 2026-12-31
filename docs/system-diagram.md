@@ -37,7 +37,7 @@ flowchart TD
     end
 
     subgraph Shared["Shared Domain, Credit & Progress Helpers (src/shared/)"]
-        Types["src/shared/types.ts\nBoardState, Card, ColumnId, AgentStatus (incl. out_of_credit),\nCreditErrorInfo, RunMode, isTerminalColumn(),\nDEFAULT_MAX_CONCURRENT_CARDS, normalizeMaxConcurrentCards(),\nSyncStatus, AgentProgress, LocalModelsState"]
+        Types["src/shared/types.ts\nBoardState, Card, ColumnId, AgentStatus (incl. out_of_credit),\nCreditErrorInfo, RunMode, isTerminalColumn(), isPreImplementationColumn(),\nDEFAULT_MAX_CONCURRENT_CARDS, normalizeMaxConcurrentCards(),\nSyncStatus, AgentProgress, LocalModelsState"]
         ProgressHelper["src/shared/progress.ts\ngetAgentProgressSummary(), getAgentProgressHealth(),\nformatDuration(), formatBytes()"]
         CreditHelper["src/shared/credit-error.ts\ndetectOutOfCredit(), getCardCreditError(),\nisCardOutOfCredit(), getCardAction()"]
         PlanHelper["src/shared/plan.ts\nextractPlanFromOutput(), isCardAwaitingPlanApproval(),\ncanDraftPlanForCard()"]
@@ -77,7 +77,7 @@ flowchart TD
         AgentProgress -->|agentProgress + rolling logs + detected PR_URL| Store
         Store -->|state updates| HTTP
         PrSync -->|sync status events| HTTP
-        PrSync -->|auto-move merged->Done, closed->Triage, skip Done & Cancelled, persist prStatus| Store
+        PrSync -->|auto-move merged->Done, closed->Triage, skip Done/Cancelled & pre-impl (Triage/TODO/Plan Review), exclude reference PRs, persist prStatus| Store
         PrSync -->|stop agent on merge| Agent
     end
 
@@ -334,7 +334,7 @@ sequenceDiagram
 
     Tracker->>Engine: runSyncMergedPrs()
     Engine->>Git: Detect default owner/repo from origin remote
-    Engine->>Store: Resolve prUrl (card.prUrl, PR_URL:, agent URL, PR #N) & branch hints
+    Engine->>Store: Skip terminal & pre-impl columns; resolve prUrl (excluding reference PRs from description/user comments) & branch hints
     Engine->>GH: gh pr list --repo owner/repo --state all --json ... (+ gh pr view for older PRs or unknown mergeability)
     alt gh error with matching local repo
         Engine->>Git: git log fallback for merged PR numbers (#N / Merge pull request #N)

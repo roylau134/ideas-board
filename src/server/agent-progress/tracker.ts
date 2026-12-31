@@ -1,6 +1,9 @@
 import { getAgentProgressSummary } from '../../shared/progress.js';
 import type { AgentProgress, AgentTaskMode } from '../../shared/types.js';
-import { extractExplicitPrUrl, parseGithubPrUrl } from '../pr-sync/parsers.js';
+import {
+  extractAllGithubPrUrls,
+  extractExplicitPrUrl,
+} from '../pr-sync/parsers.js';
 import { formatClock, parseProgressLine } from './parser.js';
 
 const MAX_LOG_LENGTH = 8000;
@@ -21,6 +24,7 @@ export interface AgentProgressTrackerOptions {
   initialPrompt?: string;
   initialLog: string;
   initialActivity?: string;
+  ignoredPrUrls?: Iterable<string>;
   now?: Date;
 }
 
@@ -36,11 +40,15 @@ export class AgentProgressTracker {
   private parsedOutputTail = '';
   private detectedExplicitPrUrl?: string;
   private detectedAnyPrUrl?: string;
+  private ignoredPrUrls: Set<string>;
   private headlessPermissionDenied = false;
 
   constructor(options: AgentProgressTrackerOptions) {
     const startIso = (options.now ?? new Date()).toISOString();
     const initialActivity = options.initialActivity ?? 'Starting agent process...';
+    this.ignoredPrUrls = new Set(
+      Array.from(options.ignoredPrUrls ?? [], (url) => url.trim().toLowerCase()).filter(Boolean),
+    );
     this.progress = {
       pid: options.pid,
       runId: options.runId,
@@ -82,9 +90,12 @@ export class AgentProgressTracker {
       this.detectedExplicitPrUrl = explicit;
       this.detectedAnyPrUrl = explicit;
     } else {
-      const bare = parseGithubPrUrl(scanWindow)?.canonicalUrl;
-      if (bare) {
-        this.detectedAnyPrUrl = bare;
+      const bareUrls = extractAllGithubPrUrls(scanWindow);
+      for (let i = bareUrls.length - 1; i >= 0; i--) {
+        if (!this.ignoredPrUrls.has(bareUrls[i].toLowerCase())) {
+          this.detectedAnyPrUrl = bareUrls[i];
+          break;
+        }
       }
     }
     this.scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
