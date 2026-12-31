@@ -126,6 +126,57 @@ export async function approveCardPlanApi(
   };
 }
 
+export async function updateCardPlanApi(
+  cardId: string,
+  content: string,
+): Promise<{ ok: boolean; error?: string; card?: Card }> {
+  const res = await fetch(`/api/cards/${cardId}/plan`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    card?: Card;
+  };
+  return {
+    ok: res.ok,
+    card: data.card,
+    error: res.ok ? undefined : data.error ?? `Failed to save plan (${res.status}).`,
+  };
+}
+
+export async function uploadCardAttachmentApi(
+  cardId: string,
+  file: File,
+): Promise<{ ok: boolean; url?: string; markdown?: string; error?: string }> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+
+  const res = await fetch(`/api/cards/${cardId}/attachments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: file.name || 'screenshot.png', dataUrl }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    url?: string;
+    markdown?: string;
+    error?: string;
+  };
+  return {
+    ok: res.ok,
+    url: data.url,
+    markdown: data.markdown,
+    error: res.ok ? undefined : data.error ?? `Failed to upload screenshot (${res.status}).`,
+  };
+}
+
 export async function updateConfigApi(
   patch: Partial<RepoConfig>,
 ): Promise<{ ok: true; config: RepoConfig } | { ok: false; error: string }> {

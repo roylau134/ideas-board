@@ -117,6 +117,7 @@ export interface CardPlan {
   content: string;
   status: PlanStatus;
   generatedAt: string;
+  updatedAt?: string;
   approvedAt?: string;
 }
 

@@ -104,6 +104,40 @@ export async function handleAgentActionRoutes(
     });
   }
 
+  if (planMatch && req.method === 'PUT') {
+    const id = planMatch[1];
+    const existing = store.getCard(id);
+    if (!existing) {
+      sendJson(res, 404, { error: 'Card not found' });
+      return true;
+    }
+    if (existing.column === 'cancelled') {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Cannot edit plan on a cancelled card. Move it out of Cancelled first.',
+        card: existing,
+      });
+      return true;
+    }
+    const body = await readBody(req);
+    if (typeof body.content !== 'string') {
+      sendJson(res, 400, { error: 'content must be a string' });
+      return true;
+    }
+    const nowIso = new Date().toISOString();
+    const updated = store.updateCard(id, {
+      plan: {
+        content: body.content,
+        status: existing.plan?.status ?? 'awaiting_approval',
+        generatedAt: existing.plan?.generatedAt ?? nowIso,
+        updatedAt: nowIso,
+        ...(existing.plan?.approvedAt ? { approvedAt: existing.plan.approvedAt } : {}),
+      },
+    });
+    sendJson(res, 200, { ok: true, card: updated });
+    return true;
+  }
+
   const approvePlanMatch = pathname.match(/^\/api\/cards\/([^/]+)\/approve-plan$/);
   if (approvePlanMatch && req.method === 'POST') {
     const id = approvePlanMatch[1];

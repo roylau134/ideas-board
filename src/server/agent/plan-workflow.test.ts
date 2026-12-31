@@ -119,7 +119,65 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     assert.match(plannedCard.plan?.content ?? '', /Update shared types/);
     assert.equal(plannedCard.prUrl, undefined);
 
-    // Approve plan -> implements with approved plan in prompt -> moves to pr_review
+    // Upload a screenshot attachment for the card and verify it is served back
+    const pngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const uploadRes = await fetch(`${baseUrl}/api/cards/${created.id}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: 'mockup.png',
+        dataUrl: `data:image/png;base64,${pngBase64}`,
+      }),
+    });
+    assert.equal(uploadRes.status, 201);
+    const uploaded = (await uploadRes.json()) as {
+      ok: boolean;
+      url: string;
+      markdown: string;
+    };
+    assert.equal(uploaded.ok, true);
+    assert.match(uploaded.url, /^\/api\/attachments\//);
+    assert.match(uploaded.markdown, /^!\[mockup\]\(\/api\/attachments\//);
+
+    const imgRes = await fetch(`${baseUrl}${uploaded.url}`);
+    assert.equal(imgRes.status, 200);
+    assert.equal(imgRes.headers.get('content-type'), 'image/png');
+
+    // Reject unsupported image MIME type
+    const badUpload = await fetch(`${baseUrl}/api/cards/${created.id}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filename: 'bad.svg',
+        dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      }),
+    });
+    assert.equal(badUpload.status, 400);
+
+    // Edit the plan markdown directly (including mermaid diagram + uploaded screenshot)
+    const editedPlan = [
+      '## Edited Plan',
+      '- Update shared types',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  TODO --> PlanReview --> InProgress',
+      '```',
+      '',
+      uploaded.markdown,
+    ].join('\n');
+    const editRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: editedPlan }),
+    });
+    assert.equal(editRes.status, 200);
+    const editedPayload = (await editRes.json()) as { ok: boolean; card: Card };
+    assert.equal(editedPayload.ok, true);
+    assert.equal(editedPayload.card.plan?.content, editedPlan);
+
+    // Approve plan -> implements with edited approved plan in prompt -> moves to pr_review
     const approveRes = await fetch(`${baseUrl}/api/cards/${created.id}/approve-plan`, {
       method: 'POST',
     });
@@ -142,10 +200,11 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
       .map((line) => (JSON.parse(line) as { prompt: string }).prompt);
     assert.equal(prompts.length, 2);
     assert.match(prompts[0], /do NOT modify any files/i);
+    assert.match(prompts[0], /mermaid/i);
     assert.match(prompts[1], /Approved Implementation Plan:/);
-    assert.match(prompts[1], /Update shared types/);
+    assert.match(prompts[1], /## Edited Plan/);
 
-    // Cancelled cards reject /plan and /approve-plan with 400
+    // Cancelled cards reject /plan (POST & PUT) and /approve-plan with 400
     const cancelledRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -157,6 +216,13 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
       method: 'POST',
     });
     assert.equal(planCancelled.status, 400);
+
+    const editCancelled = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'nope' }),
+    });
+    assert.equal(editCancelled.status, 400);
 
     const approveCancelled = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/approve-plan`, {
       method: 'POST',

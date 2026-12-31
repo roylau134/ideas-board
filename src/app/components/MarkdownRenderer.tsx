@@ -1,0 +1,129 @@
+import { Fragment } from 'react';
+import { parseInlineMarkdown, parseMarkdownBlocks } from '../markdown';
+import { MermaidDiagram } from './MermaidDiagram';
+
+interface MarkdownRendererProps {
+  content: string;
+  className?: string;
+}
+
+function renderInline(text: string) {
+  const tokens = parseInlineMarkdown(text);
+  return tokens.map((token, idx) => {
+    switch (token.type) {
+      case 'text':
+        return <Fragment key={idx}>{token.text}</Fragment>;
+      case 'strong':
+        return <strong key={idx}>{token.text}</strong>;
+      case 'em':
+        return <em key={idx}>{token.text}</em>;
+      case 'strike':
+        return <del key={idx}>{token.text}</del>;
+      case 'code':
+        return (
+          <code key={idx} className="md-inline-code">
+            {token.code}
+          </code>
+        );
+      case 'link':
+        return (
+          <a key={idx} href={token.href} target="_blank" rel="noreferrer" className="md-link">
+            {token.text}
+          </a>
+        );
+      case 'image':
+        return (
+          <a
+            key={idx}
+            href={token.src}
+            target="_blank"
+            rel="noreferrer"
+            className="md-image-link"
+            title={token.alt || 'Open screenshot in new tab'}
+          >
+            <img src={token.src} alt={token.alt || 'Screenshot'} className="md-image" />
+          </a>
+        );
+    }
+  });
+}
+
+export function MarkdownRenderer({ content, className }: MarkdownRendererProps) {
+  const blocks = parseMarkdownBlocks(content);
+
+  return (
+    <div className={className ? `md-body ${className}` : 'md-body'}>
+      {blocks.map((block, idx) => {
+        switch (block.type) {
+          case 'heading': {
+            const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4';
+            return (
+              <Tag key={idx} className={`md-h${block.level}`}>
+                {renderInline(block.text)}
+              </Tag>
+            );
+          }
+          case 'paragraph':
+            return (
+              <p key={idx} className="md-p">
+                {renderInline(block.text)}
+              </p>
+            );
+          case 'code':
+            return (
+              <pre key={idx} className="md-code-block" data-lang={block.lang || undefined}>
+                <code>{block.code}</code>
+              </pre>
+            );
+          case 'mermaid':
+            return <MermaidDiagram key={idx} code={block.code} />;
+          case 'list':
+            return block.ordered ? (
+              <ol key={idx} className="md-list md-ol">
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx}>{renderInline(item)}</li>
+                ))}
+              </ol>
+            ) : (
+              <ul key={idx} className="md-list md-ul">
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx}>{renderInline(item)}</li>
+                ))}
+              </ul>
+            );
+          case 'blockquote':
+            return (
+              <blockquote key={idx} className="md-blockquote">
+                {renderInline(block.text)}
+              </blockquote>
+            );
+          case 'table':
+            return (
+              <div key={idx} className="md-table-wrap">
+                <table className="md-table">
+                  <thead>
+                    <tr>
+                      {block.headers.map((header, hIdx) => (
+                        <th key={hIdx}>{renderInline(header)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {block.rows.map((row, rIdx) => (
+                      <tr key={rIdx}>
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx}>{renderInline(cell)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          case 'hr':
+            return <hr key={idx} className="md-hr" />;
+        }
+      })}
+    </div>
+  );
+}

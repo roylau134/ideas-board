@@ -56,7 +56,7 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   if (runMode === 'continue') {
     switch (mode) {
       case 'plan':
-        return 'Instruction: The previous planning run stopped because it ran out of credit/quota. Do NOT modify any code, commit changes, or open a PR yet. Finish drafting a clear, structured implementation plan (summary, files to change, step-by-step approach, and testing strategy) wrapped between `PLAN_START` and `PLAN_END` lines, then stop so the user can review and approve the plan.';
+        return 'Instruction: The previous planning run stopped because it ran out of credit/quota. Do NOT modify any code, commit changes, or open a PR yet. Finish drafting a clear, structured Markdown implementation plan (summary, files to change, step-by-step approach, a `mermaid` system flow diagram when helpful, optional screenshot/image references, and testing strategy) wrapped between `PLAN_START` and `PLAN_END` lines, then stop so the user can review, edit, and approve the plan.';
       case 'resolve_conflict':
         return 'Instruction: The previous conflict-resolution run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue resolving the merge conflicts from where the previous run stopped without redoing completed work. Run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
       case 'continue':
@@ -69,7 +69,7 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   }
   switch (mode) {
     case 'plan':
-      return 'Instruction: Inspect the repository and analyze this task, but do NOT modify any files, create branches, commit changes, or open a PR yet. Draft a clear, structured implementation plan covering: (1) approach & design decisions, (2) files to add/modify, (3) edge cases, and (4) testing plan. Wrap the final plan between `PLAN_START` and `PLAN_END` on their own lines, then stop so the user can review and approve it before any code changes.';
+      return 'Instruction: Inspect the repository and analyze this task, but do NOT modify any files, create branches, commit changes, or open a PR yet. Draft a clear, structured implementation plan in Markdown covering: (1) approach & design decisions, (2) a `mermaid` fenced code block illustrating the system flow or architecture when helpful, (3) files to add/modify, (4) edge cases & any relevant screenshot/image links (`![caption](url)`), and (5) testing plan. Wrap the final Markdown plan between `PLAN_START` and `PLAN_END` on their own lines, then stop so the user can review, edit, and approve it before any code changes.';
     case 'resolve_conflict':
       return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
     case 'continue':

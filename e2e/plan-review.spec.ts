@@ -26,7 +26,19 @@ test.describe('Plan Review workflow (Playwright E2E)', () => {
 const prompt = args[args.length - 1] ?? '';
 if (prompt.includes('do NOT modify any files')) {
   console.log('PLAN_START');
-  console.log('1. Inspect codebase\\n2. Implement feature safely\\n3. Run full test suite');
+  console.log([
+    '## Approach',
+    '1. Inspect codebase',
+    '2. **Implement feature safely** with \`CardPlanSection\`',
+    '3. Run full test suite',
+    '',
+    '## System Flow',
+    '\`\`\`mermaid',
+    'flowchart LR',
+    '  TODO --> PlanReview[Plan Review]',
+    '  PlanReview --> InProgress[In Progress]',
+    '\`\`\`',
+  ].join('\\n'));
   console.log('PLAN_END');
 } else {
   console.log('Implementing approved plan...');
@@ -85,11 +97,42 @@ if (prompt.includes('do NOT modify any files')) {
     await page.locator('.card', { hasText: 'Plan-first feature' }).click();
     await page.getByRole('button', { name: /Run Agent Now/i }).click();
 
-    // Wait for Plan Review section with Awaiting Approval badge and plan content
+    // Wait for Plan Review section with Awaiting Approval badge, formatted Markdown, and Mermaid SVG
     await expect(page.locator('.plan-status-badge')).toHaveText('Awaiting Approval', {
       timeout: 10_000,
     });
-    await expect(page.locator('.plan-content')).toContainText('Implement feature safely');
+    await expect(page.locator('.plan-content h2', { hasText: 'Approach' })).toBeVisible();
+    await expect(page.locator('.plan-content strong', { hasText: 'Implement feature safely' })).toBeVisible();
+    await expect(page.locator('.plan-content .md-mermaid-diagram svg')).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Edit plan Markdown, attach a PNG screenshot, preview, and save
+    await page.getByRole('button', { name: /^Edit$/i }).click();
+    const editor = page.getByLabel('Implementation plan markdown');
+    await expect(editor).toBeVisible();
+    await editor.fill(
+      (await editor.inputValue()) + '\n\n### User Note\n- Verified flow diagram',
+    );
+
+    const pngBuffer = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await page.locator('input.plan-file-input').setInputFiles({
+      name: 'wireframe.png',
+      mimeType: 'image/png',
+      buffer: pngBuffer,
+    });
+    await expect(editor).toHaveValue(/!\[wireframe\]\(\/api\/attachments\//, { timeout: 5_000 });
+
+    await page.getByRole('tab', { name: /Preview/i }).click();
+    await expect(page.locator('.plan-content h3', { hasText: 'User Note' })).toBeVisible();
+    await expect(page.locator('.plan-content img.md-image')).toBeVisible();
+
+    await page.getByRole('button', { name: /Save Plan/i }).click();
+    await expect(page.locator('.plan-content h3', { hasText: 'User Note' })).toBeVisible();
+    await expect(page.locator('.plan-content img.md-image')).toBeVisible();
 
     // Close modal and verify card is in Plan Review column with Plan ready badge
     await page.getByRole('button', { name: 'Close card modal' }).click();
