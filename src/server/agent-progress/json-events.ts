@@ -1,4 +1,9 @@
 import {
+  isNoisyProtocolEvent,
+  parseFallbackJsonEvent,
+  parseStepUpdateEvent,
+} from './humanize.js';
+import {
   summarizeToolTarget,
   truncateSingleLine,
   type ParsedProgressEvent,
@@ -355,24 +360,15 @@ export function parseJsonEvent(
   }
 
   const eventLabel = type ?? (typeof obj.event === 'string' ? obj.event : undefined);
-  const msg =
-    (typeof obj.message === 'string' && obj.message) ||
-    (typeof obj.text === 'string' && obj.text) ||
-    (typeof obj.status === 'string' && obj.status) ||
-    '';
-  if (eventLabel || msg) {
-    const label =
-      eventLabel && msg
-        ? `${eventLabel}: ${truncateSingleLine(msg, 90)}`
-        : truncateSingleLine(eventLabel || msg, 90);
-    return {
-      phase: 'running',
-      activity: label,
-      step: `[${ts}] • ${label}`,
-      logText: `[${ts}] • ${label}\n`,
-      isStructured: true,
-    };
+
+  if (isNoisyProtocolEvent(eventLabel, obj)) {
+    return null;
   }
 
-  return null;
+  const stepUpdate = parseStepUpdateEvent(eventLabel, obj, ts);
+  if (stepUpdate) {
+    return stepUpdate;
+  }
+
+  return parseFallbackJsonEvent(eventLabel, obj, ts);
 }

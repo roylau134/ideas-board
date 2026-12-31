@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { Activity } from 'lucide-react';
 import { formatBytes, type AgentProgressSummary } from '../../shared/progress';
 import type { AgentProgress, Card } from '../../shared/types';
+import { formatReadableActivity, formatReadableLogLine } from '../log-format';
 import { getAgentTaskModeLabel } from '../resolve-conflict';
 
 interface AgentProgressPanelProps {
@@ -55,7 +56,7 @@ export function AgentProgressPanel({
           )}
           <span className="progress-tag">{summary.phaseLabel}</span>
           {progress.streamFormat === 'stream-json' && (
-            <span className="progress-tag">stream-json</span>
+            <span className="progress-tag">Live stream</span>
           )}
           {progress.reattachedAt && (
             <span
@@ -92,16 +93,26 @@ export function AgentProgressPanel({
       </div>
 
       <div className="progress-current" title={progress.currentActivity}>
-        {progress.currentActivity}
+        {formatReadableActivity(progress.currentActivity)}
       </div>
 
       {progress.recentSteps.length > 0 && (
         <div className="progress-steps" ref={stepsRef}>
-          {progress.recentSteps.map((step, idx) => (
-            <div key={`${idx}-${step}`} className="progress-step">
-              {step}
-            </div>
-          ))}
+          {progress.recentSteps.map((step, idx) => {
+            const entry = formatReadableLogLine(step);
+            if (!entry) return null;
+            return (
+              <div
+                key={`${idx}-${step}`}
+                className={`progress-step progress-step-${entry.kind}`}
+                title={entry.raw}
+              >
+                {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
+                {entry.icon && <span className="log-icon">{entry.icon}</span>}
+                <span className="log-text">{entry.text}</span>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -237,6 +237,48 @@ describe('stream-json and plain-text progress parser', () => {
     assert.equal(errLine?.isStructured, false);
     assert.match(errLine?.step ?? '', /⚠️ Warning: slow network/);
   });
+
+  it('formats step_update events into human-readable progress and skips noisy protocol events', () => {
+    const withSteps = parseProgressLine(
+      JSON.stringify({
+        type: 'step_update',
+        steps: [
+          { title: 'Inspect codebase', status: 'done' },
+          { title: 'Run unit tests', status: 'in_progress' },
+          { title: 'Open PR', status: 'pending' },
+        ],
+      }),
+      'stdout',
+      fixedDate,
+    );
+    assert.equal(withSteps?.phase, 'running');
+    assert.equal(withSteps?.activity, 'Working on: Run unit tests (1/3 done)');
+    assert.match(withSteps?.step ?? '', /📋 Working on: Run unit tests \(1\/3 done\)/);
+
+    const emptyStepUpdate = parseProgressLine(
+      JSON.stringify({ type: 'step_update' }),
+      'stdout',
+      fixedDate,
+    );
+    assert.equal(emptyStepUpdate?.activity, 'Updated progress');
+    assert.doesNotMatch(emptyStepUpdate?.logText ?? '', /step_update/);
+
+    const unknownSnake = parseProgressLine(
+      JSON.stringify({ type: 'branch_sync_started', detail: 'origin/main' }),
+      'stdout',
+      fixedDate,
+    );
+    assert.equal(unknownSnake?.activity, 'Branch sync started: origin/main');
+
+    assert.equal(
+      parseProgressLine(JSON.stringify({ type: 'content_block_stop' }), 'stdout', fixedDate),
+      null,
+    );
+    assert.equal(
+      parseProgressLine(JSON.stringify({ type: 'ping' }), 'stdout', fixedDate),
+      null,
+    );
+  });
 });
 
 describe('AgentProgressTracker', () => {
