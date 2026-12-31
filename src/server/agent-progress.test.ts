@@ -365,4 +365,26 @@ describe('AgentProgressTracker', () => {
     assert.match(steps[0], /Step 6/);
     assert.match(steps[9], /Step 15/);
   });
+
+  it('preserves initialPrompt in snapshot when provided', () => {
+    const tracker = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'agy -p',
+      streamFormat: 'stream-json',
+      initialPrompt: 'Task Title: Demo\nTask Description:\nBuild feature X',
+      initialLog: 'start\n',
+    });
+    assert.equal(
+      tracker.getSnapshot().initialPrompt,
+      'Task Title: Demo\nTask Description:\nBuild feature X',
+    );
+
+    const withoutPrompt = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'agy -p',
+      streamFormat: 'text',
+      initialLog: 'start\n',
+    });
+    assert.equal(withoutPrompt.getSnapshot().initialPrompt, undefined);
+  });
 });

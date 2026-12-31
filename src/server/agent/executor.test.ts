@@ -204,6 +204,9 @@ describe('card progress tracking and heartbeats', () => {
     assert.ok(updated.agentProgress.outputBytes > 0);
     assert.ok(typeof updated.agentProgress.pid === 'number');
     assert.ok(updated.agentProgress.finishedAt);
+    assert.ok(updated.agentProgress.initialPrompt);
+    assert.match(updated.agentProgress.initialPrompt, /Task Title: Test card/);
+    assert.match(updated.agentProgress.initialPrompt, /Task Description:/);
     assert.ok(
       updated.agentProgress.recentSteps.some((s) => s.includes('run_command: npm test')),
       `expected tool step in ${JSON.stringify(updated.agentProgress.recentSteps)}`,
