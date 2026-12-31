@@ -76,6 +76,7 @@ const timer = setInterval(() => {
         autoPickDelaySec: 60,
         autoPickupPaused: true,
         maxConcurrentCards: 2,
+        requirePlanApproval: false,
       }),
     });
 

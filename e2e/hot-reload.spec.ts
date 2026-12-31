@@ -152,6 +152,7 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
         agentCommand: `node ${mockAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 
@@ -183,7 +184,7 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
 
     // Confirm live progress before server reload.
     await expect(modal.locator('.modal-header .status-pill')).toHaveText('Running');
-    await expect(modal.locator('.progress-panel')).toContainText('src/server/server.ts');
+    await expect(modal.locator('.progress-panel')).toContainText('server/server.ts');
     await expect(inProgressCol.locator('.card', { hasText: 'Hot Reload Live Card' })).toBeVisible();
 
     // Hot-reload the server process without refreshing the browser page.
@@ -230,6 +231,7 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
         agentCommand: `node ${longAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 

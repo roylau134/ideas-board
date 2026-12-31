@@ -60,7 +60,6 @@ if (prompt.includes('do NOT modify any files')) {
         repoPath: tempDir,
         agentCommand: `${process.execPath} ${stubCliPath}`,
         autoPickupPaused: true,
-        requirePlanApproval: false,
       }),
     });
   });
@@ -74,17 +73,39 @@ if (prompt.includes('do NOT modify any files')) {
     }
   });
 
-  test('enables plan approval in Settings, drafts plan into Plan Review, and implements upon approval', async ({
+  test('defaults to Plan First, syncs inline column toggle with Settings, drafts plan into Plan Review, and implements upon approval', async ({
     page,
   }) => {
     await page.goto(baseUrl);
 
-    // Enable Require plan approval in Settings
+    const planReviewCol = page.locator('section.column', {
+      has: page.locator('.column-title', { hasText: 'Plan Review' }),
+    });
+    const planToggleBtn = planReviewCol.locator('.column-plan-btn');
+
+    // Default state: Plan First is ON and empty-state hint explains the workflow
+    await expect(planToggleBtn).toHaveText('Plan First');
+    await expect(planToggleBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(planReviewCol.locator('.column-empty-hint')).toContainText(
+      'TODO cards will draft a plan here for your approval before implementation.',
+    );
+
+    // Toggle Plan First OFF from the column header -> updates hint and Settings checkbox
+    await planToggleBtn.click();
+    await expect(planToggleBtn).toHaveText('Manual');
+    await expect(planToggleBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(planReviewCol.locator('.column-empty-hint')).toContainText(
+      'Plan-first is off. Toggle Plan First above, drag a card here, or click Draft Plan on a card.',
+    );
+
+    // Re-enable Require plan approval in Settings -> syncs back to column header
     await page.getByRole('button', { name: /Settings/i }).click();
     const planCheckbox = page.getByLabel(/Require plan approval before implementation/i);
     await expect(planCheckbox).not.toBeChecked();
     await planCheckbox.check();
     await page.getByRole('button', { name: /Save Settings/i }).click();
+    await expect(planToggleBtn).toHaveText('Plan First');
+    await expect(planToggleBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Create a new card in TODO
     await page.getByRole('button', { name: /New Card/i }).click();
@@ -136,9 +157,6 @@ if (prompt.includes('do NOT modify any files')) {
 
     // Close modal and verify card is in Plan Review column with Plan ready badge
     await page.getByRole('button', { name: 'Close card modal' }).click();
-    const planReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'Plan Review' }),
-    });
     await expect(planReviewCol.locator('.card', { hasText: 'Plan-first feature' })).toBeVisible();
     await expect(
       planReviewCol.locator('.card', { hasText: 'Plan-first feature' }).locator('.status-pill'),
@@ -161,5 +179,47 @@ if (prompt.includes('do NOT modify any files')) {
     await expect(
       prReviewCol.locator('.card', { hasText: 'Plan-first feature' }),
     ).toContainText('PR #99');
+  });
+
+  test('renders legacy JSON-escaped plan content cleanly as formatted Markdown and Mermaid', async ({
+    page,
+  }) => {
+    // Create a card and save a legacy JSON-escaped plan (simulating pre-fix saved state)
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Legacy escaped plan card',
+        description: 'Verify escaped plan renders cleanly',
+        column: 'plan_review',
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { id: string };
+
+    const escapedPlan =
+      '\\n# Implementation Plan — Usability \\u0026 Flow\\n\\n## 1. Design\\n- Decode escaped newlines \\u0026 unicode\\n\\n```mermaid\\nflowchart LR\\n    TODO --\\u003e PlanReview[\\"Plan\\\\nReview\\"]\\n```\\n';
+    const putRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: escapedPlan }),
+    });
+    expect(putRes.status).toBe(200);
+
+    await page.goto(baseUrl);
+    await page.locator('.card', { hasText: 'Legacy escaped plan card' }).click();
+
+    await expect(
+      page.locator('.plan-content h1', { hasText: 'Implementation Plan — Usability & Flow' }),
+    ).toBeVisible();
+    await expect(page.locator('.plan-content h2', { hasText: '1. Design' })).toBeVisible();
+    await expect(
+      page.locator('.plan-content li', { hasText: 'Decode escaped newlines & unicode' }),
+    ).toBeVisible();
+    await expect(page.locator('.plan-content .md-mermaid-diagram svg')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.locator('.plan-content')).not.toContainText('\\u0026');
+    await expect(page.locator('.plan-content')).not.toContainText('\\n#');
   });
 });

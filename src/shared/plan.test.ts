@@ -4,7 +4,40 @@ import {
   canDraftPlanForCard,
   extractPlanFromOutput,
   isCardAwaitingPlanApproval,
+  normalizePlanContent,
 } from './plan.js';
+
+describe('normalizePlanContent', () => {
+  it('decodes JSON-escaped single-line plans including unicode escapes and Mermaid \\\\n labels', () => {
+    const escaped =
+      '\\n# Implementation Plan — IDEA-52: Plan Review Usability \\u0026 Plan-First Workflow\\n\\n## 1. System Flow\\n\\n```mermaid\\nflowchart TD\\n    A[\\"Start\\"] --\\u003e B{\\"Check\\\\nToggle\\"}\\n```\\n';
+    const normalized = normalizePlanContent(escaped);
+
+    assert.equal(
+      normalized,
+      [
+        '# Implementation Plan — IDEA-52: Plan Review Usability & Plan-First Workflow',
+        '',
+        '## 1. System Flow',
+        '',
+        '```mermaid',
+        'flowchart TD',
+        '    A["Start"] --> B{"Check\\nToggle"}',
+        '```',
+      ].join('\n'),
+    );
+  });
+
+  it('falls back to regex unescaping when a JSON-escaped plan has an unescaped quote', () => {
+    const malformed = '\\n## Plan \\u0026 Notes\\n- Say "hello" --\\u003e world\\n';
+    assert.equal(normalizePlanContent(malformed), '## Plan & Notes\n- Say "hello" --> world');
+  });
+
+  it('leaves normal multi-line Markdown untouched even when it mentions literal \\n', () => {
+    const markdown = '## Parsing\n- Split lines on `\\n` characters.\n- Keep `\\u0026` in code.';
+    assert.equal(normalizePlanContent(markdown), markdown);
+  });
+});
 
 describe('extractPlanFromOutput', () => {
   it('extracts content between PLAN_START and PLAN_END markers', () => {
@@ -21,6 +54,15 @@ describe('extractPlanFromOutput', () => {
     assert.equal(
       extractPlanFromOutput(raw),
       '## Implementation Plan\n1. Add Plan Review column\n2. Add approve-plan API',
+    );
+  });
+
+  it('extracts and unescapes a plan from raw stream-json NDJSON output', () => {
+    const rawJsonLine =
+      '{"type":"assistant","message":{"content":[{"type":"text","text":"PLAN_START\\n# Plan \\u0026 Design\\n\\n- Step 1 --\\u003e Step 2\\nPLAN_END"}]}}';
+    assert.equal(
+      extractPlanFromOutput(rawJsonLine),
+      '# Plan & Design\n\n- Step 1 --> Step 2',
     );
   });
 

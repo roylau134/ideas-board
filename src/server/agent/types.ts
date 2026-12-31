@@ -6,6 +6,7 @@ export interface AgentRunSpec {
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
+  initialPrompt?: string;
   cmd: string;
   args: string[];
   cwd: string;

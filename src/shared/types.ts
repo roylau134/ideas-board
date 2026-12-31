@@ -12,6 +12,10 @@ export function isTerminalColumn(column: ColumnId): boolean {
   return column === 'done' || column === 'cancelled';
 }
 
+export function isPreImplementationColumn(column: ColumnId): boolean {
+  return column === 'triage' || column === 'todo' || column === 'plan_review';
+}
+
 export interface ColumnDef {
   id: ColumnId;
   title: string;
@@ -74,6 +78,7 @@ export interface AgentProgress {
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
+  initialPrompt?: string;
   startedAt: string;
   lastActivityAt: string;
   lastHeartbeatAt: string;

@@ -24,6 +24,12 @@ export {
 } from './pr-sync/github-cli.js';
 export { syncMergedPrs } from './pr-sync/engine.js';
 export {
+  createPrConflictGuard,
+  type ConflictGuardOutcome,
+  type PrConflictGuard,
+  type PrConflictGuardOptions,
+} from './pr-sync/conflict-guard.js';
+export {
   createSyncScheduler,
   SyncStateTracker,
   syncTracker,

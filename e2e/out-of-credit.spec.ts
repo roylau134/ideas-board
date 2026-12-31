@@ -151,6 +151,7 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
         agentCommand: `node ${quotaAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 
@@ -211,6 +212,7 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
         agentCommand: `node ${continueAgent}`,
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
 

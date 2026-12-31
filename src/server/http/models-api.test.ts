@@ -133,6 +133,7 @@ describe('GET /api/models, POST /api/models/scan, and agentModel execution', () 
         agentModel: 'claude-sonnet-5-5-high',
         autoPickDelaySec: 60,
         autoPickupPaused: true,
+        requirePlanApproval: false,
       }),
     });
     assert.equal(cfgRes.status, 200);

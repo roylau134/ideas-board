@@ -1,7 +1,8 @@
 import { Badge, Box, Text } from 'braid-design-system';
-import { Ban, Pause, Play, RefreshCw } from 'lucide-react';
+import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
 import type { Card, ColumnId, SyncStatus } from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
+import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
 import { BoardCard } from './BoardCard';
 
@@ -14,6 +15,9 @@ interface BoardColumnProps {
   pickupDisplay: PickupDisplayState;
   togglingPickup: boolean;
   onTogglePickup: (nextPaused: boolean) => void;
+  requirePlanApproval: boolean;
+  togglingPlanApproval: boolean;
+  onTogglePlanApproval: (nextValue: boolean) => void;
   syncing: boolean;
   syncStatus: SyncStatus | null;
   onSyncNow: () => void;
@@ -34,6 +38,9 @@ export function BoardColumn({
   pickupDisplay,
   togglingPickup,
   onTogglePickup,
+  requirePlanApproval,
+  togglingPlanApproval,
+  onTogglePlanApproval,
   syncing,
   syncStatus,
   onSyncNow,
@@ -48,6 +55,10 @@ export function BoardColumn({
     column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
   const isTodoPaused = column.id === 'todo' && pickupDisplay.paused;
   const isCancelledCol = column.id === 'cancelled';
+  const isPlanReviewCol = column.id === 'plan_review';
+  const planReviewDisplay = isPlanReviewCol
+    ? computePlanReviewDisplayState(requirePlanApproval)
+    : null;
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   return (
@@ -78,6 +89,19 @@ export function BoardColumn({
             >
               {pickupDisplay.paused ? <Play size={10} /> : <Pause size={10} />}
               {pickupDisplay.todoColumnLabel}
+            </button>
+          )}
+          {planReviewDisplay && (
+            <button
+              type="button"
+              className={`column-plan-btn ${planReviewDisplay.enabled ? 'active' : ''}`}
+              onClick={() => onTogglePlanApproval(!planReviewDisplay.enabled)}
+              disabled={togglingPlanApproval}
+              title={planReviewDisplay.headerButtonTitle}
+              aria-pressed={planReviewDisplay.enabled}
+            >
+              <FileText size={10} />
+              {planReviewDisplay.headerButtonLabel}
             </button>
           )}
           {column.id === 'pr_review' && cards.length > 0 && (
@@ -117,6 +141,9 @@ export function BoardColumn({
         </span>
       </div>
       <div className="column-body">
+        {planReviewDisplay && cards.length === 0 && (
+          <div className="column-empty-hint">{planReviewDisplay.emptyHint}</div>
+        )}
         {cards.map((card) => (
           <BoardCard
             key={card.id}

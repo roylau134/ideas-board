@@ -365,4 +365,50 @@ describe('AgentProgressTracker', () => {
     assert.match(steps[0], /Step 6/);
     assert.match(steps[9], /Step 15/);
   });
+
+  it('preserves initialPrompt in snapshot when provided', () => {
+    const tracker = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'agy -p',
+      streamFormat: 'stream-json',
+      initialPrompt: 'Task Title: Demo\nTask Description:\nBuild feature X',
+      initialLog: 'start\n',
+    });
+    assert.equal(
+      tracker.getSnapshot().initialPrompt,
+      'Task Title: Demo\nTask Description:\nBuild feature X',
+    );
+
+    const withoutPrompt = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'agy -p',
+      streamFormat: 'text',
+      initialLog: 'start\n',
+    });
+    assert.equal(withoutPrompt.getSnapshot().initialPrompt, undefined);
+  });
+
+  it('ignores bare reference PR URLs in ignoredPrUrls while still detecting newly created PR URLs', () => {
+    const tracker = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'agy -p',
+      streamFormat: 'text',
+      initialLog: 'start\n',
+      ignoredPrUrls: ['https://github.com/acme/repo/pull/42'],
+    });
+
+    tracker.onChunk(
+      'stdout',
+      'Inspecting reference PR https://github.com/acme/repo/pull/42/files for context...\n',
+    );
+    assert.equal(tracker.getDetectedPrUrl(), undefined);
+    assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
+
+    tracker.onChunk(
+      'stdout',
+      'Created new PR https://github.com/acme/repo/pull/99 based on https://github.com/acme/repo/pull/42\n',
+    );
+    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/acme/repo/pull/99');
+    assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
+  });
 });

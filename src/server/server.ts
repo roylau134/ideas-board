@@ -4,12 +4,13 @@ import { AUTO_REFRESH_INTERVAL_MS } from '../shared/types.js';
 import {
   detachAllActiveAgents,
   recoverAgentsOnStartup,
+  runAgentForCard,
   setOnCardReadyForReview,
   stopAgentForCard,
 } from './agent.js';
 import { createRequestHandler } from './http/routes.js';
 import { attachWebSocketServer } from './http/websocket.js';
-import { createSyncScheduler, syncTracker } from './pr-sync.js';
+import { createPrConflictGuard, createSyncScheduler, syncTracker } from './pr-sync.js';
 import { scanAndStoreLocalModels } from './models.js';
 import { store } from './store.js';
 
@@ -41,9 +42,16 @@ const autoScanModels =
       process.env.IDEAS_BOARD_AUTO_SCAN_MODELS !== 'false'
     : Number.isFinite(syncIntervalMs) && syncIntervalMs > 0;
 
+const prConflictGuard = createPrConflictGuard({
+  store,
+  runSync: (cardId) => syncTracker.runSync({ ...syncOptions, cardId }),
+  triggerResolveConflict: (cardId) =>
+    runAgentForCard(cardId, { mode: 'resolve_conflict' }),
+});
+
 setOnCardReadyForReview((cardId) => {
   if (Number.isFinite(syncIntervalMs) && syncIntervalMs > 0) {
-    void syncTracker.runSync({ ...syncOptions, cardId });
+    void prConflictGuard.handleCardReadyForReview(cardId);
   }
 });
 
