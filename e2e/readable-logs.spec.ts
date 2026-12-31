@@ -127,6 +127,8 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
           outputBytes: 1024,
           recentSteps: [
             '[17:00:08] • step_update',
+            '[17:00:08] 📋 Updated progress',
+            '[17:00:09] 📋 Updated progress',
             '[17:00:09] 🔧 read_file: /repo/src/app/App.tsx',
             '[17:00:10] 📎 read_file (success)',
             '[17:00:12] 📋 Working on: Run unit tests (2/3 done)',
@@ -140,6 +142,9 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
             text: [
               '[17:00:07] 🚀 Session started (Gemini Neon)',
               '[17:00:08] • step_update',
+              '[17:00:08] 📋 Updated progress',
+              '[17:00:09] 📋 Updated progress',
+              '[17:00:09] 📋 Updated progress',
               '[17:00:09] 🔧 read_file: /repo/src/app/App.tsx',
               '[17:00:10] 📎 read_file (success)',
               '[17:00:11] 🔧 run_command: npm test',
@@ -162,17 +167,19 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
     const modal = page.locator('.modal');
     await expect(modal).toBeVisible();
 
-    // Progress panel should show human-readable labels and no raw "step_update" or "stream-json"
+    // Progress panel should show human-readable labels and stack consecutive Updated progress lines
     const progressPanel = modal.locator('.progress-panel');
     await expect(progressPanel).toContainText('Live stream');
     await expect(progressPanel).not.toContainText('stream-json');
     await expect(progressPanel).toContainText('Reading file: app/App.tsx');
-    await expect(progressPanel).toContainText('Updated progress');
+    await expect(progressPanel.locator('.progress-step', { hasText: 'Updated progress' })).toHaveCount(1);
+    await expect(progressPanel.locator('.log-repeat-badge')).toHaveText('×3');
     await expect(progressPanel).not.toContainText('step_update');
 
-    // Agent comment should render readable rows by default
+    // Agent comment should render readable rows by default and stack consecutive Updated progress lines
     const agentComment = modal.locator('.comment-agent').first();
-    await expect(agentComment).toContainText('Updated progress');
+    await expect(agentComment.locator('.agent-log-row', { hasText: 'Updated progress' })).toHaveCount(1);
+    await expect(agentComment.locator('.log-repeat-badge')).toHaveText('×4');
     await expect(agentComment).toContainText('Reading file: app/App.tsx');
     await expect(agentComment).toContainText('Running command: npm test');
     await expect(agentComment).toContainText('Finished successfully');
