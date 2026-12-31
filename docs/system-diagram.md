@@ -363,8 +363,8 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Trigger["push / pull_request -> main\n(+ workflow_dispatch)"] --> Job1["build-and-test (ubuntu-latest, Node 22)\nnpm ci -> npm run build -> npm test"]
-    Job1 --> Job2["e2e (ubuntu-latest, Node 22)\nnpm ci -> playwright install chromium -> npm run test:e2e"]
+    Trigger["push / pull_request -> main\n(+ workflow_dispatch)"] --> Job1["build-and-test (ubuntu-latest, Node 22, pnpm)\npnpm install --frozen-lockfile -> pnpm run build -> pnpm test"]
+    Job1 --> Job2["e2e (ubuntu-latest, Node 22, pnpm)\npnpm install --frozen-lockfile -> pnpm exec playwright install chromium -> pnpm run test:e2e"]
     Job2 -.->|on failure| Artifacts["Upload test-results/ artifact"]
 ```
 
@@ -372,10 +372,10 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Top["4. Top — Selective Playwright Browser E2E (npm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
-    Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — npm test)\nsrc/server/{server,server-hot-reload,agent,card-key,ci-workflow,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,plan-workflow,recovery}.test.ts, src/server/pr-sync/{tracker,conflict-guard}.test.ts\nReal HTTP/WS, Store, JIRA Card IDs, CI Pipeline, Local Model Scan, Detached Runner Recovery, Concurrency Queue, Plan Review & Attachments, PR Sync & Conflict Guard, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (npm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/{card-key,credit-error,plan,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
-    Base["1. Base — Static Analysis & Production Build (npm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
+    Top["4. Top — Selective Playwright Browser E2E (pnpm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — pnpm test)\nsrc/server/{server,server-hot-reload,agent,card-key,ci-workflow,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,plan-workflow,recovery}.test.ts, src/server/pr-sync/{tracker,conflict-guard}.test.ts\nReal HTTP/WS, Store, JIRA Card IDs, CI Pipeline, Local Model Scan, Detached Runner Recovery, Concurrency Queue, Plan Review & Attachments, PR Sync & Conflict Guard, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
+    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts\nsrc/shared/{card-key,credit-error,plan,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Base["1. Base — Static Analysis & Production Build (pnpm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Body --> Top
 ```
@@ -432,5 +432,5 @@ flowchart TB
 | `src/server/http/sync-and-pickup.test.ts` | `src/server/http/routes.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume |
 | `src/server/server-hot-reload.test.ts` | `src/server/server.ts` — server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion) |
 | `src/server/server.test.ts` | `src/server/server.ts` & `src/server/http/*` — triage -> agent -> PR review lifecycle, stop/kill, moving cards to `Done`/`Cancelled` (stopping running/queued agents & rejecting `/run`, `/resolve-conflict`, and `/continue` with `400` on `Cancelled`), resolve conflict (`202`/`400`/`409`), `POST /api/cards/:id/continue` validation & execution, live `agentProgress` WebSocket streaming, modular repository layout, and production source-file modularity (< 400 lines) guard |
-| `src/server/ci-workflow.test.ts` | `.github/workflows/ci.yml` — verifies GitHub Actions CI triggers (`push`/`pull_request` on `main`, `workflow_dispatch`), least-privilege permissions, concurrency cancellation, `npm ci`, `npm run build`, `npm test`, and Playwright `npm run test:e2e` |
-| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated documentation integrity suite verifying Testing Trophy layers & LLM mandates, valid local markdown links, valid `package.json` npm script references, absence of stale legacy repository paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |
+| `src/server/ci-workflow.test.ts` | `.github/workflows/ci.yml` — verifies GitHub Actions CI triggers (`push`/`pull_request` on `main`, `workflow_dispatch`), least-privilege permissions, concurrency cancellation, `pnpm/action-setup@v4`, `pnpm install --frozen-lockfile`, `pnpm run build`, `pnpm test`, and Playwright `pnpm run test:e2e` |
+| `src/server/testing-doc.test.ts` | `docs/testing.md`, `AGENTS.md`, `README.md`, and `docs/system-diagram.md` — automated documentation integrity suite verifying Testing Trophy layers & LLM mandates, valid local markdown links, `pnpm` packageManager/lockfile hygiene, valid `package.json` pnpm script references, absence of stale legacy repository paths, and 100% registration of all `src/**/*.test.ts` and `e2e/*.spec.ts` suites |

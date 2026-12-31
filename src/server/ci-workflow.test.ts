@@ -31,21 +31,22 @@ describe('GitHub Actions CI pipeline', () => {
     assert.match(content, /^\s+cancel-in-progress:\s*true\s*$/m);
   });
 
-  it('installs dependencies with npm ci and runs build and unit/integration tests', () => {
+  it('installs dependencies with pnpm and runs build and unit/integration tests', () => {
     const content = fs.readFileSync(CI_WORKFLOW_PATH, 'utf8');
     assert.match(content, /uses:\s*actions\/checkout@v4/);
+    assert.match(content, /uses:\s*pnpm\/action-setup@v4/);
     assert.match(content, /uses:\s*actions\/setup-node@v4/);
-    assert.match(content, /cache:\s*npm/);
-    assert.match(content, /run:\s*npm ci/);
-    assert.match(content, /run:\s*npm run build/);
-    assert.match(content, /run:\s*npm test/);
+    assert.match(content, /cache:\s*pnpm/);
+    assert.match(content, /run:\s*pnpm install --frozen-lockfile/);
+    assert.match(content, /run:\s*pnpm run build/);
+    assert.match(content, /run:\s*pnpm test/);
   });
 
   it('runs Playwright E2E tests after build-and-test succeeds', () => {
     const content = fs.readFileSync(CI_WORKFLOW_PATH, 'utf8');
     assert.match(content, /^\s+e2e:\s*$/m);
     assert.match(content, /^\s+needs:\s*build-and-test\s*$/m);
-    assert.match(content, /npx playwright install --with-deps chromium/);
-    assert.match(content, /run:\s*npm run test:e2e/);
+    assert.match(content, /pnpm exec playwright install --with-deps chromium/);
+    assert.match(content, /run:\s*pnpm run test:e2e/);
   });
 });

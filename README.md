@@ -5,7 +5,7 @@ A zero-dependency local Trello/Jira-style Kanban board synced directly with `IDE
 ## Usage
 
 ```bash
-npm start
+pnpm start
 ```
 
 Then open `http://127.0.0.1:4173` in your browser.
@@ -13,7 +13,7 @@ Then open `http://127.0.0.1:4173` in your browser.
 For local development with hot reload (Vite HMR for the frontend + `tsx watch` auto-restart for the backend):
 
 ```bash
-npm run start:local
+pnpm run start:local
 ```
 
 Then open the Vite URL printed in the terminal (by default `http://localhost:5173`). `/api` and `/ws` are proxied to the backend at `http://127.0.0.1:4173`.
@@ -23,10 +23,10 @@ Then open the Vite URL printed in the terminal (by default `http://localhost:517
 This repository follows the **Testing Trophy Approach** (Base static checks & build -> Stem colocated unit tests -> Body isolated local integration & contract tests -> Top selective Playwright browser E2E tests).
 
 ```bash
-npm run build     # Base: strict TypeScript check (tsc -b) & Vite production build
-npm test          # Stem + Body (+ embedded UI check): tsx --test "src/**/*.test.ts"
-npm run test:e2e  # Base + Top: build UI & run Playwright browser E2E tests
-npm run test:all  # All 4 Testing Trophy layers: static/build, unit, integration/contract, and browser E2E
+pnpm run build     # Base: strict TypeScript check (tsc -b) & Vite production build
+pnpm test          # Stem + Body (+ embedded UI check): tsx --test "src/**/*.test.ts"
+pnpm run test:e2e  # Base + Top: build UI & run Playwright browser E2E tests
+pnpm run test:all  # All 4 Testing Trophy layers: static/build, unit, integration/contract, and browser E2E
 ```
 
 See [docs/testing.md](docs/testing.md) for the full Testing Trophy guide and [AGENTS.md](AGENTS.md) for LLM contributor operating instructions.
