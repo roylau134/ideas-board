@@ -17,6 +17,7 @@ export interface AgentProgressTrackerOptions {
   mode: AgentTaskMode;
   command: string;
   streamFormat: 'stream-json' | 'text';
+  initialPrompt?: string;
   initialLog: string;
   initialActivity?: string;
   now?: Date;
@@ -44,6 +45,7 @@ export class AgentProgressTracker {
       mode: options.mode,
       command: options.command,
       streamFormat: options.streamFormat,
+      ...(options.initialPrompt ? { initialPrompt: options.initialPrompt } : {}),
       startedAt: startIso,
       lastActivityAt: startIso,
       lastHeartbeatAt: startIso,
