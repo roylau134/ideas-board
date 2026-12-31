@@ -6,6 +6,7 @@ import {
   type RecentUserComment,
 } from '../comment-action';
 import { formatLogTimestamp } from '../date';
+import { parseReadableLogBlock } from '../log-format';
 
 interface CardCommentsSectionProps {
   card: Card;
@@ -26,13 +27,19 @@ export function CardCommentsSection({
   const [submittingComment, setSubmittingComment] = useState(false);
   const [recentUserComment, setRecentUserComment] = useState<RecentUserComment | null>(null);
   const [continuing, setContinuing] = useState(false);
+  const [rawCommentIds, setRawCommentIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setCommentText('');
     setSubmittingComment(false);
     setRecentUserComment(null);
     setContinuing(false);
+    setRawCommentIds({});
   }, [card.id]);
+
+  function toggleRawLog(commentId: string) {
+    setRawCommentIds((prev) => ({ ...prev, [commentId]: !prev[commentId] }));
+  }
 
   const pendingContinueComment = getPendingCommentContinueAction(card, recentUserComment);
 
@@ -105,20 +112,53 @@ export function CardCommentsSection({
       <div className="field">
         <label>Comments &amp; Agent Updates ({card.comments.length})</label>
         <div className="comments" ref={commentsRef}>
-          {card.comments.map((c) => (
-            <div
-              key={c.id}
-              className={`comment ${c.author === 'agent' ? 'comment-agent' : ''}`}
-            >
-              <div className="comment-header">
-                <strong>{c.author === 'agent' ? '🤖 Agent' : '👤 You'}</strong>
-                <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
-                  {formatLogTimestamp(c.createdAt, now)}
-                </time>
+          {card.comments.map((c) => {
+            const isAgent = c.author === 'agent';
+            const showRaw = Boolean(rawCommentIds[c.id]);
+            const entries = isAgent && !showRaw ? parseReadableLogBlock(c.text) : null;
+            return (
+              <div
+                key={c.id}
+                className={`comment ${isAgent ? 'comment-agent' : ''}`}
+              >
+                <div className="comment-header">
+                  <strong>{isAgent ? '🤖 Agent' : '👤 You'}</strong>
+                  <span className="comment-header-meta">
+                    {isAgent && (
+                      <button
+                        type="button"
+                        className="comment-raw-toggle"
+                        onClick={() => toggleRawLog(c.id)}
+                        title={showRaw ? 'Switch to readable log view' : 'Show raw log output'}
+                      >
+                        {showRaw ? 'Readable' : 'Raw'}
+                      </button>
+                    )}
+                    <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
+                      {formatLogTimestamp(c.createdAt, now)}
+                    </time>
+                  </span>
+                </div>
+                {entries ? (
+                  <div className="agent-log-list">
+                    {entries.map((entry, idx) => (
+                      <div
+                        key={`${c.id}-${idx}`}
+                        className={`agent-log-row agent-log-row-${entry.kind}`}
+                        title={entry.raw}
+                      >
+                        {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
+                        {entry.icon && <span className="log-icon">{entry.icon}</span>}
+                        <span className="log-text">{entry.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={isAgent ? 'comment-raw-text' : undefined}>{c.text}</div>
+                )}
               </div>
-              {c.text}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
