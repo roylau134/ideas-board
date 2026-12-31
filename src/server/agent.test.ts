@@ -175,6 +175,31 @@ describe('resolve conflict helpers and runner', () => {
     assert.doesNotMatch(conflictPrompt, /\?raw=true/);
   });
 
+  it('includes pre-PR merge conflict check guidance for implement, update, and continue modes but not plan or resolve_conflict', () => {
+    const todoCard = createTestCard('todo');
+    const implementPrompt = buildPrompt(todoCard, '', 'implement');
+    assert.match(implementPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.match(implementPrompt, /resolve any merge conflicts cleanly before pushing or creating\/updating the PR/);
+
+    const updateCard = createTestCard('request_ai_update');
+    const updatePrompt = buildPrompt(updateCard, '', 'update');
+    assert.match(updatePrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+
+    const continueCard = createTestCard('pr_review');
+    const continuePrompt = buildPrompt(continueCard, '', 'continue');
+    assert.match(continuePrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+
+    const implementRunContinuePrompt = buildPrompt(todoCard, '', 'implement', { runMode: 'continue' });
+    assert.match(implementRunContinuePrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+
+    const planPrompt = buildPrompt(todoCard, '', 'plan');
+    assert.doesNotMatch(planPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+
+    const conflictCard = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const conflictPrompt = buildPrompt(conflictCard, '', 'resolve_conflict');
+    assert.doesNotMatch(conflictPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+  });
+
   it('runs conflict resolution, passes prompt to agent, logs progress, and returns to pr_review', async () => {
     const promptOutFile = path.join(tempDir, 'captured-prompt.txt');
     const captureScript = path.join(tempDir, 'capture-agent.mjs');
