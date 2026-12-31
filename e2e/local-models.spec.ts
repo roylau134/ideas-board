@@ -250,7 +250,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await todoCol.locator('.card', { hasText: 'Run with selected local model' }).click();
     const cardModal = page.locator('.modal');
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(cardModal.locator('.comments')).toContainText('model: `claude-opus-5-5-high`');
+    await expect(cardModal.locator('.comments')).toContainText('model: claude-opus-5-5-high');
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
