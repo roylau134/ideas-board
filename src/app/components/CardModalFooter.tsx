@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardList,
   GitMerge,
   Play,
   RefreshCw,
@@ -25,11 +26,14 @@ interface CardModalFooterProps {
   resolving: boolean;
   awaitingResolvePickup: boolean;
   startingRun: boolean;
+  draftingPlan: boolean;
+  canDraftPlan: boolean;
   stoppingAgent: boolean;
   resolveButton: ResolveConflictButtonState;
   resolveFeedback: ResolveConflictFeedbackState | null;
   onDelete: () => void;
   onStop: () => void;
+  onDraftPlan: () => void;
   onResolveConflict: () => void;
   onRunPrimaryAction: () => void;
 }
@@ -44,11 +48,14 @@ export function CardModalFooter({
   resolving,
   awaitingResolvePickup,
   startingRun,
+  draftingPlan,
+  canDraftPlan,
   stoppingAgent,
   resolveButton,
   resolveFeedback,
   onDelete,
   onStop,
+  onDraftPlan,
   onResolveConflict,
   onRunPrimaryAction,
 }: CardModalFooterProps) {
@@ -151,6 +158,22 @@ export function CardModalFooter({
                 <GitMerge size={14} />
               )}
               {resolveButton.label}
+            </button>
+          )}
+          {canDraftPlan && (
+            <button
+              type="button"
+              className="btn"
+              onClick={onDraftPlan}
+              disabled={draftingPlan || startingRun || resolving || awaitingResolvePickup}
+              title="Ask the LLM to draft an implementation plan for review before making code changes"
+            >
+              {draftingPlan ? (
+                <RefreshCw size={14} className="spin" />
+              ) : (
+                <ClipboardList size={14} />
+              )}
+              {draftingPlan ? 'Planning...' : 'Draft Plan'}
             </button>
           )}
           <button

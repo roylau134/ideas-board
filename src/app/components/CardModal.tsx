@@ -1,30 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Ban, RefreshCw, X } from 'lucide-react';
 import { getCardAction, getCardCreditError } from '../../shared/credit-error';
+import { canDraftPlanForCard } from '../../shared/plan';
 import { getAgentProgressSummary } from '../../shared/progress';
-import {
-  COLUMNS,
-  isTerminalColumn,
-  type Card,
-  type ColumnId,
-  type SyncStatus,
-} from '../../shared/types';
-import { resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
-import {
-  formatCardSyncFeedback,
-  hasPrConflict,
-  type CardSyncFeedback,
-  type CardSyncResultSummary,
-} from '../pr-status';
-import {
-  getCardStatusBadge,
-  getResolveConflictButtonState,
-  getResolveConflictFeedbackState,
-  isResolvingConflict,
-} from '../resolve-conflict';
+import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type SyncStatus } from '../../shared/types';
+import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
+import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
+import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';
 import { CardModalFooter } from './CardModalFooter';
+import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
 
 interface CardModalProps {
@@ -50,6 +36,7 @@ export function CardModal({
     isResolvingConflict(card),
   );
   const [startingRun, setStartingRun] = useState(false);
+  const [draftingPlan, setDraftingPlan] = useState(false);
   const [stoppingAgent, setStoppingAgent] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -64,6 +51,7 @@ export function CardModal({
     setAwaitingResolvePickup(false);
     setResolveTriggeredInSession(isResolvingConflict(card));
     setStartingRun(false);
+    setDraftingPlan(false);
     setStoppingAgent(false);
   }, [card.id]);
 
@@ -196,26 +184,22 @@ export function CardModal({
     }
   }
 
-  async function runPrimaryAction() {
+  async function runAgentTrigger(
+    action: () => Promise<{ ok: boolean; error?: string; card?: Card }>,
+    setBusy: (busy: boolean) => void,
+    fallbackError: string,
+  ) {
     setActionError(null);
     setResolveTriggeredInSession(false);
-    setStartingRun(true);
+    setBusy(true);
     try {
-      const result = await triggerCardAgentApi(card.id, primaryAction.endpoint);
-      if (result.card) {
-        onCardUpdated(result.card);
-      }
-      if (!result.ok && result.error) {
-        setActionError(result.error);
-      }
+      const result = await action();
+      if (result.card) onCardUpdated(result.card);
+      if (!result.ok && result.error) setActionError(result.error);
     } catch {
-      setActionError(
-        primaryAction.endpoint === 'continue'
-          ? 'Failed to continue agent.'
-          : 'Failed to start agent.',
-      );
+      setActionError(fallbackError);
     } finally {
-      setStartingRun(false);
+      setBusy(false);
     }
   }
 
@@ -342,6 +326,12 @@ export function CardModal({
             </div>
           )}
 
+          <CardPlanSection
+            card={card}
+            onCardUpdated={onCardUpdated}
+            onActionError={setActionError}
+          />
+
           {card.agentProgress && progressSummary && (
             <AgentProgressPanel
               agentStatus={card.agentStatus}
@@ -370,13 +360,30 @@ export function CardModal({
           resolving={resolving}
           awaitingResolvePickup={awaitingResolvePickup}
           startingRun={startingRun}
+          draftingPlan={draftingPlan}
+          canDraftPlan={canDraftPlanForCard(card) && card.column !== 'plan_review'}
           stoppingAgent={stoppingAgent}
           resolveButton={resolveButton}
           resolveFeedback={resolveFeedback}
           onDelete={() => void deleteCard()}
           onStop={() => void stopNow()}
+          onDraftPlan={() =>
+            void runAgentTrigger(
+              () => draftCardPlanApi(card.id),
+              setDraftingPlan,
+              'Failed to start planning.',
+            )
+          }
           onResolveConflict={() => void resolveConflict()}
-          onRunPrimaryAction={() => void runPrimaryAction()}
+          onRunPrimaryAction={() =>
+            void runAgentTrigger(
+              () => triggerCardAgentApi(card.id, primaryAction.endpoint),
+              setStartingRun,
+              primaryAction.endpoint === 'continue'
+                ? 'Failed to continue agent.'
+                : 'Failed to start agent.',
+            )
+          }
         />
       </div>
     </div>

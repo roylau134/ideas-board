@@ -33,6 +33,7 @@ export function useBoardSync() {
       autoPickDelaySec: 5,
       autoPickupPaused: false,
       maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
+      requirePlanApproval: false,
     },
     cards: [],
   });

@@ -156,10 +156,16 @@ export async function runAgentForCard(
   cancelScheduledCard(cardId);
   runningCards.add(cardId);
   const runMode: RunMode = options?.runMode ?? 'run';
-  const mode = resolveAgentTaskMode(card, options?.mode, runMode);
+  const mode = resolveAgentTaskMode(
+    card,
+    options?.mode,
+    runMode,
+    Boolean(config.requirePlanApproval),
+  );
   const prompt = buildPrompt(card, config.repoPrompt, mode, {
     runMode,
     triggerCommentId: options?.triggerCommentId,
+    requirePlanApproval: Boolean(config.requirePlanApproval),
   });
   const selectedModel = config.agentModel?.trim() || '';
   const invocation = buildAgentInvocation(config.agentCommand, prompt, selectedModel);

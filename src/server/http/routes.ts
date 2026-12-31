@@ -18,6 +18,7 @@ import {
 import { scanAndStoreLocalModels } from '../models.js';
 import { store } from '../store.js';
 import { handleAgentActionRoutes } from './agent-routes.js';
+import { handleAttachmentRoutes } from './attachments.js';
 import { readBody, sendJson, serveStaticFrontend } from './utils.js';
 
 export interface RouteContext {
@@ -229,6 +230,10 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
       }
 
       if (await handleCardMutationRoutes(req, res, pathname, ctx)) {
+        return;
+      }
+
+      if (await handleAttachmentRoutes(req, res, pathname)) {
         return;
       }
 
