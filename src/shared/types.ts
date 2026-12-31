@@ -123,6 +123,7 @@ export interface CardPlan {
 
 export interface Card {
   id: string;
+  key?: string;
   title: string;
   description: string;
   column: ColumnId;
@@ -156,6 +157,7 @@ export interface RepoConfig {
   repoPrompt: string;
   agentCommand: string;
   agentModel?: string;
+  cardKeyPrefix?: string;
   autoPickDelaySec: number;
   autoPickupPaused: boolean;
   maxConcurrentCards: number;
@@ -211,6 +213,7 @@ export interface SyncStatus {
 export interface BoardState {
   config: RepoConfig;
   cards: Card[];
+  nextCardNumber?: number;
   syncStatus?: SyncStatus;
   localModels?: LocalModelsState;
 }

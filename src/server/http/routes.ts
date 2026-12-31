@@ -42,7 +42,17 @@ async function handleCardMutationRoutes(
 ): Promise<boolean> {
   const cardMatch = pathname.match(/^\/api\/cards\/([^/]+)$/);
   if (cardMatch) {
-    const id = cardMatch[1];
+    const id = decodeURIComponent(cardMatch[1]);
+    if (req.method === 'GET') {
+      const card = store.getCard(id);
+      if (!card) {
+        sendJson(res, 404, { error: 'Card not found' });
+        return true;
+      }
+      sendJson(res, 200, card);
+      return true;
+    }
+
     if (req.method === 'PATCH') {
       const body = await readBody(req);
       const patch: Record<string, unknown> = { ...body };
@@ -89,7 +99,10 @@ async function handleCardMutationRoutes(
     }
 
     if (req.method === 'DELETE') {
-      stopAgentForCard(id);
+      const target = store.getCard(id);
+      if (target) {
+        stopAgentForCard(target.id);
+      }
       const ok = store.deleteCard(id);
       sendJson(res, ok ? 200 : 404, { ok });
       return true;

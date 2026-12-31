@@ -23,6 +23,7 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict';
+import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
   card: Card;
@@ -70,6 +71,9 @@ export function BoardCard({
       onDragStart={onDragStart}
       onClick={onSelect}
     >
+      <div className="card-header-row">
+        <CardKeyBadge card={card} />
+      </div>
       <div className="card-title">
         <Text size="small" weight="medium">
           {card.title}

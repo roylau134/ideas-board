@@ -10,6 +10,7 @@ import {
   TextField,
 } from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
+import { DEFAULT_CARD_KEY_PREFIX, normalizeCardKeyPrefix } from '../../shared/card-key';
 import {
   normalizeMaxConcurrentCards,
   type LocalModelsState,
@@ -40,6 +41,7 @@ export function SettingsModal({
   const [form, setForm] = useState<RepoConfig>({
     ...config,
     agentModel: config.agentModel ?? '',
+    cardKeyPrefix: config.cardKeyPrefix ?? DEFAULT_CARD_KEY_PREFIX,
   });
   const [maxConcurrentInput, setMaxConcurrentInput] = useState(
     String(normalizeMaxConcurrentCards(config.maxConcurrentCards)),
@@ -90,6 +92,15 @@ export function SettingsModal({
               value={form.repoPrompt}
               onChange={(e) => setForm({ ...form, repoPrompt: e.currentTarget.value })}
               lines={3}
+            />
+            <TextField
+              id="settings-card-key-prefix"
+              label="Card ID Prefix (JIRA-style)"
+              placeholder={DEFAULT_CARD_KEY_PREFIX}
+              characterLimit={10}
+              description={`New cards will be numbered like ${normalizeCardKeyPrefix(form.cardKeyPrefix)}-1`}
+              value={form.cardKeyPrefix ?? ''}
+              onChange={(e) => setForm({ ...form, cardKeyPrefix: e.currentTarget.value })}
             />
             <TextField
               id="settings-agent-command"
