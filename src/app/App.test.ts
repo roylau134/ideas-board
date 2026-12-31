@@ -411,7 +411,7 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       assert.equal(await modal.locator('select.select').inputValue(), 'done');
       assert.equal(await modal.locator('.card-pr-status-merged').textContent(), 'Merged');
 
-      await modal.locator('.modal-header button').click();
+      await modal.getByRole('button', { name: 'Close card modal' }).click();
       await doneCol.locator('.card-title', { hasText: 'Conflicting PR card' }).waitFor({ timeout: 5000 });
 
       // Open the untracked card without a PR link and click Check Status -> warning feedback

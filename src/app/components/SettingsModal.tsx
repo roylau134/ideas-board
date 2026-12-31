@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
+import { DEFAULT_CARD_KEY_PREFIX, normalizeCardKeyPrefix } from '../../shared/card-key';
 import {
   normalizeMaxConcurrentCards,
   type LocalModelsState,
@@ -30,6 +31,7 @@ export function SettingsModal({
   const [form, setForm] = useState<RepoConfig>({
     ...config,
     agentModel: config.agentModel ?? '',
+    cardKeyPrefix: config.cardKeyPrefix ?? DEFAULT_CARD_KEY_PREFIX,
   });
   const [maxConcurrentInput, setMaxConcurrentInput] = useState(
     String(normalizeMaxConcurrentCards(config.maxConcurrentCards)),
@@ -75,6 +77,21 @@ export function SettingsModal({
               value={form.repoPrompt}
               onChange={(e) => setForm({ ...form, repoPrompt: e.target.value })}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="settings-card-key-prefix">Card ID Prefix (JIRA-style)</label>
+            <input
+              id="settings-card-key-prefix"
+              className="input"
+              maxLength={10}
+              placeholder={DEFAULT_CARD_KEY_PREFIX}
+              value={form.cardKeyPrefix ?? ''}
+              onChange={(e) => setForm({ ...form, cardKeyPrefix: e.target.value })}
+            />
+            <span className="field-hint">
+              New cards will be numbered like{' '}
+              <code>{normalizeCardKeyPrefix(form.cardKeyPrefix)}-1</code>
+            </span>
           </div>
           <div className="field">
             <label>Local Agent CLI Command</label>

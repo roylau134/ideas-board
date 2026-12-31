@@ -9,6 +9,7 @@ import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type Card
 import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';
+import { CardKeyBadge } from './CardKeyBadge';
 import { CardModalFooter } from './CardModalFooter';
 import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
@@ -257,6 +258,7 @@ export function CardModal({
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-header-title">
+            <CardKeyBadge card={card} showCopyLink />
             <strong>{card.title}</strong>
             {headerStatusBadge && (
               <span className={`status-pill status-${headerStatusBadge.variant}`}>
