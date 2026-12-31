@@ -49,7 +49,7 @@
   display: inline-flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 36px;
+  min-height: 32px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -70,8 +70,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 9px;
-  min-height: 32px;
+  padding: 4px 8px;
+  min-height: 28px;
   border: none;
   background: transparent;
   color: inherit;
