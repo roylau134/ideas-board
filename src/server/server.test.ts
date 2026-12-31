@@ -865,6 +865,33 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     assert.equal(agentContinueRes.status, 400);
     const agentErr = (await agentContinueRes.json()) as { error: string };
     assert.match(agentErr.error, /user comments/i);
+
+    // After continue finishes, POST /api/cards/:id/resolve-conflict still succeeds
+    const resolveRes = await fetch(`${baseUrl}/api/cards/${card.id}/resolve-conflict`, {
+      method: 'POST',
+    });
+    assert.equal(resolveRes.status, 202);
+    const resolveBody = (await resolveRes.json()) as {
+      ok: boolean;
+      mode: string;
+      card: BoardState['cards'][number];
+    };
+    assert.equal(resolveBody.ok, true);
+    assert.equal(resolveBody.mode, 'resolve_conflict');
+    assert.equal(resolveBody.card.agentProgress?.mode, 'resolve_conflict');
+
+    const resolveDeadline = Date.now() + 6000;
+    let resolvedCard: BoardState['cards'][number] | undefined;
+    while (Date.now() < resolveDeadline) {
+      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      resolvedCard = s.cards.find((c) => c.id === card.id);
+      if (resolvedCard?.column === 'pr_review' && resolvedCard.agentStatus === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal(resolvedCard?.column, 'pr_review');
+    assert.equal(resolvedCard?.agentStatus, 'idle');
+    assert.equal(resolvedCard?.agentProgress?.mode, 'resolve_conflict');
+    assert.match(resolvedCard?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
   });
 });
 
