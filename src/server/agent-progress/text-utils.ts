@@ -29,6 +29,7 @@ export interface ParsedProgressEvent {
   activity?: string;
   step?: string;
   logText?: string;
+  resultText?: string;
   isDelta?: boolean;
   isStructured: boolean;
 }

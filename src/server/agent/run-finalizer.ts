@@ -97,7 +97,10 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
       );
     } else if (mode === 'plan') {
-      const planSource = tracker.getParsedOutputTail() || tracker.getRawOutputTail();
+      const planSource =
+        tracker.getFinalResultText() ||
+        tracker.getParsedOutputTail() ||
+        tracker.getRawOutputTail();
       const planContent = extractPlanFromOutput(planSource);
       tracker.finalize('completed', `Plan ready in ${elapsedLabel}`, finishedDate);
       store.updateCardProgress(

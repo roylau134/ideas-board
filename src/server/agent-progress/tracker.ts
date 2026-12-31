@@ -38,6 +38,7 @@ export class AgentProgressTracker {
   private scanTail = '';
   private rawOutputTail = '';
   private parsedOutputTail = '';
+  private finalResultText = '';
   private detectedExplicitPrUrl?: string;
   private detectedAnyPrUrl?: string;
   private ignoredPrUrls: Set<string>;
@@ -121,6 +122,10 @@ export class AgentProgressTracker {
     return this.parsedOutputTail;
   }
 
+  getFinalResultText(): string {
+    return this.finalResultText;
+  }
+
   private appendParsedOutput(text: string): void {
     if (!text) return;
     this.parsedOutputTail += text;
@@ -160,6 +165,10 @@ export class AgentProgressTracker {
     }
     if (event.step) {
       this.pushStep(event.step);
+    }
+    if (event.resultText) {
+      this.finalResultText = event.resultText;
+      this.scanTextForSignals(event.resultText);
     }
     if (event.logText) {
       this.scanTextForSignals(event.logText);
