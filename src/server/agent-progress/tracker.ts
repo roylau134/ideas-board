@@ -6,6 +6,7 @@ import { formatClock, parseProgressLine } from './parser.js';
 const MAX_LOG_LENGTH = 8000;
 const TRUNCATED_LOG_TAIL = 7500;
 const MAX_RAW_OUTPUT_ANALYSIS_CHARS = 16_384;
+const MAX_PARSED_OUTPUT_ANALYSIS_CHARS = 32_768;
 const MAX_RECENT_STEPS = 10;
 const PR_SCAN_OVERLAP_CHARS = 512;
 const HEADLESS_PERMISSION_DENIED_RE =
@@ -32,6 +33,7 @@ export class AgentProgressTracker {
   private lastDeltaEndedWithoutNewline = false;
   private scanTail = '';
   private rawOutputTail = '';
+  private parsedOutputTail = '';
   private detectedExplicitPrUrl?: string;
   private detectedAnyPrUrl?: string;
   private headlessPermissionDenied = false;
@@ -104,6 +106,18 @@ export class AgentProgressTracker {
     return this.rawOutputTail;
   }
 
+  getParsedOutputTail(): string {
+    return this.parsedOutputTail;
+  }
+
+  private appendParsedOutput(text: string): void {
+    if (!text) return;
+    this.parsedOutputTail += text;
+    if (this.parsedOutputTail.length > MAX_PARSED_OUTPUT_ANALYSIS_CHARS) {
+      this.parsedOutputTail = this.parsedOutputTail.slice(-MAX_PARSED_OUTPUT_ANALYSIS_CHARS);
+    }
+  }
+
   private appendBaseLog(text: string): void {
     if (!text) return;
     this.baseLog += text;
@@ -140,9 +154,11 @@ export class AgentProgressTracker {
       this.scanTextForSignals(event.logText);
       if (this.lastDeltaEndedWithoutNewline && !event.isDelta) {
         this.appendBaseLog('\n');
+        this.appendParsedOutput('\n');
         this.lastDeltaEndedWithoutNewline = false;
       }
       this.appendBaseLog(event.logText);
+      this.appendParsedOutput(event.logText);
       if (event.isDelta) {
         this.lastDeltaEndedWithoutNewline = !event.logText.endsWith('\n');
       } else {

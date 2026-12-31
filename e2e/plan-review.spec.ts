@@ -162,4 +162,46 @@ if (prompt.includes('do NOT modify any files')) {
       prReviewCol.locator('.card', { hasText: 'Plan-first feature' }),
     ).toContainText('PR #99');
   });
+
+  test('renders legacy JSON-escaped plan content cleanly as formatted Markdown and Mermaid', async ({
+    page,
+  }) => {
+    // Create a card and save a legacy JSON-escaped plan (simulating pre-fix saved state)
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Legacy escaped plan card',
+        description: 'Verify escaped plan renders cleanly',
+        column: 'plan_review',
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { id: string };
+
+    const escapedPlan =
+      '\\n# Implementation Plan — Usability \\u0026 Flow\\n\\n## 1. Design\\n- Decode escaped newlines \\u0026 unicode\\n\\n```mermaid\\nflowchart LR\\n    TODO --\\u003e PlanReview[\\"Plan\\\\nReview\\"]\\n```\\n';
+    const putRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: escapedPlan }),
+    });
+    expect(putRes.status).toBe(200);
+
+    await page.goto(baseUrl);
+    await page.locator('.card', { hasText: 'Legacy escaped plan card' }).click();
+
+    await expect(
+      page.locator('.plan-content h1', { hasText: 'Implementation Plan — Usability & Flow' }),
+    ).toBeVisible();
+    await expect(page.locator('.plan-content h2', { hasText: '1. Design' })).toBeVisible();
+    await expect(
+      page.locator('.plan-content li', { hasText: 'Decode escaped newlines & unicode' }),
+    ).toBeVisible();
+    await expect(page.locator('.plan-content .md-mermaid-diagram svg')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.locator('.plan-content')).not.toContainText('\\u0026');
+    await expect(page.locator('.plan-content')).not.toContainText('\\n#');
+  });
 });

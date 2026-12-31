@@ -229,4 +229,71 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     });
     assert.equal(approveCancelled.status, 400);
   });
+
+  it('extracts clean Markdown and Mermaid from stream-json CLI output with escaped newlines and unicode', async () => {
+    const streamStubPath = path.join(tempDir, 'stub-stream-plan.mjs');
+    fs.writeFileSync(
+      streamStubPath,
+      `const plan = [
+  'PLAN_START',
+  '# Implementation Plan — Usability & Flow',
+  '',
+  '## System Flow',
+  '\`\`\`mermaid',
+  'flowchart TD',
+  '    A["TODO"] --> B{"Plan\\\\nReview"}',
+  '\`\`\`',
+  'PLAN_END',
+].join('\\n');
+// Simulate Go encoding/json which escapes &, <, > as \\u0026, \\u003c, \\u003e
+const jsonLine = JSON.stringify({
+  type: 'assistant',
+  message: { content: [{ type: 'text', text: plan }] },
+})
+  .replace(/&/g, '\\\\u0026')
+  .replace(/>/g, '\\\\u003e')
+  .replace(/</g, '\\\\u003c');
+console.log(jsonLine);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${streamStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Stream-JSON plan card',
+        description: 'Verify stream-json plan output is decoded cleanly',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    assert.equal(runRes.status, 202);
+
+    const plannedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.column === 'plan_review' && c.agentStatus === 'idle',
+    );
+    const content = plannedCard.plan?.content ?? '';
+    assert.match(content, /^# Implementation Plan — Usability & Flow/m);
+    assert.match(content, /A\["TODO"\] --> B\{"Plan\\nReview"\}/);
+    assert.doesNotMatch(content, /\\u0026|\\u003e/);
+    assert.ok(content.includes('\n'), 'Expected real newlines in extracted plan');
+  });
 });
