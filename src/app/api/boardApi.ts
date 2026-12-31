@@ -1,3 +1,4 @@
+import type { CliArgsResponse } from '../../shared/cli-args';
 import type {
   BoardState,
   Card,
@@ -207,4 +208,21 @@ export async function scanLocalModelsApi(
   }
   const data = (await res.json()) as { localModels: LocalModelsState; state?: BoardState };
   return { ok: true, localModels: data.localModels, state: data.state };
+}
+
+export async function fetchCliArgsApi(
+  agentCommand: string,
+  options?: { refresh?: boolean; signal?: AbortSignal },
+): Promise<{ ok: true; data: CliArgsResponse } | { ok: false; error: string }> {
+  const params = new URLSearchParams({ agentCommand });
+  if (options?.refresh) {
+    params.set('refresh', '1');
+  }
+  const res = await fetch(`/api/cli-args?${params.toString()}`, {
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    return { ok: false, error: `Failed to fetch CLI arguments (${res.status})` };
+  }
+  return { ok: true, data: (await res.json()) as CliArgsResponse };
 }

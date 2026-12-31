@@ -11,6 +11,7 @@ import {
 import { computePickupDisplayState } from '../pickup-state';
 import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
 import { useBoardWebSocket } from './useBoardWebSocket';
+import { DEFAULT_AGENT_COMMAND } from '../../shared/cli-args';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   DEFAULT_MAX_CONCURRENT_CARDS,
@@ -29,7 +30,7 @@ export function useBoardSync() {
     config: {
       repoPath: '',
       repoPrompt: '',
-      agentCommand: 'agy',
+      agentCommand: DEFAULT_AGENT_COMMAND,
       agentModel: '',
       autoPickDelaySec: 5,
       autoPickupPaused: false,
