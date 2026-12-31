@@ -15,6 +15,7 @@ import {
   normalizeCardKeyPrefix,
   parseCardKeyNumber,
 } from '../shared/card-key.js';
+import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args.js';
 import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   DEFAULT_NEW_CARD_COLUMN,
@@ -31,7 +32,7 @@ const DEFAULT_STATE: BoardState = {
   config: {
     repoPath: '',
     repoPrompt: '',
-    agentCommand: 'agy',
+    agentCommand: DEFAULT_AGENT_COMMAND,
     agentModel: '',
     cardKeyPrefix: DEFAULT_CARD_KEY_PREFIX,
     autoPickDelaySec: 5,

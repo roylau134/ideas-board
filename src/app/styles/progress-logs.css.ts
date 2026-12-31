@@ -59,6 +59,18 @@ globalStyle('.log-text', {
   wordBreak: 'break-word',
 });
 
+globalStyle('.log-repeat-badge', {
+  flexShrink: 0,
+  fontSize: '0.68rem',
+  fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
+  color: text.secondary,
+  background: surfaces.muted,
+  border: `1px solid ${borders.standard}`,
+  borderRadius: '999px',
+  padding: '0 6px',
+});
+
 globalStyle('.card-mode-tag', {
   fontSize: '0.64rem',
   fontWeight: 600,

@@ -114,12 +114,16 @@ export function isNoisyProtocolEvent(eventType: string | undefined, obj: Record<
   return !msg;
 }
 
+export function isStepUpdateEvent(eventType: string | undefined): boolean {
+  return Boolean(eventType && STEP_UPDATE_EVENTS.has(eventType));
+}
+
 export function parseStepUpdateEvent(
   eventType: string | undefined,
   obj: Record<string, unknown>,
   ts: string,
 ): ParsedProgressEvent | null {
-  if (!eventType || !STEP_UPDATE_EVENTS.has(eventType)) return null;
+  if (!isStepUpdateEvent(eventType)) return null;
 
   let summary: string | null = null;
 

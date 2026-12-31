@@ -15,6 +15,7 @@ export interface ReadableLogEntry {
   text: string;
   raw: string;
   kind: ReadableLogKind;
+  count?: number;
 }
 
 const TIMESTAMP_PREFIX_RE = /^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/;
@@ -218,6 +219,29 @@ export function formatReadableActivity(activity: string): string {
   return trimmed;
 }
 
+export function collapseConsecutiveLogEntries(entries: ReadableLogEntry[]): ReadableLogEntry[] {
+  const collapsed: ReadableLogEntry[] = [];
+  for (const entry of entries) {
+    const prev = collapsed[collapsed.length - 1];
+    if (
+      prev &&
+      prev.kind !== 'text' &&
+      prev.kind === entry.kind &&
+      prev.icon === entry.icon &&
+      prev.text === entry.text
+    ) {
+      prev.count = (prev.count ?? 1) + (entry.count ?? 1);
+      if (entry.timestamp) {
+        prev.timestamp = entry.timestamp;
+      }
+      prev.raw = entry.raw;
+    } else {
+      collapsed.push({ ...entry });
+    }
+  }
+  return collapsed;
+}
+
 export function parseReadableLogBlock(text: string): ReadableLogEntry[] {
   const entries: ReadableLogEntry[] = [];
   for (const line of text.split('\n')) {
@@ -226,5 +250,5 @@ export function parseReadableLogBlock(text: string): ReadableLogEntry[] {
       entries.push(parsed);
     }
   }
-  return entries;
+  return collapseConsecutiveLogEntries(entries);
 }

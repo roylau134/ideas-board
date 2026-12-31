@@ -6,7 +6,7 @@ This document defines the testing strategy for `ideas-board` and serves as **dir
 
 ## Core Mandate for Future LLMs
 
-1. **Always build on top of `main`.** Start every card/task on a fresh branch created from the latest `origin/main`.
+1. **Always build on top of `main` and preserve full git history.** Start every card/task on a fresh branch created from the latest `origin/main`. Keep every follow-up edit, fix, or extra change pushed to the branch as a **new commit** (do NOT amend, squash, or rewrite commits). **No rebase at all** — never run `git rebase` or force-push; when catching up with `main`/`master`, always use `git merge`.
 2. **Cover every behavioral change with tests.** Do not open a PR for a feature, bug fix, or state-transition change without adding or updating automated tests for happy paths, error paths, and edge cases.
 3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App.test.ts`) and run `npm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
 4. **Keep production modules modular and focused.** Keep production source files under `src/` modular and under 400 lines (enforced by [src/server/server.test.ts](../src/server/server.test.ts)) so tests stay colocated, reviewable, and low-conflict.
@@ -117,6 +117,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - `src/app/resolve-conflict.test.ts` — Task mode labels, active conflict-resolution detection, modal & compact card Resolve Conflict button states (hidden for `done`/`cancelled`), pinned feedback banners, and board/header card status badges.
 - `src/app/styles/tokens.test.ts` — Braid `vars` `vanilla-extract` color token mappings (surfaces, text, borders, semantic tones, distinct critical vs positive tones, and modal backdrop scrim).
 - `src/shared/card-key.test.ts` — JIRA-style card ID prefix normalization, key formatting/parsing, case-insensitive `id`/`key` lookup (`findCardByRef`), URL deep-link parsing (`/?card=IDEA-1`, `/card/IDEA-1`), and share URL building.
+- `src/shared/cli-args.test.ts` — Default `agy -p` agent command, CLI binary extraction, `--help` output parsing (`parseCliHelpOutput`) with alias merging, alias-aware flag detection, and flag toggling while keeping `-p` at the end.
 - `src/shared/credit-error.test.ts` — Out-of-credit detection (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError` / `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS`.
 - `src/shared/plan.test.ts` — `extractPlanFromOutput` (`PLAN_START`/`PLAN_END` markers, ANSI stripping, fallback), `isCardAwaitingPlanApproval`, and `canDraftPlanForCard`.
 - `src/shared/progress.test.ts` — Duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text (including `out_of_credit`).
@@ -125,6 +126,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 
 ### Layer 3 — Body (Isolated Local Integration & Contract Tests)
 - `src/server/card-key.test.ts` — JIRA-style card ID legacy migration, sequential numbering, custom `cardKeyPrefix`, `GET`/`PATCH`/`DELETE /api/cards/:key` lookup, and `Task ID:` injection in agent prompts.
+- `src/server/cli-args.test.ts` — Server-side auto-fetching of CLI arguments and descriptions via `<binary> --help` (`fetchCliArgs`), stderr fallback, missing-binary error handling, and blank command guard.
 - `src/server/agent.test.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, comment PR URL fallback, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment.
 - `src/server/agent/concurrency.test.ts` — `DEFAULT_MAX_CONCURRENT_CARDS` (2), `normalizeMaxConcurrentCards`, FIFO waiting queue ordering, preserving queue position & `resolve_conflict` mode, auto-pickup queueing, dynamic limit raise/lower, queue removal on cancel/stop/column move/pause, and slot release on spawn failure.
 - `src/server/agent/scheduler.test.ts` — Triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards).
@@ -145,6 +147,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 
 ### Layer 4 — Top (Selective Playwright Browser E2E Tests)
 - `e2e/card-id.spec.ts` — Real-browser Playwright suite for JIRA-style card IDs: board & modal ID badges (`IDEA-1`), URL deep-link sync (`/?card=IDEA-1`, `/card/idea-1`), **Copy link** button feedback, and configurable prefix in **Settings**.
+- `e2e/cli-args-settings.spec.ts` — Real-browser Playwright suite for the default `agy -p` CLI command and **Settings** auto-fetched CLI arguments checkbox list: verifying default `agy -p`, dynamic `--help` fetching via `/api/cli-args`, toggling flags on/off while preserving `-p` at the end, persisting across reload, and hiding for unknown commands.
 - `e2e/auto-update-refresh.spec.ts` — Real-browser Playwright suite for the compact merged RHS auto-update & refresh control: RHS placement (removed from LHS with no duplicate standalone `Refresh` button), compact size, 30s default countdown & tooltip, manual click triggering `/api/sync` (moving merged PRs to **Done**), and pause/resume toggle behavior.
 - `e2e/braid-design-system.spec.ts` — Real-browser Playwright suite for the **Braid Design System** (`seekJobs` theme) integration: verifies `BraidProvider` theme styling, Braid header (`Heading`, `Badge`, `Button`), `Alert` status banners, board columns/cards, and Braid form modals (`TextField`, `Textarea`, `Dropdown`, `Checkbox`).
 - `e2e/out-of-credit.spec.ts` — Real-browser Playwright suite for out-of-credit handling: verifies `AGY_ERROR` / quota exhaustion pauses cards with `Out of credit` pill, `.credit-alert` reset hint banner, and **Continue** button (instead of **Retry**), clicking **Continue** calls `POST /api/cards/:id/continue` with continuation prompt and completes to **PR Review**, generic errors still show **Retry**, and backwards-compatible legacy `error` cards with quota logs render `Out of credit` + **Continue**.
@@ -245,7 +248,7 @@ When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/ser
 
 Before committing and opening a PR, every LLM/contributor must verify:
 
-- [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed).
+- [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed), and any follow-up edits or base-branch catch-ups used **new commits** and **`git merge`** (never `git rebase`, amend, or force-push).
 - [ ] Every behavioral change is covered at the appropriate Testing Trophy layers (Base + Stem + Body + Top as applicable).
 - [ ] UI changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/styles/*`, user-facing flows) are verified in Playwright against a freshly built `dist/`.
 - [ ] `npm run build` passes with zero TypeScript or Vite errors.
