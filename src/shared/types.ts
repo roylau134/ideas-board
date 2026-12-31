@@ -1,6 +1,7 @@
 export type ColumnId =
   | 'triage'
   | 'todo'
+  | 'plan_review'
   | 'in_progress'
   | 'pr_review'
   | 'request_ai_update'
@@ -39,6 +40,7 @@ export const AUTO_REFRESH_INTERVAL_MS = 30_000;
 export const COLUMNS: ColumnDef[] = [
   { id: 'triage', title: 'Triage', description: 'New ideas & incoming tasks' },
   { id: 'todo', title: 'TODO', description: 'Ready for AI agent pickup' },
+  { id: 'plan_review', title: 'Plan Review', description: 'Implementation plan awaiting approval' },
   { id: 'in_progress', title: 'In Progress', description: 'Agent is working' },
   { id: 'pr_review', title: 'PR Review', description: 'PR ready for human review' },
   { id: 'request_ai_update', title: 'Request AI Update', description: 'Needs follow-up changes' },
@@ -109,6 +111,15 @@ export interface CreditErrorInfo {
   detectedAt: string;
 }
 
+export type PlanStatus = 'awaiting_approval' | 'approved';
+
+export interface CardPlan {
+  content: string;
+  status: PlanStatus;
+  generatedAt: string;
+  approvedAt?: string;
+}
+
 export interface Card {
   id: string;
   title: string;
@@ -116,6 +127,7 @@ export interface Card {
   column: ColumnId;
   prUrl?: string;
   prStatus?: CardPrStatus;
+  plan?: CardPlan;
   agentStatus: AgentStatus;
   creditError?: CreditErrorInfo;
   agentProgress?: AgentProgress;
@@ -146,6 +158,7 @@ export interface RepoConfig {
   autoPickDelaySec: number;
   autoPickupPaused: boolean;
   maxConcurrentCards: number;
+  requirePlanApproval: boolean;
 }
 
 export interface PickupToggleResponse {
@@ -156,7 +169,7 @@ export interface PickupToggleResponse {
   config: RepoConfig;
 }
 
-export type AgentTaskMode = 'implement' | 'update' | 'resolve_conflict' | 'continue';
+export type AgentTaskMode = 'plan' | 'implement' | 'update' | 'resolve_conflict' | 'continue';
 
 export function canResolveConflict(card: Pick<Card, 'column' | 'prUrl'>): boolean {
   if (card.column === 'cancelled') return false;

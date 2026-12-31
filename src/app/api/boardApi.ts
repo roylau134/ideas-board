@@ -94,6 +94,38 @@ export async function resolveCardConflictApi(
   };
 }
 
+export async function draftCardPlanApi(
+  cardId: string,
+): Promise<{ ok: boolean; error?: string; card?: Card }> {
+  const res = await fetch(`/api/cards/${cardId}/plan`, { method: 'POST' });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    card?: Card;
+  };
+  return {
+    ok: res.ok,
+    card: data.card,
+    error: res.ok ? undefined : data.error ?? `Failed to draft plan (${res.status}).`,
+  };
+}
+
+export async function approveCardPlanApi(
+  cardId: string,
+): Promise<{ ok: boolean; error?: string; card?: Card }> {
+  const res = await fetch(`/api/cards/${cardId}/approve-plan`, { method: 'POST' });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    card?: Card;
+  };
+  return {
+    ok: res.ok,
+    card: data.card,
+    error: res.ok ? undefined : data.error ?? `Failed to approve plan (${res.status}).`,
+  };
+}
+
 export async function updateConfigApi(
   patch: Partial<RepoConfig>,
 ): Promise<{ ok: true; config: RepoConfig } | { ok: false; error: string }> {

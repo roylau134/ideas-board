@@ -93,6 +93,60 @@ export async function handleAgentActionRoutes(
     return true;
   }
 
+  const planMatch = pathname.match(/^\/api\/cards\/([^/]+)\/plan$/);
+  if (planMatch && req.method === 'POST') {
+    return startCardAgentAction(res, planMatch[1], {
+      mode: 'plan',
+      runMode: 'run',
+      cancelledError: 'Cannot draft a plan on a cancelled card. Move it out of Cancelled first.',
+      fallbackError: 'Failed to start planning',
+      responseExtra: { mode: 'plan' },
+    });
+  }
+
+  const approvePlanMatch = pathname.match(/^\/api\/cards\/([^/]+)\/approve-plan$/);
+  if (approvePlanMatch && req.method === 'POST') {
+    const id = approvePlanMatch[1];
+    const existing = store.getCard(id);
+    if (!existing) {
+      sendJson(res, 404, { error: 'Card not found' });
+      return true;
+    }
+    if (existing.column === 'cancelled') {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'Cannot approve plan on a cancelled card. Move it out of Cancelled first.',
+        card: existing,
+      });
+      return true;
+    }
+    if (isCardRunning(id)) {
+      sendJson(res, 409, {
+        error: 'Agent is already running for this card',
+        card: existing,
+      });
+      return true;
+    }
+    const nowIso = new Date().toISOString();
+    if (existing.plan) {
+      store.updateCard(id, {
+        plan: {
+          ...existing.plan,
+          status: 'approved',
+          approvedAt: nowIso,
+        },
+      });
+    }
+    store.addComment(id, 'user', '✅ Plan approved. Proceeding to implementation.');
+    return startCardAgentAction(res, id, {
+      mode: 'implement',
+      runMode: 'run',
+      cancelledError: 'Cannot approve plan on a cancelled card. Move it out of Cancelled first.',
+      fallbackError: 'Failed to start implementation after plan approval',
+      responseExtra: { mode: 'implement', planApproved: true },
+    });
+  }
+
   const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
   if (resolveConflictMatch && req.method === 'POST') {
     return startCardAgentAction(res, resolveConflictMatch[1], {

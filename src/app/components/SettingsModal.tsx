@@ -151,6 +151,19 @@ export function SettingsModal({
               <span>Pause automatic LLM pickup (keep TODO cards waiting until resumed)</span>
             </label>
           </div>
+          <div className="field">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={Boolean(form.requirePlanApproval)}
+                onChange={(e) => setForm({ ...form, requirePlanApproval: e.target.checked })}
+              />
+              <span>
+                Require plan approval before implementation (LLM drafts a plan in Plan Review
+                before making code changes)
+              </span>
+            </label>
+          </div>
         </div>
         <div className="modal-footer">
           <button type="button" className="btn" onClick={onClose}>

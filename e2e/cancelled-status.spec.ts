@@ -152,7 +152,7 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await page.goto(srv.baseUrl);
 
     const columns = page.locator('section.column');
-    await expect(columns).toHaveCount(7);
+    await expect(columns).toHaveCount(8);
 
     // All 7 columns should sit on a single horizontal row (same top coordinate)
     const boxes = await columns.evaluateAll((els) =>

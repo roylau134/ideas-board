@@ -1,4 +1,5 @@
 import { detectOutOfCredit } from '../../shared/credit-error.js';
+import { extractPlanFromOutput } from '../../shared/plan.js';
 import { formatDuration } from '../../shared/progress.js';
 import { isTerminalColumn } from '../../shared/types.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
@@ -92,6 +93,31 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         cardId,
         'agent',
         `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
+      );
+    } else if (mode === 'plan') {
+      const planContent = extractPlanFromOutput(tracker.getRawOutputTail());
+      tracker.finalize('completed', `Plan ready in ${elapsedLabel}`, finishedDate);
+      store.updateCardProgress(
+        cardId,
+        spec.progressCommentId,
+        tracker.getCommentText(),
+        tracker.getSnapshot(),
+      );
+      const nextColumn = isTerminalColumn(latestCard.column) ? latestCard.column : 'plan_review';
+      store.updateCard(cardId, {
+        column: nextColumn,
+        agentStatus: 'idle',
+        creditError: undefined,
+        plan: {
+          content: planContent,
+          status: 'awaiting_approval',
+          generatedAt: finishedDate.toISOString(),
+        },
+      });
+      store.addComment(
+        cardId,
+        'agent',
+        `📋 Implementation plan ready (exit 0) in ${elapsedLabel}. Moved to **Plan Review** — review the plan and click **Approve & Implement** when ready.`,
       );
     } else {
       tracker.finalize('completed', `Finished cleanly in ${elapsedLabel}`, finishedDate);

@@ -3,14 +3,22 @@ import type { AgentTaskMode, Card, RunMode } from '../../shared/types.js';
 import { extractPrUrl } from '../pr-sync/parsers.js';
 
 export function resolveAgentTaskMode(
-  card: Pick<Card, 'column' | 'agentProgress'>,
+  card: Pick<Card, 'column' | 'agentProgress' | 'plan'>,
   explicitMode?: AgentTaskMode,
   runMode: RunMode = 'run',
+  requirePlanApproval = false,
 ): AgentTaskMode {
   if (explicitMode) return explicitMode;
   if (card.column === 'request_ai_update') return 'update';
   if (runMode === 'continue' && card.agentProgress?.mode) {
     return card.agentProgress.mode;
+  }
+  if (
+    requirePlanApproval &&
+    card.plan?.status !== 'approved' &&
+    (card.column === 'triage' || card.column === 'todo' || card.column === 'plan_review')
+  ) {
+    return 'plan';
   }
   return 'implement';
 }
@@ -18,6 +26,8 @@ export function resolveAgentTaskMode(
 export function getStartActionLabel(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   if (runMode === 'continue') {
     switch (mode) {
+      case 'plan':
+        return 'Continuing implementation plan';
       case 'resolve_conflict':
         return 'Continuing conflict resolution';
       case 'continue':
@@ -29,6 +39,8 @@ export function getStartActionLabel(mode: AgentTaskMode, runMode: RunMode = 'run
     }
   }
   switch (mode) {
+    case 'plan':
+      return 'Drafting implementation plan';
     case 'resolve_conflict':
       return 'Resolving merge conflicts';
     case 'continue':
@@ -43,6 +55,8 @@ export function getStartActionLabel(mode: AgentTaskMode, runMode: RunMode = 'run
 function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
   if (runMode === 'continue') {
     switch (mode) {
+      case 'plan':
+        return 'Instruction: The previous planning run stopped because it ran out of credit/quota. Do NOT modify any code, commit changes, or open a PR yet. Finish drafting a clear, structured implementation plan (summary, files to change, step-by-step approach, and testing strategy) wrapped between `PLAN_START` and `PLAN_END` lines, then stop so the user can review and approve the plan.';
       case 'resolve_conflict':
         return 'Instruction: The previous conflict-resolution run stopped because it ran out of credit/quota. Inspect the current workspace, branch, git status/diff, and comment history above, then continue resolving the merge conflicts from where the previous run stopped without redoing completed work. Run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
       case 'continue':
@@ -54,6 +68,8 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
     }
   }
   switch (mode) {
+    case 'plan':
+      return 'Instruction: Inspect the repository and analyze this task, but do NOT modify any files, create branches, commit changes, or open a PR yet. Draft a clear, structured implementation plan covering: (1) approach & design decisions, (2) files to add/modify, (3) edge cases, and (4) testing plan. Wrap the final plan between `PLAN_START` and `PLAN_END` on their own lines, then stop so the user can review and approve it before any code changes.';
     case 'resolve_conflict':
       return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch, merge or rebase it into the task branch, resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
     case 'continue':
@@ -75,6 +91,7 @@ const PR_SCREENSHOT_GUIDANCE = [
 export interface BuildPromptOptions {
   runMode?: RunMode;
   triggerCommentId?: string;
+  requirePlanApproval?: boolean;
 }
 
 export function buildPrompt(
@@ -89,7 +106,9 @@ export function buildPrompt(
       : (runModeOrOptions.runMode ?? 'run');
   const triggerCommentId =
     typeof runModeOrOptions === 'string' ? undefined : runModeOrOptions.triggerCommentId;
-  const mode = resolveAgentTaskMode(card, explicitMode, runMode);
+  const requirePlanApproval =
+    typeof runModeOrOptions === 'string' ? false : Boolean(runModeOrOptions.requirePlanApproval);
+  const mode = resolveAgentTaskMode(card, explicitMode, runMode, requirePlanApproval);
   const prUrl = card.prUrl?.trim() || extractPrUrl(card);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
@@ -105,14 +124,20 @@ export function buildPrompt(
     }
   }
 
+  const approvedPlanText =
+    mode === 'implement' && card.plan?.content?.trim()
+      ? `Approved Implementation Plan:\n${card.plan.content.trim()}`
+      : '';
+
   return [
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
     `Task Title: ${card.title}`,
     card.description ? `Task Description:\n${card.description}` : '',
     prUrl ? `PR URL: ${prUrl}` : '',
+    approvedPlanText,
     commentsText ? `Comment History:\n${commentsText}` : '',
     triggerCommentText,
-    mode !== 'resolve_conflict' ? PR_SCREENSHOT_GUIDANCE : '',
+    mode !== 'resolve_conflict' && mode !== 'plan' ? PR_SCREENSHOT_GUIDANCE : '',
     getInstruction(mode, runMode),
   ]
     .filter(Boolean)

@@ -35,12 +35,14 @@ export interface ResolveConflictFeedbackState {
 
 export interface CardStatusBadge {
   label: string;
-  variant: 'running' | 'resolving' | 'queued' | 'out_of_credit' | 'error';
+  variant: 'running' | 'resolving' | 'queued' | 'out_of_credit' | 'error' | 'plan_ready';
   spinning: boolean;
 }
 
 export function getAgentTaskModeLabel(mode: AgentTaskMode): string {
   switch (mode) {
+    case 'plan':
+      return 'Plan';
     case 'resolve_conflict':
       return 'Resolve Conflict';
     case 'continue':
@@ -63,7 +65,7 @@ export function isResolvingConflict(
 
 export function getCardStatusBadge(
   card: Pick<Card, 'agentStatus' | 'agentProgress'> &
-    Partial<Pick<Card, 'creditError' | 'comments' | 'updatedAt'>>,
+    Partial<Pick<Card, 'column' | 'plan' | 'creditError' | 'comments' | 'updatedAt'>>,
   options?: { resolvingStarting?: boolean },
 ): CardStatusBadge | null {
   if (options?.resolvingStarting || isResolvingConflict(card)) {
@@ -78,11 +80,13 @@ export function getCardStatusBadge(
 
   if (card.agentStatus === 'running') {
     const label =
-      card.agentProgress?.mode === 'update'
-        ? 'Updating PR'
-        : card.agentProgress?.mode === 'continue'
-          ? 'Continuing'
-          : 'Running';
+      card.agentProgress?.mode === 'plan'
+        ? 'Planning'
+        : card.agentProgress?.mode === 'update'
+          ? 'Updating PR'
+          : card.agentProgress?.mode === 'continue'
+            ? 'Continuing'
+            : 'Running';
     return {
       label,
       variant: 'running',
@@ -117,6 +121,19 @@ export function getCardStatusBadge(
     return {
       label: 'Error',
       variant: 'error',
+      spinning: false,
+    };
+  }
+
+  if (
+    card.column === 'plan_review' ||
+    (card.plan?.status === 'awaiting_approval' &&
+      card.column !== 'done' &&
+      card.column !== 'cancelled')
+  ) {
+    return {
+      label: 'Plan ready',
+      variant: 'plan_ready',
       spinning: false,
     };
   }

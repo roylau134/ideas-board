@@ -252,3 +252,13 @@
 .card-stop-btn:hover {
   background: rgba(239, 68, 68, 0.28);
 }
+
+.status-plan_ready {
+  background: rgba(168, 85, 247, 0.2);
+  color: #d8b4fe;
+}
+
+.card-mode-plan {
+  background: rgba(168, 85, 247, 0.2);
+  color: #d8b4fe;
+}

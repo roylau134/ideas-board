@@ -29,6 +29,7 @@ const DEFAULT_STATE: BoardState = {
     autoPickDelaySec: 5,
     autoPickupPaused: false,
     maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
+    requirePlanApproval: false,
   },
   cards: [],
 };
@@ -102,6 +103,11 @@ class Store {
           ? patch.maxConcurrentCards
           : this.state.config.maxConcurrentCards,
       ),
+      requirePlanApproval: Boolean(
+        patch.requirePlanApproval !== undefined
+          ? patch.requirePlanApproval
+          : this.state.config.requirePlanApproval,
+      ),
     };
     this.save();
     return this.state.config;
@@ -144,6 +150,7 @@ class Store {
         | 'column'
         | 'prUrl'
         | 'prStatus'
+        | 'plan'
         | 'agentStatus'
         | 'creditError'
         | 'agentProgress'
@@ -167,6 +174,9 @@ class Store {
     }
     if ('creditError' in patch && !patch.creditError) {
       delete card.creditError;
+    }
+    if ('plan' in patch && !patch.plan) {
+      delete card.plan;
     }
     this.save();
     return card;
