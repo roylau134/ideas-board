@@ -187,7 +187,7 @@ test('shows JIRA-style card IDs, syncs URL deep-links, copies share link, and su
 
     // Create a new card and verify it gets PROJ-3
     await page.getByRole('button', { name: 'New Card' }).click();
-    await page.locator('.modal input.input').fill('Custom prefix task');
+    await page.locator('.modal').getByLabel('Title').fill('Custom prefix task');
     await page.getByRole('button', { name: 'Create Card' }).click();
 
     const newCard = page.locator('.card', { hasText: 'Custom prefix task' });

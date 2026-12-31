@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Box, Heading } from 'braid-design-system';
 import { Ban, RefreshCw, X } from 'lucide-react';
 import { getCardAction, getCardCreditError } from '../../shared/credit-error';
 import { canDraftPlanForCard } from '../../shared/plan';
@@ -247,11 +248,16 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal modal-card-detail" onClick={(e) => e.stopPropagation()}>
+      <Box
+        background="surface"
+        borderRadius="xlarge"
+        className="modal modal-card-detail"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <div className="modal-header-title">
             <CardKeyBadge card={card} showCopyLink />
-            <strong>{card.title}</strong>
+            <Heading level="4">{card.title}</Heading>
             {headerStatusBadge && (
               <span className={`status-pill status-${headerStatusBadge.variant}`}>
                 {headerStatusBadge.spinning && <RefreshCw size={10} className="spin" />}
@@ -387,7 +393,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
             )
           }
         />
-      </div>
+      </Box>
     </div>
   );
 }

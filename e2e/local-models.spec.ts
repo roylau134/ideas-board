@@ -277,9 +277,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await expect(modal).toBeVisible();
 
     // Point agent command to a nonexistent agy binary and click Scan Models
-    const cmdInput = modal
-      .locator('.field', { hasText: 'Local Agent CLI Command' })
-      .locator('input.input');
+    const cmdInput = modal.getByLabel('Local Agent CLI Command');
     await cmdInput.fill('/nonexistent/bin/agy -p');
 
     await modal.getByRole('button', { name: 'Scan Models' }).click();

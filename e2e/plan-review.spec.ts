@@ -111,7 +111,7 @@ if (prompt.includes('do NOT modify any files')) {
     await page.getByRole('button', { name: /New Card/i }).click();
     await page.getByPlaceholder(/Add dark mode toggle/i).fill('Plan-first feature');
     await page.getByPlaceholder(/Details, acceptance criteria/i).fill('Verify plan review before coding');
-    await page.locator('.modal select.select').selectOption('todo');
+    await page.getByLabel('Initial Column').selectOption('todo');
     await page.getByRole('button', { name: /Create Card/i }).click();
 
     // Open card and click Run Agent Now -> should draft plan and move to Plan Review

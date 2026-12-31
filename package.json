@@ -15,6 +15,8 @@
     "test:all": "npm test && npm run test:e2e"
   },
   "dependencies": {
+    "@vanilla-extract/css": "^1.21.3",
+    "braid-design-system": "^34.13.0",
     "lucide-react": "^0.475.0",
     "mermaid": "^13.0.0",
     "react": "^19.0.0",
@@ -26,6 +28,7 @@
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "@types/ws": "^8.5.14",
+    "@vanilla-extract/vite-plugin": "^5.2.6",
     "@vitejs/plugin-react": "^4.3.4",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",

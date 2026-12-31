@@ -221,7 +221,7 @@ test.describe('Resolve Conflict Web UI', () => {
 
     const cardTile = prReviewCol.locator('.card', { hasText: 'Conflicted Feature PR' });
     await expect(cardTile).toBeVisible();
-    await cardTile.click();
+    await cardTile.locator('.card-title').click();
 
     const modal = page.locator('.modal');
     await expect(modal).toBeVisible();
@@ -421,7 +421,7 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('.card', { hasText: 'Error Feedback Card' }).click();
+    await page.locator('.card', { hasText: 'Error Feedback Card' }).locator('.card-title').click();
     const modal = page.locator('.modal');
     const banner = modal.locator('.modal-feedback-banner');
 
@@ -491,7 +491,7 @@ test.describe('Resolve Conflict Web UI', () => {
 
     try {
       await page.goto(restarted.baseUrl);
-      await page.locator('.card', { hasText: 'Stale Running Card' }).click();
+      await page.locator('.card', { hasText: 'Stale Running Card' }).locator('.card-title').click();
       const modal = page.locator('.modal');
 
       const resolveBtn = modal.getByRole('button', { name: 'Resolve Conflict' });
