@@ -12,6 +12,7 @@ import { CardCommentsSection } from './CardCommentsSection';
 import { CardModalFooter } from './CardModalFooter';
 import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
+import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardModalProps {
   card: Card;
@@ -20,12 +21,7 @@ interface CardModalProps {
   onClose: () => void;
 }
 
-export function CardModal({
-  card,
-  onCardUpdated,
-  onSyncStatusUpdated,
-  onClose,
-}: CardModalProps) {
+export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }: CardModalProps) {
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [checkingPrStatus, setCheckingPrStatus] = useState(false);
@@ -97,12 +93,8 @@ export function CardModal({
 
   useEffect(() => {
     if (card.agentStatus !== 'running') return;
-    if (commentsRef.current) {
-      commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
-    }
-    if (stepsRef.current) {
-      stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
-    }
+    if (commentsRef.current) commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
+    if (stepsRef.current) stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
   }, [card.agentStatus, card.updatedAt, card.comments.length]);
 
   const progressSummary = card.agentProgress
@@ -254,7 +246,7 @@ export function CardModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal-card-detail" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-header-title">
             <strong>{card.title}</strong>
@@ -270,84 +262,92 @@ export function CardModal({
           </button>
         </div>
 
-        <div className="modal-body">
-          <div className="field">
-            <label>Status Column</label>
-            <div className="status-select-row">
-              <select
-                className="select"
-                value={card.column}
-                onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
-              >
-                {COLUMNS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-              {!isTerminalColumn(card.column) && (
-                <button
-                  type="button"
-                  className="btn btn-muted"
-                  onClick={() => void updateField({ column: 'cancelled' })}
-                  title="Mark this card as Cancelled so it will not move forward"
-                >
-                  <Ban size={14} />
-                  Cancel Card
-                </button>
+        <div className="modal-body modal-body-card-detail">
+          <div className="card-detail-layout">
+            <div className="card-detail-main">
+              <div className="field">
+                <label>Status Column</label>
+                <div className="status-select-row">
+                  <select
+                    className="select"
+                    value={card.column}
+                    onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
+                  >
+                    {COLUMNS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  {!isTerminalColumn(card.column) && (
+                    <button
+                      type="button"
+                      className="btn btn-muted"
+                      onClick={() => void updateField({ column: 'cancelled' })}
+                      title="Mark this card as Cancelled so it will not move forward"
+                    >
+                      <Ban size={14} />
+                      Cancel Card
+                    </button>
+                  )}
+                </div>
+                {card.column === 'cancelled' && (
+                  <div className="cancelled-notice" role="status">
+                    <Ban size={14} />
+                    <span>
+                      This card is <strong>Cancelled</strong> and will not move forward. Change its
+                      status column above to reopen it.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <CardPrSection
+                card={card}
+                prUrlDraft={prUrlDraft}
+                onChangePrUrlDraft={setPrUrlDraft}
+                savingPrUrl={savingPrUrl}
+                checkingPrStatus={checkingPrStatus}
+                prSyncFeedback={prSyncFeedback}
+                onSavePrUrl={savePrUrl}
+                onCheckPrStatus={() => void checkPrStatusNow()}
+              />
+
+              {card.description && (
+                <div className="field">
+                  <label>Description</label>
+                  <div className="card-detail-description">
+                    <MarkdownRenderer content={card.description} />
+                  </div>
+                </div>
+              )}
+
+              <CardPlanSection
+                card={card}
+                onCardUpdated={onCardUpdated}
+                onActionError={setActionError}
+              />
+
+              {card.agentProgress && progressSummary && (
+                <AgentProgressPanel
+                  agentStatus={card.agentStatus}
+                  progress={card.agentProgress}
+                  summary={progressSummary}
+                  stepsRef={stepsRef}
+                />
               )}
             </div>
-            {card.column === 'cancelled' && (
-              <div className="cancelled-notice" role="status">
-                <Ban size={14} />
-                <span>
-                  This card is <strong>Cancelled</strong> and will not move forward. Change its status
-                  column above to reopen it.
-                </span>
-              </div>
-            )}
-          </div>
 
-          <CardPrSection
-            card={card}
-            prUrlDraft={prUrlDraft}
-            onChangePrUrlDraft={setPrUrlDraft}
-            savingPrUrl={savingPrUrl}
-            checkingPrStatus={checkingPrStatus}
-            prSyncFeedback={prSyncFeedback}
-            onSavePrUrl={savePrUrl}
-            onCheckPrStatus={() => void checkPrStatusNow()}
-          />
-
-          {card.description && (
-            <div className="field">
-              <label>Description</label>
-              <div className="comment">{card.description}</div>
+            <div className="card-detail-comments">
+              <CardCommentsSection
+                card={card}
+                now={now}
+                commentsRef={commentsRef}
+                onCardUpdated={onCardUpdated}
+                onActionError={setActionError}
+              />
             </div>
-          )}
-
-          <CardPlanSection
-            card={card}
-            onCardUpdated={onCardUpdated}
-            onActionError={setActionError}
-          />
-
-          {card.agentProgress && progressSummary && (
-            <AgentProgressPanel
-              agentStatus={card.agentStatus}
-              progress={card.agentProgress}
-              summary={progressSummary}
-              stepsRef={stepsRef}
-            />
-          )}
-
-          <CardCommentsSection
-            card={card}
-            now={now}
-            commentsRef={commentsRef}
-            onCardUpdated={onCardUpdated}
-            onActionError={setActionError}
-          />
+          </div>
         </div>
 
         <CardModalFooter
