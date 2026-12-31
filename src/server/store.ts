@@ -9,6 +9,13 @@ import type {
   RepoConfig,
 } from '../shared/types.js';
 import {
+  DEFAULT_CARD_KEY_PREFIX,
+  findCardByRef,
+  formatCardKey,
+  normalizeCardKeyPrefix,
+  parseCardKeyNumber,
+} from '../shared/card-key.js';
+import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   DEFAULT_NEW_CARD_COLUMN,
   normalizeMaxConcurrentCards,
@@ -26,12 +33,14 @@ const DEFAULT_STATE: BoardState = {
     repoPrompt: '',
     agentCommand: 'agy',
     agentModel: '',
+    cardKeyPrefix: DEFAULT_CARD_KEY_PREFIX,
     autoPickDelaySec: 5,
     autoPickupPaused: false,
     maxConcurrentCards: DEFAULT_MAX_CONCURRENT_CARDS,
     requirePlanApproval: false,
   },
   cards: [],
+  nextCardNumber: 1,
 };
 
 type Listener = (state: BoardState) => void;
@@ -49,13 +58,21 @@ class Store {
       if (fs.existsSync(DATA_FILE)) {
         const raw = fs.readFileSync(DATA_FILE, 'utf8');
         const parsed = JSON.parse(raw) as Partial<BoardState>;
-        const mergedConfig = { ...DEFAULT_STATE.config, ...(parsed.config ?? {}) };
+        const mergedConfig = {
+          ...DEFAULT_STATE.config,
+          ...(parsed.config ?? {}),
+        };
+        const prefix = normalizeCardKeyPrefix(mergedConfig.cardKeyPrefix);
+        const cards = Array.isArray(parsed.cards) ? parsed.cards : [];
+        const { nextCardNumber } = this.ensureCardKeys(cards, prefix, parsed.nextCardNumber);
         return {
           config: {
             ...mergedConfig,
+            cardKeyPrefix: prefix,
             maxConcurrentCards: normalizeMaxConcurrentCards(mergedConfig.maxConcurrentCards),
           },
-          cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+          cards,
+          nextCardNumber,
           ...(parsed.localModels && Array.isArray(parsed.localModels.models)
             ? { localModels: parsed.localModels }
             : {}),
@@ -65,6 +82,43 @@ class Store {
       console.error('Failed to load .ideas-board.json, using default state:', err);
     }
     return structuredClone(DEFAULT_STATE);
+  }
+
+  private ensureCardKeys(
+    cards: Card[],
+    prefix: string,
+    storedNextNumber?: number,
+  ): { nextCardNumber: number } {
+    const usedNumbers = new Set<number>();
+    let maxNumber = 0;
+    for (const card of cards) {
+      const parsed = parseCardKeyNumber(card.key);
+      if (parsed !== null) {
+        usedNumbers.add(parsed);
+        if (parsed > maxNumber) maxNumber = parsed;
+      }
+    }
+
+    const missingKeyCards = cards
+      .filter((c) => !c.key || parseCardKeyNumber(c.key) === null)
+      .sort((a, b) => Date.parse(a.createdAt || '') - Date.parse(b.createdAt || ''));
+
+    let cursor = 1;
+    for (const card of missingKeyCards) {
+      while (usedNumbers.has(cursor)) {
+        cursor += 1;
+      }
+      card.key = formatCardKey(prefix, cursor);
+      usedNumbers.add(cursor);
+      if (cursor > maxNumber) maxNumber = cursor;
+      cursor += 1;
+    }
+
+    const baseNext =
+      typeof storedNextNumber === 'number' && Number.isSafeInteger(storedNextNumber) && storedNextNumber >= 1
+        ? storedNextNumber
+        : 1;
+    return { nextCardNumber: Math.max(baseNext, maxNumber + 1) };
   }
 
   private save() {
@@ -93,6 +147,11 @@ class Store {
         typeof patch.agentModel === 'string'
           ? patch.agentModel.trim()
           : (this.state.config.agentModel ?? ''),
+      cardKeyPrefix: normalizeCardKeyPrefix(
+        patch.cardKeyPrefix !== undefined
+          ? patch.cardKeyPrefix
+          : this.state.config.cardKeyPrefix,
+      ),
       autoPickupPaused: Boolean(
         patch.autoPickupPaused !== undefined
           ? patch.autoPickupPaused
@@ -119,14 +178,25 @@ class Store {
     return localModels;
   }
 
-  getCard(id: string): Card | undefined {
-    return this.state.cards.find((c) => c.id === id);
+  getCard(idOrKey: string): Card | undefined {
+    return findCardByRef(this.state.cards, idOrKey);
   }
 
   createCard(input: { title: string; description?: string; column?: ColumnId }): Card {
     const now = new Date().toISOString();
+    const prefix = normalizeCardKeyPrefix(this.state.config.cardKeyPrefix);
+    const nextNumber =
+      typeof this.state.nextCardNumber === 'number' &&
+      Number.isSafeInteger(this.state.nextCardNumber) &&
+      this.state.nextCardNumber >= 1
+        ? this.state.nextCardNumber
+        : 1;
+    const key = formatCardKey(prefix, nextNumber);
+    this.state.nextCardNumber = nextNumber + 1;
+
     const card: Card = {
       id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      key,
       title: input.title.trim(),
       description: (input.description ?? '').trim(),
       column: input.column ?? DEFAULT_NEW_CARD_COLUMN,
@@ -182,9 +252,11 @@ class Store {
     return card;
   }
 
-  deleteCard(id: string): boolean {
+  deleteCard(idOrKey: string): boolean {
+    const target = this.getCard(idOrKey);
+    if (!target) return false;
     const before = this.state.cards.length;
-    this.state.cards = this.state.cards.filter((c) => c.id !== id);
+    this.state.cards = this.state.cards.filter((c) => c.id !== target.id);
     if (this.state.cards.length !== before) {
       this.save();
       return true;

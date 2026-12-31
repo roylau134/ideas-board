@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { findCardByRef, parseCardRefFromLocation } from '../shared/card-key';
 import { COLUMNS, normalizeMaxConcurrentCards } from '../shared/types';
 import { BoardColumn } from './components/BoardColumn';
 import { BoardHeader } from './components/BoardHeader';
@@ -48,12 +49,39 @@ export default function App() {
     onLocalModelsUpdated: applyLocalModelsUpdate,
   });
 
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [selectedCardRef, setSelectedCardRef] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseCardRefFromLocation(window.location) : null,
+  );
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
-  const selectedCard = state.cards.find((c) => c.id === selectedCardId) ?? null;
+  useEffect(() => {
+    const onPopState = () => {
+      setSelectedCardRef(parseCardRefFromLocation(window.location));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const selectedCard = findCardByRef(state.cards, selectedCardRef) ?? null;
+
+  function handleSelectCard(cardId: string) {
+    const card = findCardByRef(state.cards, cardId);
+    const ref = card?.key ?? cardId;
+    setSelectedCardRef(ref);
+    const nextUrl = `/?card=${encodeURIComponent(ref)}`;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.pushState({ cardRef: ref }, '', nextUrl);
+    }
+  }
+
+  function handleCloseCard() {
+    setSelectedCardRef(null);
+    if (window.location.pathname !== '/' || window.location.search) {
+      window.history.pushState({}, '', '/');
+    }
+  }
   const runningCount = state.cards.filter((c) => c.agentStatus === 'running').length;
   const maxConcurrentCards = normalizeMaxConcurrentCards(state.config.maxConcurrentCards);
 
@@ -119,7 +147,7 @@ export default function App() {
                 setDraggedCardId(null);
               }
             }}
-            onSelectCard={setSelectedCardId}
+            onSelectCard={handleSelectCard}
             onResolveConflictCard={(cardId) => void resolveConflictFromCard(cardId)}
             onStopAgentCard={(cardId) => void stopAgent(cardId)}
           />
@@ -145,7 +173,7 @@ export default function App() {
           card={selectedCard}
           onCardUpdated={applyCardUpdate}
           onSyncStatusUpdated={applySyncStatus}
-          onClose={() => setSelectedCardId(null)}
+          onClose={handleCloseCard}
         />
       )}
     </div>
