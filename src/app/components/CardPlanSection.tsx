@@ -9,6 +9,7 @@ import {
   Save,
   X,
 } from 'lucide-react';
+import { normalizePlanContent } from '../../shared/plan';
 import { isTerminalColumn, type Card } from '../../shared/types';
 import {
   approveCardPlanApi,
@@ -49,6 +50,7 @@ export function CardPlanSection({
   }, [card.id]);
 
   const { plan } = card;
+  const normalizedPlanContent = plan?.content ? normalizePlanContent(plan.content) : '';
   const isPlanReview = card.column === 'plan_review';
 
   if (!plan && !isPlanReview) {
@@ -67,7 +69,7 @@ export function CardPlanSection({
 
   function startEditing() {
     onActionError(null);
-    setDraftContent(plan?.content ?? '');
+    setDraftContent(normalizedPlanContent);
     setEditorTab('write');
     setIsEditing(true);
   }
@@ -275,8 +277,8 @@ export function CardPlanSection({
             </button>
           </div>
         </div>
-      ) : plan?.content ? (
-        <MarkdownRenderer content={plan.content} className="plan-content" />
+      ) : normalizedPlanContent ? (
+        <MarkdownRenderer content={normalizedPlanContent} className="plan-content" />
       ) : (
         <div className="plan-empty">
           No plan drafted yet. Click <strong>Draft Plan</strong> to ask the LLM to propose an
