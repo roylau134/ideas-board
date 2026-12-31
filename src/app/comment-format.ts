@@ -1,5 +1,9 @@
 import type { Comment } from '../shared/types';
-import { formatReadableLogLine, type ReadableLogEntry } from './log-format';
+import {
+  collapseConsecutiveLogEntries,
+  formatReadableLogLine,
+  type ReadableLogEntry,
+} from './log-format';
 
 export type CommentFilter = 'all' | 'user' | 'agent';
 
@@ -43,7 +47,7 @@ export function segmentAgentComment(text: string): CommentSegment[] {
 
   const flushLogs = () => {
     if (pendingLogEntries.length > 0) {
-      segments.push({ type: 'log', entries: pendingLogEntries });
+      segments.push({ type: 'log', entries: collapseConsecutiveLogEntries(pendingLogEntries) });
       pendingLogEntries = [];
     }
   };

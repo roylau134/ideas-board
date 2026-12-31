@@ -2,7 +2,12 @@ import { useState, type RefObject } from 'react';
 import { Activity, FileText } from 'lucide-react';
 import { formatBytes, type AgentProgressSummary } from '../../shared/progress';
 import type { AgentProgress, Card } from '../../shared/types';
-import { formatReadableActivity, formatReadableLogLine } from '../log-format';
+import {
+  collapseConsecutiveLogEntries,
+  formatReadableActivity,
+  formatReadableLogLine,
+  type ReadableLogEntry,
+} from '../log-format';
 import { getAgentTaskModeLabel } from '../resolve-conflict';
 import { InitialPromptModal } from './InitialPromptModal';
 
@@ -101,21 +106,26 @@ export function AgentProgressPanel({
 
       {progress.recentSteps.length > 0 && (
         <div className="progress-steps" ref={stepsRef}>
-          {progress.recentSteps.map((step, idx) => {
-            const entry = formatReadableLogLine(step);
-            if (!entry) return null;
-            return (
-              <div
-                key={`${idx}-${step}`}
-                className={`progress-step progress-step-${entry.kind}`}
-                title={entry.raw}
-              >
-                {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
-                {entry.icon && <span className="log-icon">{entry.icon}</span>}
-                <span className="log-text">{entry.text}</span>
-              </div>
-            );
-          })}
+          {collapseConsecutiveLogEntries(
+            progress.recentSteps
+              .map((step) => formatReadableLogLine(step))
+              .filter((entry): entry is ReadableLogEntry => entry !== null),
+          ).map((entry, idx) => (
+            <div
+              key={`${idx}-${entry.raw}`}
+              className={`progress-step progress-step-${entry.kind}`}
+              title={entry.raw}
+            >
+              {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
+              {entry.icon && <span className="log-icon">{entry.icon}</span>}
+              <span className="log-text">{entry.text}</span>
+              {entry.count && entry.count > 1 && (
+                <span className="log-repeat-badge" title={`Repeated ${entry.count} times`}>
+                  ×{entry.count}
+                </span>
+              )}
+            </div>
+          ))}
         </div>
       )}
 

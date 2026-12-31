@@ -15,6 +15,7 @@ export interface ReadableLogEntry {
   text: string;
   raw: string;
   kind: ReadableLogKind;
+  count?: number;
 }
 
 const TIMESTAMP_PREFIX_RE = /^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/;
@@ -101,6 +102,9 @@ function formatToolResultBody(body: string, isError: boolean): { icon: string; t
 
 function formatBulletBody(body: string): { icon: string; text: string } {
   const normalized = body.trim();
+  if (/^step_update$/i.test(normalized)) {
+    return { icon: '📋', text: 'Updated progress' };
+  }
 
   const colonIdx = normalized.indexOf(':');
   if (colonIdx > 0) {
@@ -149,18 +153,10 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
     return { timestamp, icon: '💭', text: body.slice(3).trim(), raw: rawLine, kind: 'thinking' };
   }
   if (body.startsWith('📋 ')) {
-    const text = body.slice(3).trim();
-    if (/^updated progress$/i.test(text)) {
-      return null;
-    }
-    return { timestamp, icon: '📋', text, raw: rawLine, kind: 'progress' };
+    return { timestamp, icon: '📋', text: body.slice(3).trim(), raw: rawLine, kind: 'progress' };
   }
   if (body.startsWith('• ')) {
-    const inner = body.slice(2).trim();
-    if (/^step_update$/i.test(inner)) {
-      return null;
-    }
-    const formatted = formatBulletBody(inner);
+    const formatted = formatBulletBody(body.slice(2).trim());
     return { timestamp, ...formatted, raw: rawLine, kind: 'progress' };
   }
   if (body.startsWith('📊 ')) {
@@ -223,6 +219,29 @@ export function formatReadableActivity(activity: string): string {
   return trimmed;
 }
 
+export function collapseConsecutiveLogEntries(entries: ReadableLogEntry[]): ReadableLogEntry[] {
+  const collapsed: ReadableLogEntry[] = [];
+  for (const entry of entries) {
+    const prev = collapsed[collapsed.length - 1];
+    if (
+      prev &&
+      prev.kind !== 'text' &&
+      prev.kind === entry.kind &&
+      prev.icon === entry.icon &&
+      prev.text === entry.text
+    ) {
+      prev.count = (prev.count ?? 1) + (entry.count ?? 1);
+      if (entry.timestamp) {
+        prev.timestamp = entry.timestamp;
+      }
+      prev.raw = entry.raw;
+    } else {
+      collapsed.push({ ...entry });
+    }
+  }
+  return collapsed;
+}
+
 export function parseReadableLogBlock(text: string): ReadableLogEntry[] {
   const entries: ReadableLogEntry[] = [];
   for (const line of text.split('\n')) {
@@ -231,5 +250,5 @@ export function parseReadableLogBlock(text: string): ReadableLogEntry[] {
       entries.push(parsed);
     }
   }
-  return entries;
+  return collapseConsecutiveLogEntries(entries);
 }

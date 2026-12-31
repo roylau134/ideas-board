@@ -158,7 +158,7 @@ export function parseStepUpdateEvent(
     } else if (status) {
       summary = `Progress update: ${status}`;
     } else {
-      return null;
+      summary = 'Updated progress';
     }
   }
 

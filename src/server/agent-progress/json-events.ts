@@ -1,7 +1,6 @@
 import { parseAgyEvent } from './agy-events.js';
 import {
   isNoisyProtocolEvent,
-  isStepUpdateEvent,
   parseFallbackJsonEvent,
   parseStepUpdateEvent,
 } from './humanize.js';
@@ -375,8 +374,9 @@ export function parseJsonEvent(
     return null;
   }
 
-  if (isStepUpdateEvent(eventLabel)) {
-    return parseStepUpdateEvent(eventLabel, obj, ts);
+  const stepUpdate = parseStepUpdateEvent(eventLabel, obj, ts);
+  if (stepUpdate) {
+    return stepUpdate;
   }
 
   return parseFallbackJsonEvent(eventLabel, obj, ts);

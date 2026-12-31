@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  collapseConsecutiveLogEntries,
   formatReadableActivity,
   formatReadableLogLine,
   parseReadableLogBlock,
 } from './log-format.js';
 
 describe('formatReadableLogLine', () => {
-  it('ignores generic Updated progress and legacy step_update spam lines', () => {
-    assert.equal(formatReadableLogLine('[17:00:08] • step_update'), null);
-    assert.equal(formatReadableLogLine('[11:08:48] 📋 Updated progress'), null);
-    assert.equal(formatReadableLogLine('📋 Updated progress'), null);
+  it('turns legacy step_update lines into plain English', () => {
+    const entry = formatReadableLogLine('[17:00:08] • step_update');
+    assert.deepEqual(entry, {
+      timestamp: '17:00:08',
+      icon: '📋',
+      text: 'Updated progress',
+      raw: '[17:00:08] • step_update',
+      kind: 'progress',
+    });
 
     const meaningful = formatReadableLogLine('[11:08:49] 📋 Working on: Run tests (1/3 done)');
     assert.deepEqual(meaningful, {
@@ -73,12 +79,38 @@ describe('formatReadableActivity and parseReadableLogBlock', () => {
     assert.equal(formatReadableActivity('status_changed'), 'Status changed');
   });
 
-  it('parses multiline logs and drops blank and Updated progress spam lines', () => {
+  it('parses multiline logs, drops blank lines, and stacks consecutive identical entries', () => {
     const entries = parseReadableLogBlock(
-      '[17:00:08] • step_update\n[11:08:48] 📋 Updated progress\n\n[17:00:09] 🔧 edit_file: /repo/src/app/App.tsx\nDone!',
+      [
+        '[17:00:08] • step_update',
+        '[17:00:09] 📋 Updated progress',
+        '[17:00:10] 📋 Updated progress',
+        '',
+        '[17:00:11] 🔧 edit_file: /repo/src/app/App.tsx',
+        '[17:00:12] 📋 Updated progress',
+        'Done!',
+        'Done!',
+      ].join('\n'),
     );
-    assert.equal(entries.length, 2);
-    assert.equal(entries[0].text, 'Editing file: app/App.tsx');
-    assert.equal(entries[1].text, 'Done!');
+    assert.equal(entries.length, 5);
+    assert.equal(entries[0].text, 'Updated progress');
+    assert.equal(entries[0].timestamp, '17:00:10');
+    assert.equal(entries[0].count, 3);
+    assert.equal(entries[1].text, 'Editing file: app/App.tsx');
+    assert.equal(entries[1].count, undefined);
+    assert.equal(entries[2].text, 'Updated progress');
+    assert.equal(entries[2].count, undefined);
+    assert.equal(entries[3].text, 'Done!');
+    assert.equal(entries[4].text, 'Done!');
+  });
+
+  it('collapseConsecutiveLogEntries sums pre-existing counts and preserves non-consecutive entries', () => {
+    const collapsed = collapseConsecutiveLogEntries([
+      { timestamp: '12:00:01', icon: '📋', text: 'Updated progress', raw: 'a', kind: 'progress', count: 2 },
+      { timestamp: '12:00:02', icon: '📋', text: 'Updated progress', raw: 'b', kind: 'progress' },
+    ]);
+    assert.equal(collapsed.length, 1);
+    assert.equal(collapsed[0].count, 3);
+    assert.equal(collapsed[0].timestamp, '12:00:02');
   });
 });

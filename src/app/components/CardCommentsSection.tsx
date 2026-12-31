@@ -231,6 +231,14 @@ export function CardCommentsSection({
                                   )}
                                   {entry.icon && <span className="log-icon">{entry.icon}</span>}
                                   <span className="log-text">{entry.text}</span>
+                                  {entry.count && entry.count > 1 && (
+                                    <span
+                                      className="log-repeat-badge"
+                                      title={`Repeated ${entry.count} times`}
+                                    >
+                                      ×{entry.count}
+                                    </span>
+                                  )}
                                 </div>
                               ))}
                             </div>
