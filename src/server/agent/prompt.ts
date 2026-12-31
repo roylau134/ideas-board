@@ -131,6 +131,7 @@ export function buildPrompt(
 
   return [
     repoPrompt ? `Repository Context:\n${repoPrompt}\n` : '',
+    card.key ? `Task ID: ${card.key}` : '',
     `Task Title: ${card.title}`,
     card.description ? `Task Description:\n${card.description}` : '',
     prUrl ? `PR URL: ${prUrl}` : '',

@@ -22,6 +22,7 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict';
+import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
   card: Card;
@@ -65,6 +66,9 @@ export function BoardCard({
       onDragStart={onDragStart}
       onClick={onSelect}
     >
+      <div className="card-header-row">
+        <CardKeyBadge card={card} />
+      </div>
       <div className="card-title">{card.title}</div>
       {runningSummary && card.agentProgress && (
         <div className={`card-progress card-progress-${runningSummary.health}`}>
