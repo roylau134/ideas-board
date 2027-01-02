@@ -83,6 +83,7 @@ globalStyle('.card-key-badge', {
   fontSize: '0.7rem',
   fontWeight: 700,
   letterSpacing: '0.02em',
+  lineHeight: 1.3,
   whiteSpace: 'nowrap',
 });
 
@@ -180,6 +181,8 @@ globalStyle('.card-pr-missing', {
   color: tones.caution.color,
   fontSize: '0.7rem',
   fontWeight: 600,
+  lineHeight: 1.3,
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.card-pr-status', {
@@ -190,6 +193,8 @@ globalStyle('.card-pr-status', {
   borderRadius: '4px',
   fontSize: '0.68rem',
   fontWeight: 600,
+  lineHeight: 1.3,
+  whiteSpace: 'nowrap',
   border: '1px solid transparent',
 });
 

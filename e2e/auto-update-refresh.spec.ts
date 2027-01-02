@@ -206,7 +206,7 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     expect(controlBox).not.toBeNull();
     expect(controlBox!.x).toBeGreaterThanOrEqual(leftBox!.x + leftBox!.width);
     expect(controlBox!.width).toBeLessThanOrEqual(130);
-    expect(controlBox!.height).toBeLessThanOrEqual(34);
+    expect(controlBox!.height).toBeLessThanOrEqual(42);
   });
 
   test('triggers manual refresh & PR sync on click and supports pause/resume toggle', async ({

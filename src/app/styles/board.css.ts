@@ -4,7 +4,7 @@ import { borders, surfaces, text, tones } from './tokens';
 globalStyle('.board', {
   display: 'grid',
   gridAutoFlow: 'column',
-  gridAutoColumns: 'minmax(220px, 1fr)',
+  gridAutoColumns: 'minmax(240px, 1fr)',
   gap: '14px',
   padding: '16px 20px',
   overflowX: 'auto',
@@ -96,6 +96,8 @@ globalStyle('.column-plan-btn', {
   color: text.secondary,
   fontSize: '0.7rem',
   fontWeight: 600,
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
   cursor: 'pointer',
 });
 
@@ -131,10 +133,12 @@ globalStyle('.column-empty-hint', {
 
 globalStyle('.column-header', {
   padding: '12px 14px',
+  minHeight: '46px',
   borderBottom: `1px solid ${borders.standard}`,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
+  gap: '8px',
 });
 
 globalStyle('.column-title', {
@@ -143,12 +147,16 @@ globalStyle('.column-title', {
   gap: '6px',
   fontWeight: 600,
   fontSize: '0.9rem',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
 });
 
 globalStyle('.column-header-meta', {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
 });
 
 globalStyle('.column-warning-pill', {
@@ -159,6 +167,8 @@ globalStyle('.column-warning-pill', {
   border: `1px solid ${tones.caution.border}`,
   padding: '1px 6px',
   borderRadius: '999px',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
 });
 
 globalStyle('.column-sync-btn', {
@@ -172,6 +182,8 @@ globalStyle('.column-sync-btn', {
   color: tones.accent.color,
   fontSize: '0.7rem',
   fontWeight: 600,
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
   cursor: 'pointer',
 });
 
@@ -193,6 +205,7 @@ globalStyle('.column-count', {
   padding: '2px 7px',
   borderRadius: '999px',
   whiteSpace: 'nowrap',
+  flexShrink: 0,
 });
 
 globalStyle('.column-body', {

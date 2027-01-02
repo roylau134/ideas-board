@@ -22,6 +22,7 @@ globalStyle('.braid-btn-inner', {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.braid-banners', {
@@ -65,6 +66,8 @@ globalStyle('.btn', {
   cursor: 'pointer',
   fontSize: '0.875rem',
   fontWeight: 500,
+  lineHeight: 1.2,
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.btn:hover', {
