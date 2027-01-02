@@ -44,7 +44,25 @@ globalStyle('.card-header-row', {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
+  gap: '6px',
   marginBottom: '4px',
+});
+
+globalStyle('.card-repo-badge', {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '4px',
+  padding: '1px 6px',
+  borderRadius: '4px',
+  background: tones.info.background,
+  border: `1px solid ${tones.info.border}`,
+  color: tones.info.color,
+  fontSize: '0.68rem',
+  fontWeight: 600,
+  maxWidth: '130px',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.card-key-group', {

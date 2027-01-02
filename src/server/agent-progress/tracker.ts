@@ -3,6 +3,7 @@ import type { AgentProgress, AgentTaskMode } from '../../shared/types.js';
 import {
   extractAllGithubPrUrls,
   extractExplicitPrUrl,
+  parseGithubPrUrl,
 } from '../pr-sync/parsers.js';
 import { formatClock, parseProgressLine } from './parser.js';
 
@@ -25,6 +26,7 @@ export interface AgentProgressTrackerOptions {
   initialLog: string;
   initialActivity?: string;
   ignoredPrUrls?: Iterable<string>;
+  expectedGithubRepo?: string | null;
   now?: Date;
 }
 
@@ -36,12 +38,14 @@ export class AgentProgressTracker {
   private stderrBuf = '';
   private lastDeltaEndedWithoutNewline = false;
   private scanTail = '';
+  private permissionScanTail = '';
   private rawOutputTail = '';
   private parsedOutputTail = '';
   private finalResultText = '';
   private detectedExplicitPrUrl?: string;
   private detectedAnyPrUrl?: string;
   private ignoredPrUrls: Set<string>;
+  private expectedGithubRepo?: string;
   private headlessPermissionDenied = false;
 
   constructor(options: AgentProgressTrackerOptions) {
@@ -50,6 +54,8 @@ export class AgentProgressTracker {
     this.ignoredPrUrls = new Set(
       Array.from(options.ignoredPrUrls ?? [], (url) => url.trim().toLowerCase()).filter(Boolean),
     );
+    const normalizedExpectedRepo = options.expectedGithubRepo?.trim().toLowerCase();
+    this.expectedGithubRepo = normalizedExpectedRepo || undefined;
     this.progress = {
       pid: options.pid,
       runId: options.runId,
@@ -80,26 +86,45 @@ export class AgentProgressTracker {
     this.pushStep(`[${formatClock(now)}] 🔄 Reattached after server reload`);
   }
 
-  private scanTextForSignals(text: string): void {
+  private matchesExpectedRepo(url: string): boolean {
+    if (!this.expectedGithubRepo) return true;
+    const parsed = parseGithubPrUrl(url);
+    if (!parsed) return false;
+    return `${parsed.owner}/${parsed.repo}`.toLowerCase() === this.expectedGithubRepo;
+  }
+
+  private scanPermissionDenial(text: string): void {
     if (!text) return;
-    const scanWindow = this.scanTail + text;
+    const scanWindow = this.permissionScanTail + text;
     if (!this.headlessPermissionDenied && HEADLESS_PERMISSION_DENIED_RE.test(scanWindow)) {
       this.headlessPermissionDenied = true;
     }
+    this.permissionScanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
+  }
+
+  private scanPrUrls(text: string): void {
+    if (!text) return;
+    const scanWindow = this.scanTail + text;
     const explicit = extractExplicitPrUrl(scanWindow);
-    if (explicit) {
+    if (explicit && this.matchesExpectedRepo(explicit)) {
       this.detectedExplicitPrUrl = explicit;
       this.detectedAnyPrUrl = explicit;
     } else {
       const bareUrls = extractAllGithubPrUrls(scanWindow);
       for (let i = bareUrls.length - 1; i >= 0; i--) {
-        if (!this.ignoredPrUrls.has(bareUrls[i].toLowerCase())) {
-          this.detectedAnyPrUrl = bareUrls[i];
+        const candidate = bareUrls[i];
+        if (!this.ignoredPrUrls.has(candidate.toLowerCase()) && this.matchesExpectedRepo(candidate)) {
+          this.detectedAnyPrUrl = candidate;
           break;
         }
       }
     }
     this.scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
+  }
+
+  private scanTextForSignals(text: string): void {
+    this.scanPermissionDenial(text);
+    this.scanPrUrls(text);
   }
 
   getDetectedExplicitPrUrl(): string | undefined {
@@ -207,7 +232,10 @@ export class AgentProgressTracker {
     if (this.rawOutputTail.length > MAX_RAW_OUTPUT_ANALYSIS_CHARS) {
       this.rawOutputTail = this.rawOutputTail.slice(-MAX_RAW_OUTPUT_ANALYSIS_CHARS);
     }
-    this.scanTextForSignals(text);
+    this.scanPermissionDenial(text);
+    if (this.progress.streamFormat !== 'stream-json') {
+      this.scanPrUrls(text);
+    }
     const combined = (source === 'stdout' ? this.stdoutBuf : this.stderrBuf) + text;
     const lines = combined.split('\n');
     const remainder = lines.pop() ?? '';

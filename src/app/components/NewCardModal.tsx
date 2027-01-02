@@ -11,13 +11,17 @@ import {
 } from 'braid-design-system';
 import { X } from 'lucide-react';
 import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
+import { useBoard } from '../context/BoardContext';
 import { useModals } from '../context/ModalContext';
 
 export function NewCardModal() {
+  const { repos, defaultRepoId, selectedRepoFilter } = useBoard();
   const { closeNewCard: onClose } = useModals();
+  const initialRepoId = selectedRepoFilter !== 'all' ? selectedRepoFilter : defaultRepoId;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);
+  const [repoId, setRepoId] = useState<string>(initialRepoId);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,7 +29,7 @@ export function NewCardModal() {
     await fetch('/api/cards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, description, column }),
+      body: JSON.stringify({ title, description, column, ...(repoId ? { repoId } : {}) }),
     });
     onClose();
   }
@@ -64,6 +68,20 @@ export function NewCardModal() {
               onChange={(e) => setDescription(e.currentTarget.value)}
               lines={3}
             />
+            {repos.length > 1 && (
+              <Dropdown
+                id="new-card-repo"
+                label="Repository"
+                value={repoId}
+                onChange={(e) => setRepoId(e.currentTarget.value)}
+              >
+                {repos.map((repo) => (
+                  <option key={repo.id} value={repo.id}>
+                    {repo.name}
+                  </option>
+                ))}
+              </Dropdown>
+            )}
             <Dropdown
               id="new-card-column"
               label="Initial Column"

@@ -1,5 +1,6 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
+import { resolveCardRepo } from '../../shared/repos';
 import type { ColumnId } from '../../shared/types';
 import { useBoard } from '../context/BoardContext';
 import { useCardDrag } from '../context/CardDragContext';
@@ -14,6 +15,8 @@ interface BoardColumnProps {
 export function BoardColumn({ column }: BoardColumnProps) {
   const {
     state,
+    repos,
+    visibleCards,
     runningCount,
     maxConcurrentCards,
     pickupDisplay,
@@ -27,7 +30,8 @@ export function BoardColumn({ column }: BoardColumnProps) {
   } = useBoard();
   const { dropCardOnColumn } = useCardDrag();
 
-  const cards = state.cards.filter((c) => c.column === column.id);
+  const cards = visibleCards.filter((c) => c.column === column.id);
+  const showRepoBadge = repos.length > 1;
   const requirePlanApproval = Boolean(state.config.requirePlanApproval);
   const untrackedCount =
     column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
@@ -123,7 +127,11 @@ export function BoardColumn({ column }: BoardColumnProps) {
           <div className="column-empty-hint">{planReviewDisplay.emptyHint}</div>
         )}
         {cards.map((card) => (
-          <BoardCard key={card.id} card={card} />
+          <BoardCard
+            key={card.id}
+            card={card}
+            repoName={showRepoBadge ? resolveCardRepo(card, state.config).name : undefined}
+          />
         ))}
       </div>
     </Box>

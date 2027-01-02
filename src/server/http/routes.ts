@@ -58,6 +58,10 @@ async function handleCardMutationRoutes(
       const body = await readBody(req);
       const patch: Record<string, unknown> = { ...body };
       let prUrlUpdated = false;
+      if (typeof body.repoId === 'string') {
+        const trimmedRepoId = body.repoId.trim();
+        patch.repoId = trimmedRepoId || undefined;
+      }
       if (typeof body.prUrl === 'string') {
         const trimmed = body.prUrl.trim();
         if (!trimmed) {
@@ -237,6 +241,10 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
           title: body.title,
           description: typeof body.description === 'string' ? body.description : '',
           column: typeof body.column === 'string' ? (body.column as never) : DEFAULT_NEW_CARD_COLUMN,
+          repoId:
+            typeof body.repoId === 'string' && body.repoId.trim()
+              ? body.repoId.trim()
+              : undefined,
         });
         scheduleCardIfEligible(card.id, { promoteFromTriage: true });
         return sendJson(res, 201, card);

@@ -361,6 +361,40 @@ sequenceDiagram
     API-->>UI: WS { type: "sync", data: SyncStatus }
 ```
 
+## Multi-Repository Routing & Resolution
+
+```mermaid
+flowchart TD
+    subgraph UI["Frontend (src/app/)"]
+        Settings["SettingsModal + RepoListEditor\nManage repos[] & defaultRepoId"]
+        Header["BoardHeader\nRepo Filter (All Repos / Repo X)"]
+        NewCard["NewCardModal\nSelect card.repoId"]
+        CardModal["CardModal\nView / reassign card.repoId"]
+        Card["BoardCard\nCompact repo badge"]
+    end
+
+    subgraph Shared["Shared Helpers (src/shared/repos.ts)"]
+        Resolve["resolveCardRepo(card, config)\nnormalizeRepoConfig(config)"]
+    end
+
+    subgraph Server["Server (src/server/)"]
+        Store["Store (.ideas-board.json)\nPersists config.repos, defaultRepoId & card.repoId"]
+        Scheduler["Agent Scheduler\nPer-card repo path check"]
+        Executor["Agent Executor\ncwd = repo.path, prompt = repo.prompt"]
+        PrSync["PR Sync Engine\nDetect owner/repo per RepoEntry\nBatch gh queries & per-repo git fallback"]
+    end
+
+    Settings -->|PUT /api/config| Store
+    NewCard -->|POST /api/cards { repoId }| Store
+    CardModal -->|PATCH /api/cards/:id { repoId }| Store
+    Header --> Resolve
+    Card --> Resolve
+    Store --> Resolve
+    Scheduler --> Resolve
+    Executor --> Resolve
+    PrSync --> Resolve
+```
+
 ## CI Pipeline (GitHub Actions)
 
 ```mermaid
@@ -374,9 +408,9 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Top["4. Top — Selective Playwright Browser E2E (pnpm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/cli-args-settings.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
-    Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — pnpm test)\nsrc/server/{server,server-hot-reload,agent,card-key,ci-workflow,cli-args,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,plan-workflow,recovery}.test.ts, src/server/pr-sync/{tracker,conflict-guard}.test.ts\nReal HTTP/WS, Store, JIRA Card IDs, CI Pipeline, Auto-Fetched CLI Args, Local Model Scan, Detached Runner Recovery, Concurrency Queue, Plan Review & Attachments, PR Sync & Conflict Guard, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts, src/app/context/context-guards.test.ts, src/app/styles/tokens.test.ts\nsrc/shared/{card-key,cli-args,credit-error,plan,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Top["4. Top — Selective Playwright Browser E2E (pnpm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/cli-args-settings.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/multi-repo.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — pnpm test)\nsrc/server/{server,server-hot-reload,agent,card-key,ci-workflow,cli-args,models,multi-repo,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,plan-workflow,recovery}.test.ts, src/server/pr-sync/{tracker,conflict-guard}.test.ts\nReal HTTP/WS, Store, Multi-Repo Routing, JIRA Card IDs, CI Pipeline, Auto-Fetched CLI Args, Local Model Scan, Detached Runner Recovery, Concurrency Queue, Plan Review & Attachments, PR Sync & Conflict Guard, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
+    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts, src/app/context/context-guards.test.ts, src/app/styles/tokens.test.ts\nsrc/shared/{card-key,cli-args,credit-error,plan,progress,repos}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (pnpm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Body --> Top
@@ -399,8 +433,10 @@ flowchart TB
 | `e2e/initial-prompt.spec.ts` | Playwright real-browser E2E suite for the **View Initial Prompt** button & **Initial LLM Prompt** popup modal under the progress panel — verifies opening/closing the prompt modal, displaying the exact initial prompt & Copy button, and hiding the button for legacy runs without `initialPrompt` |
 | `e2e/local-models.spec.ts` | Playwright real-browser E2E suite for local LLM model discovery & selection — verifies scanning available local models via the header **Scan** button, selecting & persisting a model across page reloads, re-scanning inside **Repo Settings** to pick up newly available models, passing `--model <id>` & `IDEAS_BOARD_AGENT_MODEL` when running a card agent, and displaying clear error feedback when scanning an unavailable CLI binary |
 | `e2e/max-concurrent-cards.spec.ts` | Playwright real-browser E2E suite for **Max Concurrent Running Cards** — verifies default `0/2 max` indicator on **In Progress**, updating the limit via **Settings**, queueing excess runs with the `Queued` pill and **Cancel Queue** button, and immediately draining queued cards when the limit is raised in **Settings** |
+| `e2e/multi-repo.spec.ts` | Playwright real-browser E2E suite for **Multiple Repositories** — verifies adding a second repository in Settings, persistence across reload, creating cards assigned to different repos with repo badges, filtering the board by repository in the header, and reassigning a card's repository in `CardModal` |
 | `e2e/readable-logs.spec.ts` | Playwright real-browser E2E suite for human-readable progress steps & agent logs — verifies replacing raw `step_update`, `stream-json`, and tool jargon with plain English and toggling between **Readable** and **Raw** log views |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
+| `e2e/full-lifecycle.spec.ts` | Playwright real-browser E2E suite covering full end-to-end journeys from an uninitialized board — cold-start **Repo Settings** setup, card creation in **Triage**, **TODO** → **Plan Review** (draft, Markdown + Mermaid, edit & approve) → live WebSocket **In Progress** → **PR Review** → mocked `gh` **MERGED** → **Done** with reload & deep-link (`/?card=IDEA-1`) persistence, plus direct **Plan First** OFF → **CLOSED** PR → **Triage** auto-move |
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
 | `src/app/comment-action.test.ts` | `src/app/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
 | `src/app/comment-format.test.ts` | `src/app/comment-format.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`) |
@@ -420,8 +456,10 @@ flowchart TB
 | `src/shared/credit-error.test.ts` | `src/shared/credit-error.ts` — `detectOutOfCredit` (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError`, `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS` |
 | `src/shared/plan.test.ts` | `src/shared/plan.ts` — `extractPlanFromOutput` (`PLAN_START`/`PLAN_END` markers, ANSI stripping, fallback), `isCardAwaitingPlanApproval`, and `canDraftPlanForCard` |
 | `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text |
+| `src/shared/repos.test.ts` | `src/shared/repos.ts` — multi-repo config normalization & legacy single-repo migration, repo name derivation, per-card repo resolution with default fallback, and board card filtering |
 | `src/server/agent-progress.test.ts` | `src/server/agent-progress/*` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation (`tracker.ts`) |
 | `src/server/models.test.ts` | `src/server/models/*` — `parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`, configured binary scanning, error reporting, and multi-CLI fallback probing |
+| `src/server/multi-repo.test.ts` | `src/server/{store,http/routes,agent/executor,pr-sync/engine}.ts` — legacy single-repo migration, backward-compatible `PUT /api/config`, `POST /api/cards` & `PATCH /api/cards/:id` with `repoId`, per-repo agent `cwd` & prompt isolation, and independent multi-repo PR sync & local git fallback |
 | `src/server/http/models-api.test.ts` | `GET /api/models`, `POST /api/models/scan` (with WS broadcast & error handling), `PUT /api/config { agentModel }`, and end-to-end verification that running a card passes `--model` and `IDEAS_BOARD_AGENT_MODEL` to the CLI |
 | `src/server/pr-sync/parsers.test.ts` | `src/server/pr-sync/parsers.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts |
 | `src/server/pr-sync.test.ts` | `src/server/pr-sync/engine.ts` — repo batching, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage`, skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync |

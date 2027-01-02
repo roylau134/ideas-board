@@ -14,6 +14,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-test-')
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('./store.js');
+const { AgentProgressTracker } = await import('./agent-progress/tracker.js');
 const {
   buildPrompt,
   isCardRunning,
@@ -692,6 +693,83 @@ describe('continue from user comment mode', () => {
     assert.equal(afterResolve?.agentProgress?.mode, 'resolve_conflict');
     assert.equal(afterResolve?.agentProgress?.phase, 'completed');
     assert.match(afterResolve?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
+  });
+});
+
+describe('AgentProgressTracker PR URL detection', () => {
+  it('ignores PR URLs inside stream-json tool_result payloads while detecting assistant/result PR URLs', () => {
+    const tracker = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'agy -p',
+      streamFormat: 'stream-json',
+      initialLog: 'Starting...\n',
+    });
+
+    // Simulate a tool_result event containing test fixture file contents with PR_URL
+    const toolResultLine = JSON.stringify({
+      type: 'tool_result',
+      tool_name: 'read_file',
+      status: 'success',
+      output: "store.addComment(id, 'agent', 'PR_URL: https://github.com/acme/app/pull/11');",
+    });
+    tracker.onChunk('stdout', `${toolResultLine}\n`);
+    assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
+    assert.equal(tracker.getDetectedPrUrl(), undefined);
+
+    // Simulate an assistant/result event with a real PR URL
+    const resultLine = JSON.stringify({
+      type: 'result',
+      status: 'success',
+      result: 'Opened PR\nPR_URL: https://github.com/roylau134/ideas-board/pull/99',
+    });
+    tracker.onChunk('stdout', `${resultLine}\n`);
+    assert.equal(
+      tracker.getDetectedExplicitPrUrl(),
+      'https://github.com/roylau134/ideas-board/pull/99',
+    );
+    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/roylau134/ideas-board/pull/99');
+  });
+
+  it('filters PR URLs by expectedGithubRepo when configured (case-insensitive)', () => {
+    const tracker = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'node stub.mjs',
+      streamFormat: 'text',
+      initialLog: 'Starting...\n',
+      expectedGithubRepo: 'roylau134/ideas-board',
+    });
+
+    // Foreign-repo explicit and bare PR URLs should be ignored
+    tracker.onChunk('stdout', 'PR_URL: https://github.com/acme/app/pull/11\n');
+    tracker.onChunk('stdout', 'See https://github.com/other/repo/pull/22 for context\n');
+    assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
+    assert.equal(tracker.getDetectedPrUrl(), undefined);
+
+    // Matching-repo bare PR URL (different casing) should be accepted
+    tracker.onChunk('stdout', 'Created https://github.com/RoyLau134/Ideas-Board/pull/99\n');
+    assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
+    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/RoyLau134/Ideas-Board/pull/99');
+
+    // Matching-repo explicit PR URL should be accepted
+    tracker.onChunk('stdout', 'PR_URL: https://github.com/roylau134/ideas-board/pull/100\n');
+    assert.equal(
+      tracker.getDetectedExplicitPrUrl(),
+      'https://github.com/roylau134/ideas-board/pull/100',
+    );
+    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/roylau134/ideas-board/pull/100');
+  });
+
+  it('accepts any valid GitHub PR URL when expectedGithubRepo is omitted', () => {
+    const tracker = new AgentProgressTracker({
+      mode: 'implement',
+      command: 'node stub.mjs',
+      streamFormat: 'text',
+      initialLog: 'Starting...\n',
+    });
+
+    tracker.onChunk('stdout', 'PR_URL: https://github.com/acme/app/pull/11\n');
+    assert.equal(tracker.getDetectedExplicitPrUrl(), 'https://github.com/acme/app/pull/11');
+    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/acme/app/pull/11');
   });
 });
 

@@ -254,6 +254,44 @@ globalStyle('.repo-pill:hover', {
   color: text.primary,
 });
 
+globalStyle('.repo-filter', {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  minHeight: '36px',
+  padding: '4px 8px',
+  borderRadius: '6px',
+  background: surfaces.subtle,
+  border: `1px solid ${borders.standard}`,
+  color: text.secondary,
+  fontSize: '0.82rem',
+});
+
+globalStyle('.repo-filter:hover, .repo-filter:focus-within', {
+  borderColor: borders.accent,
+});
+
+globalStyle('.repo-filter-icon', {
+  color: text.secondary,
+  flexShrink: 0,
+});
+
+globalStyle('.repo-filter-select', {
+  background: 'transparent',
+  border: 'none',
+  color: text.primary,
+  fontSize: '0.82rem',
+  maxWidth: '200px',
+  padding: '2px 4px',
+  outline: 'none',
+  cursor: 'pointer',
+});
+
+globalStyle('.repo-filter-select option', {
+  background: surfaces.surface,
+  color: text.primary,
+});
+
 globalStyle('.model-selector', {
   display: 'inline-flex',
   alignItems: 'center',

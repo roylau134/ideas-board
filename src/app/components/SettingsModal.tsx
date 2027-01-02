@@ -10,7 +10,6 @@ import {
   Inline,
   Stack,
   Text,
-  Textarea,
   TextField,
 } from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
@@ -21,15 +20,18 @@ import {
   toggleCliArg,
   type CliArgOption,
 } from '../../shared/cli-args';
+import { getNormalizedRepos, normalizeRepoConfig } from '../../shared/repos';
 import {
   normalizeMaxConcurrentCards,
   type RepoConfig,
+  type RepoEntry,
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
 import { useBoard } from '../context/BoardContext';
 import { useModals } from '../context/ModalContext';
 import { useLocalModelsContext } from '../context/LocalModelsContext';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
+import { RepoListEditor } from './RepoListEditor';
 
 export function SettingsModal() {
   const { state, applyConfigUpdate } = useBoard();
@@ -37,11 +39,14 @@ export function SettingsModal() {
     useLocalModelsContext();
   const { closeSettings: onClose } = useModals();
   const config = state.config;
-  const [form, setForm] = useState<RepoConfig>({
-    ...config,
-    agentModel: config.agentModel ?? '',
-    cardKeyPrefix: config.cardKeyPrefix ?? DEFAULT_CARD_KEY_PREFIX,
-  });
+  const [form, setForm] = useState<RepoConfig>(() =>
+    normalizeRepoConfig({
+      ...config,
+      agentModel: config.agentModel ?? '',
+      cardKeyPrefix: config.cardKeyPrefix ?? DEFAULT_CARD_KEY_PREFIX,
+    }),
+  );
+  const { repos, defaultRepoId } = getNormalizedRepos(form);
   const [maxConcurrentInput, setMaxConcurrentInput] = useState(
     String(normalizeMaxConcurrentCards(config.maxConcurrentCards)),
   );
@@ -104,10 +109,22 @@ export function SettingsModal() {
     }
   }
 
+  function handleReposChange(nextRepos: RepoEntry[], nextDefaultRepoId: string) {
+    const defaultRepo = nextRepos.find((r) => r.id === nextDefaultRepoId) ?? nextRepos[0];
+    setForm({
+      ...form,
+      repos: nextRepos,
+      defaultRepoId: defaultRepo?.id ?? nextDefaultRepoId,
+      repoPath: defaultRepo?.path ?? '',
+      repoPrompt: defaultRepo?.prompt ?? '',
+    });
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     const maxConcurrentCards = normalizeMaxConcurrentCards(maxConcurrentInput);
-    const result = await updateConfigApi({ ...form, maxConcurrentCards });
+    const normalized = normalizeRepoConfig({ ...form, maxConcurrentCards });
+    const result = await updateConfigApi(normalized);
     if (result.ok) {
       applyConfigUpdate(result.config);
     }
@@ -132,20 +149,10 @@ export function SettingsModal() {
         </div>
         <div className="modal-body">
           <Stack space="medium">
-            <TextField
-              id="settings-repo-path"
-              label="Local Cloned Repo Path"
-              placeholder="/Users/roy/git/my-project"
-              value={form.repoPath}
-              onChange={(e) => setForm({ ...form, repoPath: e.currentTarget.value })}
-            />
-            <Textarea
-              id="settings-repo-prompt"
-              label="Repo-Based Prompt (Background Context for LLM)"
-              placeholder="Describe architecture, conventions, test commands, PR guidelines..."
-              value={form.repoPrompt}
-              onChange={(e) => setForm({ ...form, repoPrompt: e.currentTarget.value })}
-              lines={3}
+            <RepoListEditor
+              repos={repos}
+              defaultRepoId={defaultRepoId}
+              onChange={handleReposChange}
             />
             <TextField
               id="settings-card-key-prefix"

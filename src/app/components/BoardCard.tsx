@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Clock,
   ExternalLink,
+  FolderGit2,
   GitMerge,
   Link2,
   MessageSquare,
@@ -30,9 +31,10 @@ import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
   card: Card;
+  repoName?: string;
 }
 
-export function BoardCard({ card }: BoardCardProps) {
+export function BoardCard({ card, repoName }: BoardCardProps) {
   const { nowMs, resolvingCardIds, resolveConflictFromCard, stopAgent } =
     useBoard();
   const { startDragCard } = useCardDrag();
@@ -75,6 +77,12 @@ export function BoardCard({ card }: BoardCardProps) {
     >
       <div className="card-header-row">
         <CardKeyBadge card={card} />
+        {repoName && (
+          <span className="card-repo-badge" title={`Repository: ${repoName}`}>
+            <FolderGit2 size={10} aria-hidden="true" />
+            {repoName}
+          </span>
+        )}
       </div>
       <div className="card-title">
         <Text size="small" weight="medium">

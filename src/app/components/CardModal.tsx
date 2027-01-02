@@ -17,9 +17,15 @@ import { CardModalFooter } from './CardModalFooter';
 import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { CardRepoField } from './RepoListEditor';
 
 export function CardModal({ card }: { card: Card }) {
-  const { applyCardUpdate: onCardUpdated, applySyncStatus: onSyncStatusUpdated } = useBoard();
+  const {
+    repos,
+    defaultRepoId,
+    applyCardUpdate: onCardUpdated,
+    applySyncStatus: onSyncStatusUpdated,
+  } = useBoard();
   const { closeCard: onClose } = useModals();
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
@@ -127,10 +133,7 @@ export function CardModal({ card }: { card: Card }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-    if (res.ok) {
-      const updated = (await res.json()) as Card;
-      onCardUpdated(updated);
-    }
+  if (res.ok) onCardUpdated((await res.json()) as Card);
   }
 
   async function savePrUrl(e: React.FormEvent) {
@@ -161,12 +164,8 @@ export function CardModal({ card }: { card: Card }) {
         return;
       }
       const nextCard = data.card ?? card;
-      if (data.card) {
-        onCardUpdated(data.card);
-      }
-      if (data.syncStatus) {
-        onSyncStatusUpdated(data.syncStatus);
-      }
+      if (data.card) onCardUpdated(data.card);
+      if (data.syncStatus) onSyncStatusUpdated(data.syncStatus);
       setPrSyncFeedback(formatCardSyncFeedback(nextCard, data));
     } catch {
       setPrSyncFeedback({ tone: 'error', message: 'Failed to check PR status.' });
@@ -216,9 +215,7 @@ export function CardModal({ card }: { card: Card }) {
     setResolveTriggeredInSession(true);
     try {
       const result = await resolveCardConflictApi(card.id);
-      if (result.card) {
-        onCardUpdated(result.card);
-      }
+      if (result.card) onCardUpdated(result.card);
       if (!result.ok) {
         setAwaitingResolvePickup(false);
         setResolveTriggeredInSession(false);
@@ -306,6 +303,8 @@ export function CardModal({ card }: { card: Card }) {
                   </div>
                 )}
               </div>
+
+              <CardRepoField repos={repos} value={repos.some((r) => r.id === card.repoId) ? card.repoId! : defaultRepoId} disabled={card.agentStatus === 'running'} onChange={(repoId) => void updateField({ repoId })} />
 
               <CardPrSection
                 card={card}

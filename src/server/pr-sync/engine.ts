@@ -1,3 +1,4 @@
+import { getNormalizedRepos, resolveCardRepo } from '../../shared/repos.js';
 import {
   isPreImplementationColumn,
   isTerminalColumn,
@@ -33,9 +34,24 @@ let syncInFlight: Promise<SyncResult> | null = null;
 export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
   const targetStore = options?.store ?? defaultStore;
   const nowFn = options?.now ?? (() => Date.now());
-  const repoPath = targetStore.getState().config.repoPath?.trim() ?? '';
+  const config = targetStore.getState().config;
+  const { repos, defaultRepoId } = getNormalizedRepos(config);
   const detectRepo = options?.detectDefaultRepo ?? detectLocalGithubRepo;
-  const defaultRepo = repoPath ? await detectRepo(repoPath) : null;
+
+  const repoOwnerById = new Map<string, string>();
+  const repoPathByOwner = new Map<string, string>();
+  for (const repo of repos) {
+    const trimmedPath = repo.path.trim();
+    if (!trimmedPath) continue;
+    const detected = await detectRepo(trimmedPath);
+    if (detected) {
+      repoOwnerById.set(repo.id, detected);
+      if (!repoPathByOwner.has(detected)) {
+        repoPathByOwner.set(detected, trimmedPath);
+      }
+    }
+  }
+  const defaultRepo = repoOwnerById.get(defaultRepoId) ?? null;
 
   const customFetcherProvided = Boolean(options?.fetchPrStates || options?.fetchMerged);
   const fetchPrStates =
@@ -68,16 +84,18 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     : allCards;
 
   const byRepo = new Map<string, Array<{ cardId: string; pr: ParsedGithubPr }>>();
-  const untrackedWithBranches: Array<{ cardId: string; branches: string[] }> = [];
+  const untrackedWithBranches: Array<{ cardId: string; branches: string[]; ownerRepo: string }> = [];
 
   for (const card of candidateCards) {
     if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column)) continue;
-    const url = extractPrUrl(card, defaultRepo);
+    const cardRepo = resolveCardRepo(card, config);
+    const cardOwnerRepo = repoOwnerById.get(cardRepo.id) ?? defaultRepo;
+    const url = extractPrUrl(card, cardOwnerRepo);
     if (!url) {
       if (card.column === 'pr_review' || card.column === 'request_ai_update') {
         const branches = extractBranchNames(card);
-        if (branches.length > 0 && defaultRepo) {
-          untrackedWithBranches.push({ cardId: card.id, branches });
+        if (branches.length > 0 && cardOwnerRepo) {
+          untrackedWithBranches.push({ cardId: card.id, branches, ownerRepo: cardOwnerRepo });
         }
       }
       continue;
@@ -96,9 +114,11 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     byRepo.set(ownerRepo, list);
   }
 
-  // Ensure defaultRepo is queried if we have untracked cards with branch mentions.
-  if (defaultRepo && untrackedWithBranches.length > 0 && !byRepo.has(defaultRepo)) {
-    byRepo.set(defaultRepo, []);
+  // Ensure every repo with untracked branch-mention cards is queried.
+  for (const untracked of untrackedWithBranches) {
+    if (!byRepo.has(untracked.ownerRepo)) {
+      byRepo.set(untracked.ownerRepo, []);
+    }
   }
 
   for (const [ownerRepo, entries] of byRepo) {
@@ -114,10 +134,13 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
         message: err instanceof Error ? err.message : String(err),
       });
 
-      // Local git fallback when default gh lookup fails and this repo matches local repoPath.
+      // Local git fallback when default gh lookup fails and this repo matches a configured local repoPath.
+      const localRepoPath =
+        repoPathByOwner.get(ownerRepo) ??
+        (defaultRepo === ownerRepo ? (config.repoPath?.trim() ?? '') : '');
       const allowLocalFallback =
         Boolean(options?.fetchLocalMerged) ||
-        (!customFetcherProvided && Boolean(repoPath) && defaultRepo === ownerRepo);
+        (!customFetcherProvided && Boolean(localRepoPath));
       if (!allowLocalFallback) {
         continue;
       }
@@ -125,7 +148,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
       const fetchLocal = options?.fetchLocalMerged ?? fetchLocalMergedPrNumbers;
       let localMerged: Set<number>;
       try {
-        localMerged = await fetchLocal(repoPath);
+        localMerged = await fetchLocal(localRepoPath);
       } catch {
         continue;
       }
@@ -138,7 +161,8 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     }
 
     // Attempt exact branch-name PR discovery for untracked PR Review / Request AI Update cards.
-    if (defaultRepo === ownerRepo && untrackedWithBranches.length > 0) {
+    const repoUntracked = untrackedWithBranches.filter((u) => u.ownerRepo === ownerRepo);
+    if (repoUntracked.length > 0) {
       const byHeadRef = new Map<string, RemotePrInfo[]>();
       for (const info of prStates.values()) {
         if (!info.headRefName) continue;
@@ -147,7 +171,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
         byHeadRef.set(info.headRefName, list);
       }
 
-      for (const { cardId, branches } of untrackedWithBranches) {
+      for (const { cardId, branches } of repoUntracked) {
         let matchedPr: RemotePrInfo | undefined;
         for (const branch of branches) {
           const candidates = byHeadRef.get(branch);

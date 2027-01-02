@@ -9,6 +9,9 @@ export function BoardHeader() {
   const {
     state,
     connected,
+    repos,
+    selectedRepoFilter,
+    setSelectedRepoFilter,
     autoRefreshEnabled,
     setAutoRefreshEnabled,
     refreshDisplay,
@@ -41,19 +44,38 @@ export function BoardHeader() {
             {connected ? 'Live' : 'Disconnected'}
           </Badge>
         </span>
-        <button
-          type="button"
-          className="repo-pill"
-          onClick={openSettings}
-          title={repoPath || 'Set local repo path...'}
-        >
-          <FolderGit2 size={15} />
-          <span className="repo-pill-text">
-            <Text size="xsmall" tone="secondary">
-              {repoPath || 'Set local repo path...'}
-            </Text>
-          </span>
-        </button>
+        {repos.length > 1 ? (
+          <div className="repo-filter" title="Filter board by repository">
+            <FolderGit2 size={15} className="repo-filter-icon" />
+            <select
+              className="repo-filter-select"
+              aria-label="Filter by repository"
+              value={selectedRepoFilter}
+              onChange={(e) => setSelectedRepoFilter(e.target.value)}
+            >
+              <option value="all">All Repos ({repos.length})</option>
+              {repos.map((repo) => (
+                <option key={repo.id} value={repo.id}>
+                  {repo.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="repo-pill"
+            onClick={openSettings}
+            title={repoPath || 'Set local repo path...'}
+          >
+            <FolderGit2 size={15} />
+            <span className="repo-pill-text">
+              <Text size="xsmall" tone="secondary">
+                {repoPath || 'Set local repo path...'}
+              </Text>
+            </span>
+          </button>
+        )}
         <ModelSelector />
       </div>
 
