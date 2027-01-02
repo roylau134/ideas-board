@@ -162,4 +162,40 @@ describe('shared/repos', () => {
       ['2'],
     );
   });
+
+  it('preserves valid repo color overrides and strips invalid values', () => {
+    const normalized = normalizeRepoConfig(
+      baseConfig({
+        defaultRepoId: 'repo-a',
+        repos: [
+          {
+            id: 'repo-a',
+            name: 'Alpha',
+            path: '/tmp/alpha',
+            prompt: '',
+            color: '  EMERALD ',
+          },
+          {
+            id: 'repo-b',
+            name: 'Beta',
+            path: '/tmp/beta',
+            prompt: '',
+            color: '#ABCDEF',
+          },
+          {
+            id: 'repo-c',
+            name: 'Gamma',
+            path: '/tmp/gamma',
+            prompt: '',
+            color: 'not-a-color',
+          },
+        ],
+      }),
+    );
+
+    assert.equal(normalized.repos?.[0]?.color, 'emerald');
+    assert.equal(normalized.repos?.[1]?.color, '#abcdef');
+    assert.equal(normalized.repos?.[2]?.color, undefined);
+    assert.equal('color' in (normalized.repos?.[2] ?? {}), false);
+  });
 });

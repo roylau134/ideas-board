@@ -1,3 +1,4 @@
+import { normalizeRepoColor } from '../repo-color/repo-color.js';
 import type { Card, RepoConfig, RepoEntry } from '../types.js';
 
 export const DEFAULT_REPO_ID = 'default';
@@ -52,8 +53,15 @@ export const getNormalizedRepos = (
     const fallbackName =
       repos.length === 0 ? 'Default Repo' : `Repo ${repos.length + 1}`;
     const name = rawName || deriveRepoName(repoPath, fallbackName);
+    const color = normalizeRepoColor(raw.color);
 
-    repos.push({ id, name, path: repoPath, prompt });
+    repos.push({
+      id,
+      name,
+      path: repoPath,
+      prompt,
+      ...(color ? { color } : {}),
+    });
   });
 
   if (repos.length === 0) {
