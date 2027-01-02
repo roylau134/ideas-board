@@ -237,7 +237,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(baseUrl);
 
-    await expect(page.getByRole('heading', { name: 'Ideas Board', level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Ideas Board', level: 1 }),
+    ).toBeVisible();
 
     // 1. Header controls should share a uniform height (±2px) and stay single-line
     const headerControls = [
@@ -245,7 +247,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       page.locator('.model-selector'),
       page.locator('.header-actions .btn', { hasText: 'Resume Pickup' }),
       page.locator('.refresh-pill'),
-      page.locator('.header-actions').getByRole('button', { name: 'Repo Settings' }),
+      page
+        .locator('.header-actions')
+        .getByRole('button', { name: 'Repo Settings' }),
       page.locator('.header-actions').getByRole('button', { name: 'New Card' }),
     ];
 
@@ -261,7 +265,10 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     expect(maxHeaderHeight - minHeaderHeight).toBeLessThanOrEqual(2);
 
     // Repo pill leading icon should not be squished by long paths
-    const repoPillSvgBox = await page.locator('.repo-pill svg').first().boundingBox();
+    const repoPillSvgBox = await page
+      .locator('.repo-pill svg')
+      .first()
+      .boundingBox();
     expect(repoPillSvgBox).not.toBeNull();
     expect(repoPillSvgBox!.width).toBeGreaterThanOrEqual(14);
 
@@ -285,12 +292,20 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       expect(metaBox).not.toBeNull();
       // Single-line title height and non-zero gap between title and meta
       expect(titleBox!.height).toBeLessThanOrEqual(28);
-      expect(metaBox!.x - (titleBox!.x + titleBox!.width)).toBeGreaterThanOrEqual(6);
+      expect(
+        metaBox!.x - (titleBox!.x + titleBox!.width),
+      ).toBeGreaterThanOrEqual(6);
     }
-    expect(Math.max(...colHeaderHeights) - Math.min(...colHeaderHeights)).toBeLessThanOrEqual(2);
+    expect(
+      Math.max(...colHeaderHeights) - Math.min(...colHeaderHeights),
+    ).toBeLessThanOrEqual(2);
 
     // Column header pill buttons should stay single-line (height <= 26px)
-    for (const selector of ['.column-pickup-btn', '.column-plan-btn', '.column-sync-btn']) {
+    for (const selector of [
+      '.column-pickup-btn',
+      '.column-plan-btn',
+      '.column-sync-btn',
+    ]) {
       const btn = page.locator(selector).first();
       await expect(btn).toBeVisible();
       const box = await btn.boundingBox();
@@ -299,14 +314,24 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     }
 
     // 3. CardModal footer buttons should share a uniform height (±2px) and stay single-line
-    await page.locator('.card', { hasText: 'Resolve conflict with Braid critical tone' }).click();
+    await page
+      .locator('.card', {
+        hasText: 'Resolve conflict with Braid critical tone',
+      })
+      .click();
     const cardModal = page.locator('.modal');
     await expect(cardModal).toBeVisible();
 
     const footerButtons = [
-      cardModal.locator('.modal-footer').getByRole('button', { name: 'Delete' }),
-      cardModal.locator('.modal-footer').getByRole('button', { name: 'Resolve Conflict' }),
-      cardModal.locator('.modal-footer').getByRole('button', { name: 'Run Agent Now' }),
+      cardModal
+        .locator('.modal-footer')
+        .getByRole('button', { name: 'Delete' }),
+      cardModal
+        .locator('.modal-footer')
+        .getByRole('button', { name: 'Resolve Conflict' }),
+      cardModal
+        .locator('.modal-footer')
+        .getByRole('button', { name: 'Run Agent Now' }),
     ];
 
     const footerHeights: number[] = [];
@@ -319,12 +344,18 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       footerTops.push(box!.y);
       expect(box!.height).toBeLessThanOrEqual(42);
     }
-    expect(Math.max(...footerHeights) - Math.min(...footerHeights)).toBeLessThanOrEqual(2);
+    expect(
+      Math.max(...footerHeights) - Math.min(...footerHeights),
+    ).toBeLessThanOrEqual(2);
     // All footer buttons should sit on the same row (Delete must not stretch to 100% width)
-    expect(Math.max(...footerTops) - Math.min(...footerTops)).toBeLessThanOrEqual(2);
+    expect(
+      Math.max(...footerTops) - Math.min(...footerTops),
+    ).toBeLessThanOrEqual(2);
 
     if (screenshotDir) {
-      await page.screenshot({ path: path.join(screenshotDir, 'card-modal.png') });
+      await page.screenshot({
+        path: path.join(screenshotDir, 'card-modal.png'),
+      });
     }
   });
 });
