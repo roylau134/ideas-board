@@ -422,6 +422,132 @@ describe('PR merge sync engine', () => {
     assert.equal(store.getCard(todoCard.id)?.column, 'todo');
     assert.equal(store.getCard(planReviewCard.id)?.column, 'plan_review');
   });
+
+  it('clears stale mismatched prUrl and prStatus without querying the foreign repo', async () => {
+    const staleCard = createTestCard({
+      column: 'in_progress',
+      prUrl: 'https://github.com/acme/app/pull/11',
+    });
+    store.updateCard(staleCard.id, {
+      prStatus: {
+        number: 11,
+        state: 'open',
+        checkedAt: '2027-01-01T00:00:00.000Z',
+      },
+    });
+
+    const replaceableCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/app/pull/11',
+    });
+    store.addComment(
+      replaceableCard.id,
+      'agent',
+      'PR_URL: https://github.com/roylau134/ideas-board/pull/71',
+    );
+
+    const branchDiscoveryCard = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/acme/app/pull/11',
+    });
+    store.addComment(
+      branchDiscoveryCard.id,
+      'agent',
+      'Pushed changes on branch `fix/idea-71-real-pr`.',
+    );
+
+    store.updateConfig({
+      repoPath: tempDir,
+      repos: [{ id: 'default', name: 'ideas-board', path: tempDir, prompt: '' }],
+      defaultRepoId: 'default',
+    });
+
+    const calledRepos: string[] = [];
+    const result = await syncMergedPrs({
+      store,
+      detectDefaultRepo: async () => 'roylau134/ideas-board',
+      fetchPrStates: async (ownerRepo) => {
+        calledRepos.push(ownerRepo);
+        return new Map([
+          [71, { number: 71, state: 'open', headRefName: 'fix/idea-71' }],
+          [72, { number: 72, state: 'open', headRefName: 'fix/idea-71-real-pr' }],
+        ]);
+      },
+    });
+
+    assert.deepEqual(calledRepos, ['roylau134/ideas-board']);
+    assert.deepEqual(result.errors, []);
+    assert.equal(store.getCard(staleCard.id)?.prUrl, undefined);
+    assert.equal(store.getCard(staleCard.id)?.prStatus, undefined);
+    assert.ok(result.updatedPrUrlCardIds.includes(staleCard.id));
+
+    assert.equal(
+      store.getCard(replaceableCard.id)?.prUrl,
+      'https://github.com/roylau134/ideas-board/pull/71',
+    );
+    assert.equal(
+      store.getCard(branchDiscoveryCard.id)?.prUrl,
+      'https://github.com/roylau134/ideas-board/pull/72',
+    );
+    assert.equal(result.trackedPrCards, 2);
+    assert.equal(result.untrackedPrReviewCards, 0);
+  });
+
+  it('validates each card against its own configured repo in multi-repo boards', async () => {
+    const repoAPath = path.join(tempDir, 'repo-a');
+    const repoBPath = path.join(tempDir, 'repo-b');
+    store.updateConfig({
+      repoPath: repoAPath,
+      repos: [
+        { id: 'repo-a', name: 'Repo A', path: repoAPath, prompt: '' },
+        { id: 'repo-b', name: 'Repo B', path: repoBPath, prompt: '' },
+      ],
+      defaultRepoId: 'repo-a',
+    });
+
+    const cardA = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/org/repo-a/pull/10',
+    });
+    store.updateCard(cardA.id, { repoId: 'repo-a' });
+
+    const cardB = createTestCard({
+      column: 'pr_review',
+      prUrl: 'https://github.com/org/repo-b/pull/20',
+    });
+    store.updateCard(cardB.id, { repoId: 'repo-b' });
+
+    const cardBMismatch = createTestCard({
+      column: 'in_progress',
+      prUrl: 'https://github.com/acme/app/pull/11',
+    });
+    store.updateCard(cardBMismatch.id, { repoId: 'repo-b' });
+
+    const calledRepos: string[] = [];
+    const result = await syncMergedPrs({
+      store,
+      detectDefaultRepo: async (repoPath) => {
+        if (repoPath === repoAPath) return 'org/repo-a';
+        if (repoPath === repoBPath) return 'org/repo-b';
+        return null;
+      },
+      fetchPrStates: async (ownerRepo) => {
+        calledRepos.push(ownerRepo);
+        if (ownerRepo === 'org/repo-a') {
+          return new Map([[10, { number: 10, state: 'open' }]]);
+        }
+        return new Map([[20, { number: 20, state: 'open' }]]);
+      },
+    });
+
+    assert.deepEqual(calledRepos.sort(), ['org/repo-a', 'org/repo-b']);
+    assert.deepEqual(result.errors, []);
+    assert.equal(store.getCard(cardA.id)?.prUrl, 'https://github.com/org/repo-a/pull/10');
+    assert.equal(store.getCard(cardB.id)?.prUrl, 'https://github.com/org/repo-b/pull/20');
+    assert.equal(store.getCard(cardBMismatch.id)?.prUrl, undefined);
+    assert.equal(result.trackedPrCards, 2);
+    assert.equal(result.untrackedPrReviewCards, 0);
+  });
 });
 
 after(() => {
