@@ -9,16 +9,49 @@ export type ReadableLogKind =
   | 'warning'
   | 'text';
 
+export type LogSource = 'server' | 'llm';
+
 export interface ReadableLogEntry {
   timestamp?: string;
   icon: string;
   text: string;
   raw: string;
   kind: ReadableLogKind;
+  source: LogSource;
   count?: number;
 }
 
 const TIMESTAMP_PREFIX_RE = /^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/;
+const SERVER_PREFIX_RE = /^\[Server\]\s*(.*)$/i;
+
+function isLegacyServerLogBody(body: string): boolean {
+  if (
+    body.startsWith('🤖 ') ||
+    body.startsWith('▶️ ') ||
+    body.startsWith('⏳ ') ||
+    body.startsWith('🔄 Reattached')
+  ) {
+    return true;
+  }
+  if (body.startsWith('⚠️ ') && /Still running — no output for/i.test(body)) {
+    return true;
+  }
+  if (
+    body.startsWith('🚀 ') &&
+    /^🚀\s+(?:Starting|Continuing|Resolving|Updating|Planning)\b/i.test(body)
+  ) {
+    return true;
+  }
+  if (
+    /^✅\s+(?:Finished cleanly|Plan ready)\s+in\b/i.test(body) ||
+    body.startsWith('🛑 ') ||
+    body.startsWith('⏸️ Paused — out of credit') ||
+    /^❌\s+(?:Exited with|Failed to launch|Blocked by headless tool permission denial)/i.test(body)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 const TOOL_ACTION_LABELS: Record<string, { present: string; past: string; icon: string }> = {
   read_file: { present: 'Reading file', past: 'Read file', icon: '📖' },
@@ -131,33 +164,54 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
 
   let timestamp: string | undefined;
   let body = trimmed;
+  let explicitServer = false;
 
-  const tsMatch = trimmed.match(TIMESTAMP_PREFIX_RE);
+  const leadingServerMatch = body.match(SERVER_PREFIX_RE);
+  if (leadingServerMatch) {
+    explicitServer = true;
+    body = leadingServerMatch[1].trim();
+  }
+
+  const tsMatch = body.match(TIMESTAMP_PREFIX_RE);
   if (tsMatch) {
     timestamp = tsMatch[1];
     body = tsMatch[2].trim();
   }
 
+  const postTsServerMatch = body.match(SERVER_PREFIX_RE);
+  if (postTsServerMatch) {
+    explicitServer = true;
+    body = postTsServerMatch[1].trim();
+  }
+
+  const source: LogSource = explicitServer || isLegacyServerLogBody(body) ? 'server' : 'llm';
+
   if (body.startsWith('🚀 ')) {
-    return { timestamp, icon: '🚀', text: body.slice(3).trim(), raw: rawLine, kind: 'start' };
+    return { timestamp, icon: '🚀', text: body.slice(3).trim(), raw: rawLine, kind: 'start', source };
+  }
+  if (body.startsWith('🤖 ') || body.startsWith('▶️ ')) {
+    const spaceIdx = body.indexOf(' ');
+    const icon = spaceIdx > 0 ? body.slice(0, spaceIdx) : '🤖';
+    const text = (spaceIdx > 0 ? body.slice(spaceIdx + 1).trim() : body).replace(/`/g, '');
+    return { timestamp, icon, text, raw: rawLine, kind: 'start', source };
   }
   if (body.startsWith('🔧 ')) {
     const formatted = formatToolUseBody(body.slice(3).trim());
-    return { timestamp, ...formatted, raw: rawLine, kind: 'tool' };
+    return { timestamp, ...formatted, raw: rawLine, kind: 'tool', source };
   }
   if (body.startsWith('📎 ')) {
     const formatted = formatToolResultBody(body.slice(3).trim(), false);
-    return { timestamp, ...formatted, raw: rawLine, kind: 'tool_done' };
+    return { timestamp, ...formatted, raw: rawLine, kind: 'tool_done', source };
   }
   if (body.startsWith('💭 ')) {
-    return { timestamp, icon: '💭', text: body.slice(3).trim(), raw: rawLine, kind: 'thinking' };
+    return { timestamp, icon: '💭', text: body.slice(3).trim(), raw: rawLine, kind: 'thinking', source };
   }
   if (body.startsWith('📋 ')) {
-    return { timestamp, icon: '📋', text: body.slice(3).trim(), raw: rawLine, kind: 'progress' };
+    return { timestamp, icon: '📋', text: body.slice(3).trim(), raw: rawLine, kind: 'progress', source };
   }
   if (body.startsWith('• ')) {
     const formatted = formatBulletBody(body.slice(2).trim());
-    return { timestamp, ...formatted, raw: rawLine, kind: 'progress' };
+    return { timestamp, ...formatted, raw: rawLine, kind: 'progress', source };
   }
   if (body.startsWith('📊 ')) {
     const text = body
@@ -165,29 +219,29 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
       .trim()
       .replace(/^Result:\s*success/i, 'Finished successfully')
       .replace(/^Result:\s*error/i, 'Finished with an error');
-    return { timestamp, icon: '📊', text, raw: rawLine, kind: 'result' };
+    return { timestamp, icon: '📊', text, raw: rawLine, kind: 'result', source };
   }
   if (body.startsWith('❌ ')) {
-    return { timestamp, icon: '❌', text: body.slice(2).trim(), raw: rawLine, kind: 'error' };
+    return { timestamp, icon: '❌', text: body.slice(2).trim(), raw: rawLine, kind: 'error', source };
   }
   if (body.startsWith('⚠️ ')) {
     const inner = body.slice(3).trim();
     const formatted = /\((failed|error)\)$/i.test(inner)
       ? formatToolResultBody(inner, true)
       : { icon: '⚠️', text: inner };
-    return { timestamp, ...formatted, raw: rawLine, kind: 'warning' };
+    return { timestamp, ...formatted, raw: rawLine, kind: 'warning', source };
   }
   if (body.startsWith('✅ ')) {
-    return { timestamp, icon: '✅', text: body.slice(2).trim(), raw: rawLine, kind: 'result' };
+    return { timestamp, icon: '✅', text: body.slice(2).trim(), raw: rawLine, kind: 'result', source };
   }
   if (body.startsWith('🛑 ') || body.startsWith('⏸️ ') || body.startsWith('🔄 ') || body.startsWith('⏳ ')) {
     const spaceIdx = body.indexOf(' ');
     const icon = spaceIdx > 0 ? body.slice(0, spaceIdx) : '•';
     const text = spaceIdx > 0 ? body.slice(spaceIdx + 1).trim() : body;
-    return { timestamp, icon, text, raw: rawLine, kind: 'progress' };
+    return { timestamp, icon, text, raw: rawLine, kind: 'progress', source };
   }
   if (body.startsWith('💬 ')) {
-    return { timestamp, icon: '💬', text: body.slice(3).trim(), raw: rawLine, kind: 'text' };
+    return { timestamp, icon: '💬', text: body.slice(3).trim(), raw: rawLine, kind: 'text', source };
   }
 
   return {
@@ -196,6 +250,7 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
     text: body,
     raw: rawLine,
     kind: 'text',
+    source,
   };
 }
 
@@ -226,6 +281,7 @@ export function collapseConsecutiveLogEntries(entries: ReadableLogEntry[]): Read
     if (
       prev &&
       prev.kind !== 'text' &&
+      prev.source === entry.source &&
       prev.kind === entry.kind &&
       prev.icon === entry.icon &&
       prev.text === entry.text

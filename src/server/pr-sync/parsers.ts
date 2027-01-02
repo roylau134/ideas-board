@@ -80,7 +80,7 @@ export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
   const branches: string[] = [];
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author !== 'agent') continue;
+    if (card.comments[i].author === 'user') continue;
     const matches = Array.from(card.comments[i].text.matchAll(BRANCH_MENTION_RE));
     for (let j = matches.length - 1; j >= 0; j--) {
       const raw = (matches[j][1] ?? matches[j][2] ?? '').trim().replace(/[.,:;!?]+$/, '');
@@ -162,7 +162,7 @@ export function extractPrUrl(card: Card, defaultRepo?: string | null): string | 
   );
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author !== 'agent') continue;
+    if (card.comments[i].author === 'user') continue;
     const urls = extractAllGithubPrUrls(card.comments[i].text);
     for (let j = urls.length - 1; j >= 0; j--) {
       if (!ignoredRefs.has(urls[j].toLowerCase())) {
@@ -173,7 +173,7 @@ export function extractPrUrl(card: Card, defaultRepo?: string | null): string | 
 
   if (defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)) {
     for (let i = card.comments.length - 1; i >= 0; i--) {
-      if (card.comments[i].author !== 'agent') continue;
+      if (card.comments[i].author === 'user') continue;
       const matches = Array.from(card.comments[i].text.matchAll(SHORTHAND_PR_NUMBER_RE));
       for (let j = matches.length - 1; j >= 0; j--) {
         const num = Number(matches[j][1]);

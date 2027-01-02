@@ -306,7 +306,7 @@ class Store {
     return false;
   }
 
-  addComment(cardId: string, author: 'user' | 'agent', text: string): Comment | undefined {
+  addComment(cardId: string, author: Comment['author'], text: string): Comment | undefined {
     const card = this.getCard(cardId);
     if (!card) return undefined;
     const comment: Comment = {

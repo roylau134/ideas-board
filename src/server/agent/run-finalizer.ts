@@ -56,7 +56,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       creditError: undefined,
       ...(resolvedPrUrl ? { prUrl: resolvedPrUrl } : {}),
     });
-    store.addComment(cardId, 'agent', `🛑 ${stopReason}`);
+    store.addComment(cardId, 'system', `🛑 ${stopReason}`);
   } else if (exitMeta.spawnError) {
     const failSummary = `Failed to launch ${spec.cmd}: ${exitMeta.spawnError}`;
     tracker.finalize('error', failSummary, finishedDate);
@@ -69,7 +69,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
     store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
     store.addComment(
       cardId,
-      'agent',
+      'system',
       `❌ Failed to launch \`${spec.cmd}\`: ${exitMeta.spawnError}. Check your Agent CLI Command in Repo Settings.`,
     );
   } else if (exitMeta.code === 0) {
@@ -93,7 +93,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
       store.addComment(
         cardId,
-        'agent',
+        'system',
         mode === 'plan'
           ? `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **Plan Review**.`
           : `⚠️ Agent exited 0 without producing output due to a headless tool permission denial after ${elapsedLabel}. Kept in **In Progress** instead of moving to PR Review.`,
@@ -124,7 +124,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       });
       store.addComment(
         cardId,
-        'agent',
+        'system',
         `📋 Implementation plan ready (exit 0) in ${elapsedLabel}. Ready in **Plan Review** — review the plan and click **Approve & Implement** when ready.`,
       );
     } else {
@@ -150,7 +150,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
             : resolvedPrUrl
               ? `✅ Agent finished (exit 0) in ${elapsedLabel}. PR ready for review: ${resolvedPrUrl}`
               : `✅ Agent finished (exit 0) in ${elapsedLabel}. Moved to **PR Review** for your review.`;
-      store.addComment(cardId, 'agent', doneMessage);
+      store.addComment(cardId, 'system', doneMessage);
       notifyCardReadyForReview(cardId);
     }
   } else {
@@ -189,7 +189,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       });
       store.addComment(
         cardId,
-        'agent',
+        'system',
         `⏸️ Agent paused: ran out of credit / quota reached${resetSuffix}. Click **Continue** once credits are available to resume.`,
       );
     } else {
@@ -207,7 +207,7 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
       });
       store.addComment(
         cardId,
-        'agent',
+        'system',
         `⚠️ Agent exited with ${exitDesc} after ${elapsedLabel}. Review the output above and retry.`,
       );
     }

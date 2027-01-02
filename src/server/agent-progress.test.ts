@@ -307,11 +307,17 @@ describe('AgentProgressTracker', () => {
     assert.equal(tracker.getSnapshot().phase, 'tool_use');
     assert.match(tracker.getSnapshot().currentActivity, /run_command: npm test/);
 
-    // Silent for 130 seconds -> heartbeat warns possibly stuck
+    // Silent for 130 seconds -> heartbeat warns possibly stuck and is tagged [Server]
     tracker.onHeartbeat(new Date('2026-12-28T10:02:15.000Z'));
-    assert.match(tracker.getCommentText(), /Still running — no output for 2m 12s/);
+    assert.match(tracker.getCommentText(), /\[Server\] ⚠️ .*Still running — no output for 2m 12s/);
     assert.match(tracker.getCommentText(), /PID 777/);
     assert.match(tracker.getCommentText(), /may be stuck/);
+
+    // Reattach step is also tagged [Server]
+    tracker.markReattached(new Date('2026-12-28T10:02:16.000Z'));
+    assert.ok(
+      tracker.getSnapshot().recentSteps.some((s) => s.includes('[Server] 🔄 Reattached after server reload')),
+    );
 
     // Next real output clears heartbeat footer and emits PR_URL
     const resultLine = JSON.stringify({
@@ -322,11 +328,13 @@ describe('AgentProgressTracker', () => {
     tracker.onChunk('stdout', resultLine, new Date('2026-12-28T10:02:20.000Z'));
     assert.doesNotMatch(tracker.getCommentText(), /may be stuck/);
 
-    // Finalize flushes the trailing line without newline
+    // Finalize flushes the trailing line without newline and tags completion step [Server]
     tracker.finalize('completed', 'Finished cleanly in 2m 20s', new Date('2026-12-28T10:02:20.000Z'));
     const snapshot = tracker.getSnapshot();
     assert.equal(snapshot.phase, 'completed');
     assert.equal(snapshot.finishedAt, '2026-12-28T10:02:20.000Z');
+    assert.match(snapshot.recentSteps[0], /\[Server\] 🚀/);
+    assert.match(snapshot.recentSteps[snapshot.recentSteps.length - 1], /\[Server\] ✅ Finished cleanly in 2m 20s/);
 
     const fakeCard: Card = {
       id: 'card_1',

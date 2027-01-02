@@ -155,10 +155,11 @@ export function detectOutOfCredit(output: string): DetectedCreditError | null {
 function findLatestAgentRunOutput(card: Pick<Card, 'comments'>): string | null {
   for (let i = card.comments.length - 1; i >= 0; i -= 1) {
     const comment = card.comments[i];
-    if (comment.author !== 'agent') continue;
+    if (comment.author === 'user') continue;
     const text = comment.text.trim();
     if (text.startsWith('⚠️ Agent exited with')) continue;
     if (text.startsWith('❌') || text.startsWith('🛑') || text.startsWith('✅')) return null;
+    if (comment.author === 'system') continue;
 
     const firstNewline = comment.text.indexOf('\n');
     if (firstNewline === -1) return null;

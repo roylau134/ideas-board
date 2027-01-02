@@ -233,7 +233,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
         });
         targetStore.addComment(
           cardId,
-          'agent',
+          'system',
           `✅ PR #${pr.number} is merged (${pr.canonicalUrl}). Auto-moved to **Done**.`,
         );
         result.mergedCardIds.push(cardId);
@@ -256,7 +256,7 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
           });
           targetStore.addComment(
             cardId,
-            'agent',
+            'system',
             `🔒 PR #${pr.number} was closed without merging (${pr.canonicalUrl}). Auto-moved to **Triage**.`,
           );
           result.closedCardIds.push(cardId);

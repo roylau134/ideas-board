@@ -113,9 +113,12 @@ export function AgentProgressPanel({
           ).map((entry, idx) => (
             <div
               key={`${idx}-${entry.raw}`}
-              className={`progress-step progress-step-${entry.kind}`}
+              className={`progress-step progress-step-${entry.kind} progress-step-source-${entry.source}`}
               title={entry.raw}
             >
+              <span className={`log-source-badge log-source-badge-${entry.source}`}>
+                {entry.source === 'server' ? 'Server' : 'LLM'}
+              </span>
               {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
               {entry.icon && <span className="log-icon">{entry.icon}</span>}
               <span className="log-text">{entry.text}</span>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
-import { Bot, MessageSquare, Play, User, X } from 'lucide-react';
+import { Bot, MessageSquare, Play, Server, User, X } from 'lucide-react';
 import type { Card, Comment } from '../../shared/types';
 import {
   getPendingCommentContinueAction,
@@ -141,6 +141,7 @@ export function CardCommentsSection({
               { id: 'all', label: 'All', count: counts.all },
               { id: 'user', label: 'Comments', count: counts.user },
               { id: 'agent', label: 'Agent', count: counts.agent },
+              { id: 'system', label: 'Server', count: counts.system },
             ] as const
           ).map((tab) => (
             <button
@@ -163,36 +164,31 @@ export function CardCommentsSection({
           <div className="jira-comments-empty">
             {counts.all === 0
               ? 'No comments or agent updates yet.'
-              : `No ${filter === 'user' ? 'user comments' : 'agent updates'} yet.`}
+              : `No ${filter === 'user' ? 'user comments' : filter === 'system' ? 'server updates' : 'agent updates'} yet.`}
           </div>
         ) : (
           visibleComments.map((c) => {
             const isAgent = c.author === 'agent';
+            const isSystem = c.author === 'system';
             const showRaw = Boolean(rawCommentIds[c.id]);
             const segments = isAgent && !showRaw ? segmentAgentComment(c.text) : null;
             return (
               <article
                 key={c.id}
-                className={`comment jira-comment ${isAgent ? 'comment-agent' : 'comment-user'}`}
+                className={`comment jira-comment comment-${c.author}`}
               >
                 <div
-                  className={`jira-comment-avatar ${
-                    isAgent ? 'jira-comment-avatar-agent' : 'jira-comment-avatar-user'
-                  }`}
+                  className={`jira-comment-avatar jira-comment-avatar-${c.author}`}
                   aria-hidden="true"
                 >
-                  {isAgent ? <Bot size={15} /> : <User size={15} />}
+                  {isAgent ? <Bot size={15} /> : isSystem ? <Server size={15} /> : <User size={15} />}
                 </div>
                 <div className="jira-comment-card">
                   <div className="comment-header jira-comment-header">
                     <span className="jira-comment-author">
-                      <strong>{isAgent ? 'Agent' : 'You'}</strong>
-                      <span
-                        className={`jira-role-badge ${
-                          isAgent ? 'jira-role-badge-agent' : 'jira-role-badge-user'
-                        }`}
-                      >
-                        {isAgent ? 'AI' : 'Author'}
+                      <strong>{isAgent ? 'Agent' : isSystem ? 'Server' : 'You'}</strong>
+                      <span className={`jira-role-badge jira-role-badge-${c.author}`}>
+                        {isAgent ? 'AI' : isSystem ? 'System' : 'Author'}
                       </span>
                     </span>
                     <span className="comment-header-meta">
@@ -223,9 +219,14 @@ export function CardCommentsSection({
                               {segment.entries.map((entry, idx) => (
                                 <div
                                   key={`${c.id}-${segIdx}-${idx}`}
-                                  className={`agent-log-row agent-log-row-${entry.kind}`}
+                                  className={`agent-log-row agent-log-row-${entry.kind} agent-log-row-source-${entry.source}`}
                                   title={entry.raw}
                                 >
+                                  <span
+                                    className={`log-source-badge log-source-badge-${entry.source}`}
+                                  >
+                                    {entry.source === 'server' ? 'Server' : 'LLM'}
+                                  </span>
                                   {entry.timestamp && (
                                     <span className="log-time">{entry.timestamp}</span>
                                   )}
