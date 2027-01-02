@@ -131,7 +131,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       page.getByRole('button', { name: 'Repo Settings' }),
     ).toBeVisible();
 
-    // Paused auto-pickup renders inside Braid Alert banner
+    // Paused auto-pickup renders inside Braid Alert banner and stays compact
     const pausedBanner = page
       .getByRole('status')
       .filter({ hasText: 'LLM auto-pickup paused:' });
@@ -139,6 +139,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await expect(
       pausedBanner.getByRole('button', { name: 'Resume Pickup' }),
     ).toBeVisible();
+    const pausedBannerBox = await pausedBanner.boundingBox();
+    expect(pausedBannerBox).not.toBeNull();
+    expect(pausedBannerBox!.height).toBeLessThanOrEqual(48);
 
     // Board columns and cards render with Braid seekJobs light theme background
     const bodyBg = await page.evaluate(
