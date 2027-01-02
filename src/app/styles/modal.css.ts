@@ -332,6 +332,15 @@ globalStyle('.modal-footer-actions', {
   gap: '8px',
 });
 
+globalStyle('.modal-footer .btn', {
+  minHeight: '40px',
+  whiteSpace: 'nowrap',
+});
+
+globalStyle('.modal-footer > button, .modal-footer-actions > button', {
+  width: 'auto',
+});
+
 globalStyle('.action-error', {
   color: tones.critical.color,
   fontSize: '0.85rem',

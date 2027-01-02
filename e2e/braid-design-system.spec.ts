@@ -131,7 +131,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       page.getByRole('button', { name: 'Repo Settings' }),
     ).toBeVisible();
 
-    // Paused auto-pickup renders inside Braid Alert banner
+    // Paused auto-pickup renders inside Braid Alert banner and stays compact
     const pausedBanner = page
       .getByRole('status')
       .filter({ hasText: 'LLM auto-pickup paused:' });
@@ -139,6 +139,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await expect(
       pausedBanner.getByRole('button', { name: 'Resume Pickup' }),
     ).toBeVisible();
+    const pausedBannerBox = await pausedBanner.boundingBox();
+    expect(pausedBannerBox).not.toBeNull();
+    expect(pausedBannerBox!.height).toBeLessThanOrEqual(48);
 
     // Board columns and cards render with Braid seekJobs light theme background
     const bodyBg = await page.evaluate(
@@ -228,5 +231,134 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     }
     await settingsModal.getByRole('button', { name: 'Cancel' }).click();
     await expect(settingsModal).toHaveCount(0);
+  });
+
+  test('maintains uniform header, column header, and modal footer heights without button wrapping', async ({
+    page,
+  }) => {
+    const screenshotDir = process.env.BRAID_SCREENSHOT_DIR;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(baseUrl);
+
+    await expect(
+      page.getByRole('heading', { name: 'Ideas Board', level: 1 }),
+    ).toBeVisible();
+
+    // 1. Header controls should share a uniform height (±2px) and stay single-line
+    const headerControls = [
+      page.locator('.repo-pill'),
+      page.locator('.model-selector'),
+      page.locator('.header-actions .btn', { hasText: 'Resume Pickup' }),
+      page.locator('.refresh-pill'),
+      page
+        .locator('.header-actions')
+        .getByRole('button', { name: 'Repo Settings' }),
+      page.locator('.header-actions').getByRole('button', { name: 'New Card' }),
+    ];
+
+    const headerHeights: number[] = [];
+    for (const control of headerControls) {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      headerHeights.push(box!.height);
+    }
+    const minHeaderHeight = Math.min(...headerHeights);
+    const maxHeaderHeight = Math.max(...headerHeights);
+    expect(maxHeaderHeight - minHeaderHeight).toBeLessThanOrEqual(2);
+
+    // Repo pill leading icon should not be squished by long paths
+    const repoPillSvgBox = await page
+      .locator('.repo-pill svg')
+      .first()
+      .boundingBox();
+    expect(repoPillSvgBox).not.toBeNull();
+    expect(repoPillSvgBox!.width).toBeGreaterThanOrEqual(14);
+
+    // 2. All column headers should share a uniform height (±2px) with non-overlapping title & meta
+    const columnHeaders = page.locator('.column-header');
+    const columnCount = await columnHeaders.count();
+    expect(columnCount).toBeGreaterThanOrEqual(5);
+
+    const colHeaderHeights: number[] = [];
+    for (let i = 0; i < columnCount; i++) {
+      const header = columnHeaders.nth(i);
+      const box = await header.boundingBox();
+      expect(box).not.toBeNull();
+      colHeaderHeights.push(box!.height);
+
+      const title = header.locator('.column-title');
+      const meta = header.locator('.column-header-meta');
+      const titleBox = await title.boundingBox();
+      const metaBox = await meta.boundingBox();
+      expect(titleBox).not.toBeNull();
+      expect(metaBox).not.toBeNull();
+      // Single-line title height and non-zero gap between title and meta
+      expect(titleBox!.height).toBeLessThanOrEqual(28);
+      expect(
+        metaBox!.x - (titleBox!.x + titleBox!.width),
+      ).toBeGreaterThanOrEqual(6);
+    }
+    expect(
+      Math.max(...colHeaderHeights) - Math.min(...colHeaderHeights),
+    ).toBeLessThanOrEqual(2);
+
+    // Column header pill buttons should stay single-line (height <= 26px)
+    for (const selector of [
+      '.column-pickup-btn',
+      '.column-plan-btn',
+      '.column-sync-btn',
+    ]) {
+      const btn = page.locator(selector).first();
+      await expect(btn).toBeVisible();
+      const box = await btn.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeLessThanOrEqual(26);
+    }
+
+    // 3. CardModal footer buttons should share a uniform height (±2px) and stay single-line
+    await page
+      .locator('.card', {
+        hasText: 'Resolve conflict with Braid critical tone',
+      })
+      .click();
+    const cardModal = page.locator('.modal');
+    await expect(cardModal).toBeVisible();
+
+    const footerButtons = [
+      cardModal
+        .locator('.modal-footer')
+        .getByRole('button', { name: 'Delete' }),
+      cardModal
+        .locator('.modal-footer')
+        .getByRole('button', { name: 'Resolve Conflict' }),
+      cardModal
+        .locator('.modal-footer')
+        .getByRole('button', { name: 'Run Agent Now' }),
+    ];
+
+    const footerHeights: number[] = [];
+    const footerTops: number[] = [];
+    for (const btn of footerButtons) {
+      await expect(btn).toBeVisible();
+      const box = await btn.boundingBox();
+      expect(box).not.toBeNull();
+      footerHeights.push(box!.height);
+      footerTops.push(box!.y);
+      expect(box!.height).toBeLessThanOrEqual(42);
+    }
+    expect(
+      Math.max(...footerHeights) - Math.min(...footerHeights),
+    ).toBeLessThanOrEqual(2);
+    // All footer buttons should sit on the same row (Delete must not stretch to 100% width)
+    expect(
+      Math.max(...footerTops) - Math.min(...footerTops),
+    ).toBeLessThanOrEqual(2);
+
+    if (screenshotDir) {
+      await page.screenshot({
+        path: path.join(screenshotDir, 'card-modal.png'),
+      });
+    }
   });
 });

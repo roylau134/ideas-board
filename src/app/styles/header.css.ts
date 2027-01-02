@@ -40,8 +40,10 @@ globalStyle('.header-actions', {
 });
 
 globalStyle('.header-actions .btn', {
-  minHeight: '36px',
+  height: '40px',
+  minHeight: '40px',
   padding: '6px 12px',
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.badge, .badge.offline', {
@@ -54,7 +56,8 @@ globalStyle('.refresh-pill', {
   display: 'inline-flex',
   flexDirection: 'column',
   justifyContent: 'space-between',
-  minHeight: '32px',
+  height: '40px',
+  minHeight: '40px',
   borderRadius: '6px',
   border: `1px solid ${borders.standard}`,
   background: surfaces.subtle,
@@ -235,7 +238,8 @@ globalStyle('.repo-pill', {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  minHeight: '36px',
+  height: '40px',
+  minHeight: '40px',
   maxWidth: '260px',
   padding: '6px 10px',
   borderRadius: '6px',
@@ -243,7 +247,12 @@ globalStyle('.repo-pill', {
   border: `1px solid ${borders.standard}`,
   color: text.secondary,
   fontSize: '0.85rem',
+  whiteSpace: 'nowrap',
   cursor: 'pointer',
+});
+
+globalStyle('.repo-pill svg', {
+  flexShrink: 0,
 });
 
 globalStyle('.repo-pill-text', {
@@ -262,7 +271,8 @@ globalStyle('.repo-filter', {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  minHeight: '36px',
+  height: '40px',
+  minHeight: '40px',
   padding: '4px 8px',
   borderRadius: '6px',
   background: surfaces.subtle,
@@ -300,7 +310,8 @@ globalStyle('.model-selector', {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
-  minHeight: '36px',
+  height: '40px',
+  minHeight: '40px',
   padding: '4px 6px 4px 8px',
   borderRadius: '6px',
   background: surfaces.subtle,

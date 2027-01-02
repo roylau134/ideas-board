@@ -31,7 +31,7 @@ export function StatusBanners() {
   }
 
   return (
-    <Box paddingX="medium" paddingTop="xsmall" className="braid-banners">
+    <Box paddingX="medium" paddingTop="xxsmall" className="braid-banners">
       {pickupDisplay.paused && pickupDisplay.bannerText && (
         <div className="sync-banner-wrap sync-banner-warning" role="status">
           <Alert tone="caution">

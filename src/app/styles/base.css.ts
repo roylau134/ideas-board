@@ -23,16 +23,24 @@ globalStyle('.braid-btn-inner', {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.braid-banners', {
   display: 'flex',
   flexDirection: 'column',
-  gap: '6px',
+  gap: '4px',
 });
 
 globalStyle('.sync-banner-wrap', {
   width: '100%',
+});
+
+globalStyle('.braid-banners .sync-banner-wrap > div', {
+  paddingTop: '5px',
+  paddingBottom: '5px',
+  paddingLeft: '12px',
+  paddingRight: '12px',
 });
 
 globalStyle('.sync-banner-row', {
@@ -40,7 +48,16 @@ globalStyle('.sync-banner-row', {
   alignItems: 'center',
   justifyContent: 'space-between',
   flexWrap: 'wrap',
-  gap: '10px 16px',
+  gap: '4px 12px',
+});
+
+globalStyle('.braid-banners .sync-banner-row button', {
+  minHeight: '26px',
+  height: '26px',
+  paddingTop: '0',
+  paddingBottom: '0',
+  paddingLeft: '10px',
+  paddingRight: '10px',
 });
 
 globalStyle('button, input, textarea, select', {
@@ -66,6 +83,8 @@ globalStyle('.btn', {
   cursor: 'pointer',
   fontSize: '0.875rem',
   fontWeight: 500,
+  lineHeight: 1.2,
+  whiteSpace: 'nowrap',
 });
 
 globalStyle('.btn:hover', {
