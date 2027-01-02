@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { DEFAULT_AGENT_COMMAND } from '../../shared/cli-args';
+import { DEFAULT_AGENT_COMMAND } from '../../shared/cli-args/cli-args';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   DEFAULT_MAX_CONCURRENT_CARDS,
@@ -11,8 +11,11 @@ import {
   type SyncStatus,
 } from '../../shared/types';
 import { fetchBoardStateApi, syncBoardNowApi } from '../api/boardApi';
-import { computePickupDisplayState } from '../pickup-state';
-import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
+import { computePickupDisplayState } from '../pickup-state/pickup-state';
+import {
+  computeRefreshDisplayState,
+  formatSyncNotice,
+} from '../refresh-state/refresh-state';
 
 import { useBoardCardActions } from './useBoardCardActions';
 import { useBoardWebSocket } from './useBoardWebSocket';

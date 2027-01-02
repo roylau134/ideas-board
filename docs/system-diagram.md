@@ -9,19 +9,19 @@ This document visualizes the `ideas-board` architecture, the modular file layout
 ```mermaid
 flowchart TD
     subgraph UI["Frontend (React + Vite + Braid Design System — src/app/)"]
-        App["src/app/App.tsx (wrapped in BraidProvider / seekJobs theme)\nThin 8-Column Board Shell (BoardProvider -> LocalModelsProvider -> ModalProvider -> CardDragProvider)"]
+        App["src/app/App/App.tsx (wrapped in BraidProvider / seekJobs theme)\nThin 8-Column Board Shell (BoardProvider -> LocalModelsProvider -> ModalProvider -> CardDragProvider)"]
         Contexts["src/app/context/\nBoardContext, LocalModelsContext, ModalContext, CardDragContext"]
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
         Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards, requirePlanApproval & Local Model Scan), CardModal (incl. Cancel Card),\nCardPlanSection, CardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
         Styles["src/app/styles/index.ts -> src/app/styles/*.css.ts + tokens.ts\nvanilla-extract stylesheets powered by Braid vars (base, header, board, card, card-detail, modal, modal-feedback, plan, progress, progress-logs, prompt-modal)"]
-        RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
-        PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
-        PickupHelper["src/app/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]
-        ModelHelper["src/app/model-state.ts\nbuildModelSelectOptions(), formatModelScanStatus()"]
-        ResolveHelper["src/app/resolve-conflict.ts\ngetResolveConflictButtonState(), getCardResolveConflictButtonState(),\ngetResolveConflictFeedbackState(), getCardStatusBadge()"]
-        CommentHelper["src/app/comment-action.ts\ngetPendingCommentContinueAction()"]
-        DateHelper["src/app/date.ts\nformatLogTimestamp()"]
+        RefreshHelper["src/app/refresh-state/refresh-state.ts\ncomputeRefreshDisplayState()"]
+        PrStatusHelper["src/app/pr-status/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
+        PickupHelper["src/app/pickup-state/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]
+        ModelHelper["src/app/model-state/model-state.ts\nbuildModelSelectOptions(), formatModelScanStatus()"]
+        ResolveHelper["src/app/resolve-conflict/resolve-conflict.ts\ngetResolveConflictButtonState(), getCardResolveConflictButtonState(),\ngetResolveConflictFeedbackState(), getCardStatusBadge()"]
+        CommentHelper["src/app/comment-action/comment-action.ts\ngetPendingCommentContinueAction()"]
+        DateHelper["src/app/date/date.ts\nformatLogTimestamp()"]
 
         App --> Contexts
         Contexts --> Hook
@@ -41,9 +41,9 @@ flowchart TD
 
     subgraph Shared["Shared Domain, Credit & Progress Helpers (src/shared/)"]
         Types["src/shared/types.ts\nBoardState, Card, ColumnId, AgentStatus (incl. out_of_credit),\nCreditErrorInfo, RunMode, isTerminalColumn(), isPreImplementationColumn(),\nDEFAULT_MAX_CONCURRENT_CARDS, normalizeMaxConcurrentCards(),\nSyncStatus, AgentProgress, LocalModelsState"]
-        ProgressHelper["src/shared/progress.ts\ngetAgentProgressSummary(), getAgentProgressHealth(),\nformatDuration(), formatBytes()"]
-        CreditHelper["src/shared/credit-error.ts\ndetectOutOfCredit(), getCardCreditError(),\nisCardOutOfCredit(), getCardAction()"]
-        PlanHelper["src/shared/plan.ts\nextractPlanFromOutput(), isCardAwaitingPlanApproval(),\ncanDraftPlanForCard()"]
+        ProgressHelper["src/shared/progress/progress.ts\ngetAgentProgressSummary(), getAgentProgressHealth(),\nformatDuration(), formatBytes()"]
+        CreditHelper["src/shared/credit-error/credit-error.ts\ndetectOutOfCredit(), getCardCreditError(),\nisCardOutOfCredit(), getCardAction()"]
+        PlanHelper["src/shared/plan/plan.ts\nextractPlanFromOutput(), isCardAwaitingPlanApproval(),\ncanDraftPlanForCard()"]
         ProgressHelper --> Types
         CreditHelper --> Types
         PlanHelper --> Types
@@ -59,11 +59,11 @@ flowchart TD
         Entry["src/server/server.ts\nComposition Root, Startup Recovery & Graceful Shutdown"]
         HTTP["src/server/http/\nroutes.ts, agent-routes.ts, utils.ts, websocket.ts\nREST API + Static Dist + /ws Broadcasts"]
         Store["src/server/store.ts\nAtomic .ideas-board.json Persistence"]
-        Agent["src/server/agent.ts -> src/server/agent/\ntypes, state (incl. FIFO waitingQueue), run-files, prompt (incl. GIT_HISTORY_GUIDANCE: new commits, no rebase, merge-only), scheduler,\nexecutor (maxConcurrentCards & drainQueue), run-watcher, run-finalizer, recovery"]
+        Agent["src/server/agent/agent.ts -> src/server/agent/\ntypes, state (incl. FIFO waitingQueue), run-files, prompt (incl. GIT_HISTORY_GUIDANCE: new commits, no rebase, merge-only), scheduler,\nexecutor (maxConcurrentCards & drainQueue), run-watcher, run-finalizer, recovery"]
         AgentRunner["src/server/agent-runner.mjs\nDetached Sidecar Runner (survives server hot reload)\nPersists spec/runner/output.ndjson/stop/exit in .ideas-board-runs/"]
-        AgentProgress["src/server/agent-progress.ts -> src/server/agent-progress/\ninvocation (stream-json + --model), text-utils, json-events, parser, tracker"]
-        LocalModels["src/server/models.ts -> src/server/models/\nparsers.ts, scanner.ts\nLocal Machine LLM Model Discovery (agy / ollama / llm / opencode)"]
-        PrSync["src/server/pr-sync.ts -> src/server/pr-sync/\ntypes, parsers, github-cli, engine, tracker"]
+        AgentProgress["src/server/agent-progress/agent-progress.ts -> src/server/agent-progress/\ninvocation (stream-json + --model), text-utils, json-events, parser, tracker"]
+        LocalModels["src/server/models/models.ts -> src/server/models/\nparsers.ts, scanner.ts\nLocal Machine LLM Model Discovery (agy / ollama / llm / opencode)"]
+        PrSync["src/server/pr-sync/pr-sync.ts -> src/server/pr-sync/\ntypes, parsers, github-cli, engine, tracker"]
 
         Entry --> HTTP
         Entry --> Agent
@@ -206,7 +206,7 @@ sequenceDiagram
 sequenceDiagram
     participant User as User
     participant Comments as CardCommentsSection (src/app/components/CardCommentsSection.tsx)
-    participant Helper as src/app/comment-action.ts
+    participant Helper as src/app/comment-action/comment-action.ts
     participant API as Server (src/server/http/routes.ts)
     participant Agent as Agent Executor & Prompt (src/server/agent/)
 
@@ -324,7 +324,7 @@ stateDiagram-v2
 sequenceDiagram
     participant UI as Browser (src/app/hooks/useBoardSync.ts)
     participant API as Server (src/server/http/routes.ts)
-    participant Tracker as SyncStateTracker (src/server/pr-sync/tracker.ts)
+    participant Tracker as SyncStateTracker (src/server/pr-sync/tracker/tracker.ts)
     participant Engine as Sync Engine (src/server/pr-sync/engine.ts)
     participant Store as Store (src/server/store.ts)
     participant GH as GitHub CLI (gh)
@@ -373,7 +373,7 @@ flowchart TD
         Card["BoardCard\nCompact repo badge"]
     end
 
-    subgraph Shared["Shared Helpers (src/shared/repos.ts)"]
+    subgraph Shared["Shared Helpers (src/shared/repos/repos.ts)"]
         Resolve["resolveCardRepo(card, config)\nnormalizeRepoConfig(config)"]
     end
 
@@ -408,9 +408,9 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Top["4. Top — Selective Playwright Browser E2E (pnpm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/cli-args-settings.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/multi-repo.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
+    Top["4. Top — Selective Playwright Browser E2E (pnpm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/cli-args-settings.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/multi-repo.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
     Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — pnpm test)\nsrc/server/{server,server-hot-reload,agent,card-key,ci-workflow,cli-args,models,multi-repo,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,plan-workflow,recovery}.test.ts, src/server/pr-sync/{tracker,conflict-guard}.test.ts\nReal HTTP/WS, Store, Multi-Repo Routing, JIRA Card IDs, CI Pipeline, Auto-Fetched CLI Args, Local Model Scan, Detached Runner Recovery, Concurrency Queue, Plan Review & Attachments, PR Sync & Conflict Guard, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts, src/app/context/{BoardContext,CardDragContext,LocalModelsContext,ModalContext}/*.test.tsx, src/app/styles/tokens.test.ts\nsrc/shared/{card-key,cli-args,credit-error,plan,progress,repos}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts, src/app/context/{BoardContext,CardDragContext,LocalModelsContext,ModalContext}/*.test.tsx, src/app/styles/tokens/tokens.test.ts\nsrc/shared/{card-key,cli-args,credit-error,plan,progress,repos}.test.ts, src/server/agent-progress/agent-progress.test.ts, src/server/pr-sync/parsers/parsers.test.ts"]
     Base["1. Base — Lint, Format, Static Analysis & Production Build (pnpm lint, pnpm run format:check, pnpm run build)\neslint . + prettier --check + tsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Body --> Top
@@ -437,45 +437,45 @@ flowchart TB
 | `e2e/readable-logs.spec.ts` | Playwright real-browser E2E suite for human-readable progress steps & agent logs — verifies replacing raw `step_update`, `stream-json`, and tool jargon with plain English and toggling between **Readable** and **Raw** log views |
 | `e2e/resolve-conflict.spec.ts` | Playwright real-browser E2E suite against the built React UI and live Node/WebSocket server — verifies clicking **Resolve Conflict** (with & without `prUrl`), immediate spinning button/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent** without `prUrl`, `400` error banners for invalid `repoPath` and empty `agentCommand`, startup stale-running recovery, manual runs while auto-pickup is paused, and narrow-viewport footer layout |
 | `e2e/full-lifecycle.spec.ts` | Playwright real-browser E2E suite covering full end-to-end journeys from an uninitialized board — cold-start **Repo Settings** setup, card creation in **Triage**, **TODO** → **Plan Review** (draft, Markdown + Mermaid, edit & approve) → live WebSocket **In Progress** → **PR Review** → mocked `gh` **MERGED** → **Done** with reload & deep-link (`/?card=IDEA-1`) persistence, plus direct **Plan First** OFF → **CLOSED** PR → **Triage** auto-move |
-| `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
-| `src/app/comment-action.test.ts` | `src/app/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
-| `src/app/comment-format.test.ts` | `src/app/comment-format.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`) |
+| `src/app/App/App.test.ts` | End-to-end Playwright browser test for `src/app/App/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
+| `src/app/comment-action/comment-action.test.ts` | `src/app/comment-action/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
+| `src/app/comment-format/comment-format.test.ts` | `src/app/comment-format/comment-format.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`) |
 | `src/app/context/BoardContext/BoardContext.test.tsx` | `src/app/context/BoardContext/BoardContext.tsx` — verifies `useBoard` guard error, default board state, derived counts, repo filter, and mutation callbacks |
 | `src/app/context/CardDragContext/CardDragContext.test.tsx` | `src/app/context/CardDragContext/CardDragContext.tsx` — verifies `useCardDrag` and `BoardProvider` dependency guard errors and initial drag state/handlers |
 | `src/app/context/LocalModelsContext/LocalModelsContext.test.tsx` | `src/app/context/LocalModelsContext/LocalModelsContext.tsx` — verifies `useLocalModelsContext` and `BoardProvider` dependency guard errors and initial local models state/actions |
 | `src/app/context/ModalContext/ModalContext.test.tsx` | `src/app/context/ModalContext/ModalContext.tsx` — verifies `useModals` and `BoardProvider` dependency guard errors, initial modal state/callbacks, and URL query param initialization |
-| `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels (incl. `continue`), active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
-| `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
-| `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
-| `src/app/pickup-state.test.ts` | `src/app/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
-| `src/app/plan-review-state.test.ts` | `src/app/plan-review-state.ts` — `Plan Review` column `Plan First` / `Manual` toggle state, tooltips, and empty-state guidance copy |
-| `src/app/model-state.test.ts` | `src/app/model-state.ts` — dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`) |
-| `src/app/date.test.ts` | `src/app/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
-| `src/app/log-format.test.ts` | `src/app/log-format.ts` — human-readable log line & activity formatting (translating `step_update`, snake_case events, and tool calls into plain English for non-dev users) |
-| `src/app/markdown.test.ts` | `src/app/markdown.ts` — pure Markdown AST parser (`parseMarkdownBlocks`, `parseInlineMarkdown`, `sanitizeUrl`) covering headings, lists, code blocks, `mermaid` system flow diagrams, tables, blockquotes, inline formatting, images, and unsafe URL rejection |
-| `src/app/styles/tokens.test.ts` | `src/app/styles/tokens.ts` — verifies all surface, text, border, and semantic tone presets resolve to valid Braid `vars` CSS custom properties with distinct critical vs positive tones |
-| `src/shared/card-key.test.ts` | `src/shared/card-key.ts` — JIRA-style card ID prefix normalization, key formatting/parsing, case-insensitive `id`/`key` lookup (`findCardByRef`), URL deep-link parsing (`/?card=IDEA-1`, `/card/IDEA-1`), and share URL building |
-| `src/shared/cli-args.test.ts` | `src/shared/cli-args.ts` — default `agy -p` agent command, CLI binary extraction, `--help` output parsing (`parseCliHelpOutput`) with alias merging, alias-aware flag detection, and flag toggling while keeping `-p` at the end |
-| `src/shared/credit-error.test.ts` | `src/shared/credit-error.ts` — `detectOutOfCredit` (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError`, `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS` |
-| `src/shared/plan.test.ts` | `src/shared/plan.ts` — `extractPlanFromOutput` (`PLAN_START`/`PLAN_END` markers, ANSI stripping, fallback), `isCardAwaitingPlanApproval`, and `canDraftPlanForCard` |
-| `src/shared/progress.test.ts` | `src/shared/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text |
-| `src/shared/repos.test.ts` | `src/shared/repos.ts` — multi-repo config normalization & legacy single-repo migration, repo name derivation, per-card repo resolution with default fallback, and board card filtering |
-| `src/server/agent-progress.test.ts` | `src/server/agent-progress/*` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation (`tracker.ts`) |
-| `src/server/models.test.ts` | `src/server/models/*` — `parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`, configured binary scanning, error reporting, and multi-CLI fallback probing |
+| `src/app/resolve-conflict/resolve-conflict.test.ts` | `src/app/resolve-conflict/resolve-conflict.ts` — task mode labels (incl. `continue`), active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
+| `src/app/pr-status/pr-status.test.ts` | `src/app/pr-status/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
+| `src/app/refresh-state/refresh-state.test.ts` | `src/app/refresh-state/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |
+| `src/app/pickup-state/pickup-state.test.ts` | `src/app/pickup-state/pickup-state.ts` — waiting/queued/running card counts, header & TODO column pickup labels, paused status banner copy |
+| `src/app/plan-review-state/plan-review-state.test.ts` | `src/app/plan-review-state/plan-review-state.ts` — `Plan Review` column `Plan First` / `Manual` toggle state, tooltips, and empty-state guidance copy |
+| `src/app/model-state/model-state.test.ts` | `src/app/model-state/model-state.ts` — dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`) |
+| `src/app/date/date.test.ts` | `src/app/date/date.ts` — relative and full timestamp formatting (`Today`, `Yesterday`, calendar dates) |
+| `src/app/log-format/log-format.test.ts` | `src/app/log-format/log-format.ts` — human-readable log line & activity formatting (translating `step_update`, snake_case events, and tool calls into plain English for non-dev users) |
+| `src/app/markdown/markdown.test.ts` | `src/app/markdown/markdown.ts` — pure Markdown AST parser (`parseMarkdownBlocks`, `parseInlineMarkdown`, `sanitizeUrl`) covering headings, lists, code blocks, `mermaid` system flow diagrams, tables, blockquotes, inline formatting, images, and unsafe URL rejection |
+| `src/app/styles/tokens/tokens.test.ts` | `src/app/styles/tokens/tokens.ts` — verifies all surface, text, border, and semantic tone presets resolve to valid Braid `vars` CSS custom properties with distinct critical vs positive tones |
+| `src/shared/card-key/card-key.test.ts` | `src/shared/card-key/card-key.ts` — JIRA-style card ID prefix normalization, key formatting/parsing, case-insensitive `id`/`key` lookup (`findCardByRef`), URL deep-link parsing (`/?card=IDEA-1`, `/card/IDEA-1`), and share URL building |
+| `src/shared/cli-args/cli-args.test.ts` | `src/shared/cli-args/cli-args.ts` — default `agy -p` agent command, CLI binary extraction, `--help` output parsing (`parseCliHelpOutput`) with alias merging, alias-aware flag detection, and flag toggling while keeping `-p` at the end |
+| `src/shared/credit-error/credit-error.test.ts` | `src/shared/credit-error/credit-error.ts` — `detectOutOfCredit` (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError`, `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS` |
+| `src/shared/plan/plan.test.ts` | `src/shared/plan/plan.ts` — `extractPlanFromOutput` (`PLAN_START`/`PLAN_END` markers, ANSI stripping, fallback), `isCardAwaitingPlanApproval`, and `canDraftPlanForCard` |
+| `src/shared/progress/progress.test.ts` | `src/shared/progress/progress.ts` — duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text |
+| `src/shared/repos/repos.test.ts` | `src/shared/repos/repos.ts` — multi-repo config normalization & legacy single-repo migration, repo name derivation, per-card repo resolution with default fallback, and board card filtering |
+| `src/server/agent-progress/agent-progress.test.ts` | `src/server/agent-progress/*` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` preservation (`tracker.ts`) |
+| `src/server/models/models.test.ts` | `src/server/models/*` — `parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`, configured binary scanning, error reporting, and multi-CLI fallback probing |
 | `src/server/multi-repo.test.ts` | `src/server/{store,http/routes,agent/executor,pr-sync/engine}.ts` — legacy single-repo migration, backward-compatible `PUT /api/config`, `POST /api/cards` & `PATCH /api/cards/:id` with `repoId`, per-repo agent `cwd` & prompt isolation, and independent multi-repo PR sync & local git fallback |
 | `src/server/http/models-api.test.ts` | `GET /api/models`, `POST /api/models/scan` (with WS broadcast & error handling), `PUT /api/config { agentModel }`, and end-to-end verification that running a card passes `--model` and `IDEAS_BOARD_AGENT_MODEL` to the CLI |
-| `src/server/pr-sync/parsers.test.ts` | `src/server/pr-sync/parsers.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts |
-| `src/server/pr-sync.test.ts` | `src/server/pr-sync/engine.ts` — repo batching, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage`, skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync |
-| `src/server/pr-sync/tracker.test.ts` | `src/server/pr-sync/tracker.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle |
-| `src/server/pr-sync/conflict-guard.test.ts` | `src/server/pr-sync/conflict-guard.ts` — server-side post-run PR conflict guard, auto-triggering `resolve_conflict`, retry cap, and clean reset |
+| `src/server/pr-sync/parsers/parsers.test.ts` | `src/server/pr-sync/parsers/parsers.ts` — GitHub PR URL & remote URL parsing, `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts |
+| `src/server/pr-sync/pr-sync.test.ts` | `src/server/pr-sync/engine.ts` — repo batching, shorthand `PR #N` & branch-name discovery, merged PR auto-move to `Done`, closed PR auto-move to `Triage`, skipping terminal `Done` & `Cancelled` cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync |
+| `src/server/pr-sync/tracker/tracker.test.ts` | `src/server/pr-sync/tracker/tracker.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle |
+| `src/server/pr-sync/conflict-guard/conflict-guard.test.ts` | `src/server/pr-sync/conflict-guard/conflict-guard.ts` — server-side post-run PR conflict guard, auto-triggering `resolve_conflict`, retry cap, and clean reset |
 | `src/server/agent/concurrency.test.ts` | `src/shared/types.ts`, `src/server/store.ts`, `src/server/agent/{state,executor,run-finalizer,scheduler}.ts` — `DEFAULT_MAX_CONCURRENT_CARDS` (2), `normalizeMaxConcurrentCards`, FIFO waiting queue ordering, preserving queue position & `resolve_conflict` mode, auto-pickup queueing, dynamic limit raise/lower, queue removal on cancel/stop/column move/pause, and slot release on spawn failure |
-| `src/server/agent/scheduler.test.ts` | `src/server/agent/scheduler.ts` — triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards) |
-| `src/server/agent/executor.test.ts` | `src/server/agent/{executor,run-watcher,run-finalizer}.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard |
+| `src/server/agent/scheduler/scheduler.test.ts` | `src/server/agent/scheduler/scheduler.ts` — triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards) |
+| `src/server/agent/executor/executor.test.ts` | `src/server/agent/{executor,run-watcher,run-finalizer}.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard |
 | `src/server/agent/plan-workflow.test.ts` | `src/server/http/{agent-routes,attachments}.ts` & `src/server/agent/{prompt,run-finalizer}.ts` — Plan Review lifecycle (`requirePlanApproval`, `POST /api/cards/:id/plan`, `PUT /api/cards/:id/plan`, `POST /api/cards/:id/approve-plan`), screenshot attachment upload/serving (`POST /api/cards/:id/attachments`, `GET /api/attachments/:cardId/:filename`), Markdown + Mermaid prompt guidance, and cancelled card guards |
-| `src/server/agent/recovery.test.ts` | `src/server/agent/{recovery,run-files}.ts` — stale state reconciliation, detached hot-reload reattachment, mid-restart finalization, kill after reload, and dead `runDir` cleanup |
+| `src/server/agent/recovery/recovery.test.ts` | `src/server/agent/{recovery,run-files}.ts` — stale state reconciliation, detached hot-reload reattachment, mid-restart finalization, kill after reload, and dead `runDir` cleanup |
 | `src/server/card-key.test.ts` | `src/server/store.ts`, `src/server/http/routes.ts`, & `src/server/agent/prompt.ts` — JIRA-style card ID legacy migration, sequential numbering, custom `cardKeyPrefix`, `GET`/`PATCH`/`DELETE /api/cards/:key` lookup, and `Task ID:` injection in agent prompts |
-| `src/server/cli-args.test.ts` | `src/server/cli-args.ts` & `src/server/http/routes.ts` — server-side auto-fetching of CLI arguments and descriptions via `<binary> --help` (`fetchCliArgs`), stderr fallback, missing-binary error handling, and blank command guard |
-| `src/server/agent.test.ts` | `src/server/agent/{prompt,executor}.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment |
+| `src/server/cli-args/cli-args.test.ts` | `src/server/cli-args/cli-args.ts` & `src/server/http/routes.ts` — server-side auto-fetching of CLI arguments and descriptions via `<binary> --help` (`fetchCliArgs`), stderr fallback, missing-binary error handling, and blank command guard |
+| `src/server/agent/agent.test.ts` | `src/server/agent/{prompt,executor}.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment |
 | `src/server/http/concurrency.test.ts` | `src/server/http/routes.ts` — default `maxConcurrentCards: 2`, invalid config normalization, `202 { queued: true }` on `/run`, `/resolve-conflict`, and `/continue` at capacity, preserving `resolve_conflict` & `continue` (`triggerCommentId`) across queueing, and draining queued cards via `PUT /api/config` |
 | `src/server/http/sync-and-pickup.test.ts` | `src/server/http/routes.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume |
 | `src/server/server-hot-reload.test.ts` | `src/server/server.ts` — server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion) |

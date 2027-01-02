@@ -1,4 +1,4 @@
-import type { CliArgsResponse } from '../../shared/cli-args';
+import type { CliArgsResponse } from '../../shared/cli-args/cli-args';
 import type {
   BoardState,
   Card,

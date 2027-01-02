@@ -1,6 +1,6 @@
 import { globalStyle } from '@vanilla-extract/css';
 
-import { borders, fonts, surfaces, text, tones } from './tokens';
+import { borders, fonts, surfaces, text, tones } from './tokens/tokens';
 
 globalStyle('.plan-section', {
   background: surfaces.subtle,

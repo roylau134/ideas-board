@@ -1,9 +1,12 @@
 import { Box } from 'braid-design-system';
 import { useEffect, useRef, useState } from 'react';
 
-import { getCardAction, getCardCreditError } from '../../shared/credit-error';
-import { canDraftPlanForCard } from '../../shared/plan';
-import { getAgentProgressSummary } from '../../shared/progress';
+import {
+  getCardAction,
+  getCardCreditError,
+} from '../../shared/credit-error/credit-error';
+import { canDraftPlanForCard } from '../../shared/plan/plan';
+import { getAgentProgressSummary } from '../../shared/progress/progress';
 import type { Card, SyncStatus } from '../../shared/types';
 import {
   draftCardPlanApi,
@@ -17,13 +20,13 @@ import {
   hasPrConflict,
   type CardSyncFeedback,
   type CardSyncResultSummary,
-} from '../pr-status';
+} from '../pr-status/pr-status';
 import {
   getCardStatusBadge,
   getResolveConflictButtonState,
   getResolveConflictFeedbackState,
   isResolvingConflict,
-} from '../resolve-conflict';
+} from '../resolve-conflict/resolve-conflict';
 
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';

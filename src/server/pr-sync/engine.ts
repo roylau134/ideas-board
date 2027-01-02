@@ -1,4 +1,7 @@
-import { getNormalizedRepos, resolveCardRepo } from '../../shared/repos.js';
+import {
+  getNormalizedRepos,
+  resolveCardRepo,
+} from '../../shared/repos/repos.js';
 import {
   isPreImplementationColumn,
   isTerminalColumn,
@@ -17,7 +20,7 @@ import {
   extractPrUrl,
   matchesOwnerRepo,
   parseGithubPrUrl,
-} from './parsers.js';
+} from './parsers/parsers.js';
 import type {
   ParsedGithubPr,
   RemotePrInfo,

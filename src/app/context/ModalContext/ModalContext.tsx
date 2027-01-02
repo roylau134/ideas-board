@@ -11,7 +11,7 @@ import {
 import {
   findCardByRef,
   parseCardRefFromLocation,
-} from '../../../shared/card-key';
+} from '../../../shared/card-key/card-key';
 import type { Card } from '../../../shared/types';
 import { useBoard } from '../BoardContext/BoardContext';
 

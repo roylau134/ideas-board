@@ -2,7 +2,7 @@ import { Heading } from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
 
 import type { Card } from '../../shared/types';
-import type { CardStatusBadge } from '../resolve-conflict';
+import type { CardStatusBadge } from '../resolve-conflict/resolve-conflict';
 
 import { CardKeyBadge } from './CardKeyBadge';
 

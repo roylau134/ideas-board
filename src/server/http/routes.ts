@@ -12,15 +12,15 @@ import {
   scheduleCardIfEligible,
   setAutoPickupPaused,
   stopAgentForCard,
-} from '../agent.js';
-import { fetchCliArgs } from '../cli-args.js';
-import { scanAndStoreLocalModels } from '../models.js';
+} from '../agent/agent.js';
+import { fetchCliArgs } from '../cli-args/cli-args.js';
+import { scanAndStoreLocalModels } from '../models/models.js';
 import {
   extractExplicitPrUrl,
   parseGithubPrUrl,
   syncTracker,
   type SyncOptions,
-} from '../pr-sync.js';
+} from '../pr-sync/pr-sync.js';
 import { store } from '../store.js';
 
 import { handleAgentActionRoutes } from './agent-routes.js';

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { DEFAULT_HEARTBEAT_INTERVAL_MS } from '../../shared/progress.js';
+import { DEFAULT_HEARTBEAT_INTERVAL_MS } from '../../shared/progress/progress.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
 

@@ -1,7 +1,7 @@
 import type http from 'node:http';
 
-import { isCardOutOfCredit } from '../../shared/credit-error.js';
-import { resolveCardRepo } from '../../shared/repos.js';
+import { isCardOutOfCredit } from '../../shared/credit-error/credit-error.js';
+import { resolveCardRepo } from '../../shared/repos/repos.js';
 import type { AgentTaskMode, RunMode } from '../../shared/types.js';
 import {
   isCardQueued,
@@ -10,7 +10,7 @@ import {
   stopAgentForCard,
   validateAgentCommand,
   validateAgentRepoPath,
-} from '../agent.js';
+} from '../agent/agent.js';
 import { store } from '../store.js';
 
 import { readBody, sendJson } from './utils.js';

@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 
-import { parseInlineMarkdown, parseMarkdownBlocks } from '../markdown';
+import { parseInlineMarkdown, parseMarkdownBlocks } from '../markdown/markdown';
 
 import { MermaidDiagram } from './MermaidDiagram';
 

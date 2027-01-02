@@ -1,6 +1,6 @@
 import { globalStyle } from '@vanilla-extract/css';
 
-import { borders, fonts, surfaces, text } from './tokens';
+import { borders, fonts, surfaces, text } from './tokens/tokens';
 
 globalStyle('.progress-panel-footer', {
   display: 'flex',

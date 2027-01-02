@@ -7,13 +7,13 @@ import {
   formatCardKey,
   normalizeCardKeyPrefix,
   parseCardKeyNumber,
-} from '../shared/card-key.js';
-import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args.js';
+} from '../shared/card-key/card-key.js';
+import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args/cli-args.js';
 import {
   deriveRepoName,
   getNormalizedRepos,
   normalizeRepoConfig,
-} from '../shared/repos.js';
+} from '../shared/repos/repos.js';
 import type {
   BoardState,
   Card,

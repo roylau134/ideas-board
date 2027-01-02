@@ -1,6 +1,6 @@
-import { detectOutOfCredit } from '../../shared/credit-error.js';
-import { extractPlanFromOutput } from '../../shared/plan.js';
-import { formatDuration } from '../../shared/progress.js';
+import { detectOutOfCredit } from '../../shared/credit-error/credit-error.js';
+import { extractPlanFromOutput } from '../../shared/plan/plan.js';
+import { formatDuration } from '../../shared/progress/progress.js';
 import { isTerminalColumn } from '../../shared/types.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';

@@ -6,7 +6,10 @@ import {
   type ReactNode,
 } from 'react';
 
-import { filterCardsByRepo, getNormalizedRepos } from '../../../shared/repos';
+import {
+  filterCardsByRepo,
+  getNormalizedRepos,
+} from '../../../shared/repos/repos';
 import {
   normalizeMaxConcurrentCards,
   type Card,

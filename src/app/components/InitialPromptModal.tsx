@@ -2,7 +2,7 @@ import { Check, Copy, FileText, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import type { AgentProgress } from '../../shared/types';
-import { getAgentTaskModeLabel } from '../resolve-conflict';
+import { getAgentTaskModeLabel } from '../resolve-conflict/resolve-conflict';
 
 interface InitialPromptModalProps {
   progress: AgentProgress;

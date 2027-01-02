@@ -40,8 +40,8 @@ fs.writeFileSync(
 );
 
 const { store } = await import('./store.js');
-const { runAgentForCard, stopAgentForCard } = await import('./agent.js');
-const { syncMergedPrs } = await import('./pr-sync.js');
+const { runAgentForCard, stopAgentForCard } = await import('./agent/agent.js');
+const { syncMergedPrs } = await import('./pr-sync/pr-sync.js');
 const { createRequestHandler } = await import('./http/routes.js');
 
 describe('Multi-repo server integration', () => {

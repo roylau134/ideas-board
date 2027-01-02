@@ -26,7 +26,7 @@ const {
   scheduleCardIfEligible,
   stopAgentForCard,
   waitForActiveRun,
-} = await import('../agent.js');
+} = await import('./agent.js');
 
 const createdCardIds: string[] = [];
 const workerScript = path.join(tempDir, 'worker.cjs');

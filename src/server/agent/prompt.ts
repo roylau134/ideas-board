@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 import type { AgentTaskMode, Card, RunMode } from '../../shared/types.js';
-import { extractPrUrl } from '../pr-sync/parsers.js';
+import { extractPrUrl } from '../pr-sync/parsers/parsers.js';
 
 export function resolveAgentTaskMode(
   card: Pick<Card, 'column' | 'agentProgress' | 'plan'>,

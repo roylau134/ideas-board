@@ -1,6 +1,6 @@
 import { globalStyle } from '@vanilla-extract/css';
 
-import { borders, surfaces, text, tones } from './tokens';
+import { borders, surfaces, text, tones } from './tokens/tokens';
 
 globalStyle('.modal-card-detail', {
   maxWidth: 'min(1160px, 95vw)',

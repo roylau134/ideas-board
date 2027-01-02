@@ -9,15 +9,15 @@ import {
   runAgentForCard,
   setOnCardReadyForReview,
   stopAgentForCard,
-} from './agent.js';
+} from './agent/agent.js';
 import { createRequestHandler } from './http/routes.js';
 import { attachWebSocketServer } from './http/websocket.js';
-import { scanAndStoreLocalModels } from './models.js';
+import { scanAndStoreLocalModels } from './models/models.js';
 import {
   createPrConflictGuard,
   createSyncScheduler,
   syncTracker,
-} from './pr-sync.js';
+} from './pr-sync/pr-sync.js';
 import { store } from './store.js';
 
 const PORT = Number(process.env.PORT ?? 4173);

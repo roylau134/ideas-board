@@ -9,7 +9,7 @@ import {
 } from 'braid-design-system';
 import { FolderGit2, Plus, Star, Trash2 } from 'lucide-react';
 
-import { createRepoId, deriveRepoName } from '../../shared/repos';
+import { createRepoId, deriveRepoName } from '../../shared/repos/repos';
 import type { RepoEntry } from '../../shared/types';
 
 interface RepoListEditorProps {

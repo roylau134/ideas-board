@@ -1,6 +1,6 @@
 import { globalStyle } from '@vanilla-extract/css';
 
-import { borders, tones } from './tokens';
+import { borders, tones } from './tokens/tokens';
 
 globalStyle('.credit-alert', {
   display: 'flex',
