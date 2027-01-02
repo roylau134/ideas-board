@@ -12,7 +12,9 @@ import {
   isResolvingConflict,
 } from './resolve-conflict.js';
 
-function makeProgress(overrides: Partial<AgentProgress> = {}): AgentProgress {
+const makeProgress = (
+  overrides: Partial<AgentProgress> = {},
+): AgentProgress => {
   return {
     pid: 4321,
     mode: 'resolve_conflict',
@@ -28,9 +30,9 @@ function makeProgress(overrides: Partial<AgentProgress> = {}): AgentProgress {
     recentSteps: ['[11:00:00] 🚀 Resolving merge conflicts'],
     ...overrides,
   };
-}
+};
 
-function makeCard(overrides: Partial<Card> = {}): Card {
+const makeCard = (overrides: Partial<Card> = {}): Card => {
   return {
     id: 'card_1',
     title: 'Fix merge conflicts',
@@ -42,7 +44,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     updatedAt: '2026-12-28T02:00:00.000Z',
     ...overrides,
   };
-}
+};
 
 describe('resolve conflict UI state helpers', () => {
   it('formats agent task mode labels cleanly', () => {

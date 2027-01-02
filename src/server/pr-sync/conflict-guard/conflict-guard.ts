@@ -17,9 +17,9 @@ export interface PrConflictGuard {
   resetRetries: (cardId: string) => void;
 }
 
-export function createPrConflictGuard(
+export const createPrConflictGuard = (
   options: PrConflictGuardOptions,
-): PrConflictGuard {
+): PrConflictGuard => {
   const targetStore = options.store ?? defaultStore;
   const maxAutoRetries = Math.max(0, options.maxAutoRetries ?? 1);
   const retryCounts = new Map<string, number>();
@@ -98,4 +98,4 @@ export function createPrConflictGuard(
       return 'triggered_resolve';
     },
   };
-}
+};

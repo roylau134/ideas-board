@@ -8,13 +8,13 @@ export type ColumnId =
   | 'done'
   | 'cancelled';
 
-export function isTerminalColumn(column: ColumnId): boolean {
+export const isTerminalColumn = (column: ColumnId): boolean => {
   return column === 'done' || column === 'cancelled';
-}
+};
 
-export function isPreImplementationColumn(column: ColumnId): boolean {
+export const isPreImplementationColumn = (column: ColumnId): boolean => {
   return column === 'triage' || column === 'todo' || column === 'plan_review';
-}
+};
 
 export interface ColumnDef {
   id: ColumnId;
@@ -25,7 +25,7 @@ export interface ColumnDef {
 export const DEFAULT_NEW_CARD_COLUMN: ColumnId = 'triage';
 export const DEFAULT_MAX_CONCURRENT_CARDS = 2;
 
-export function normalizeMaxConcurrentCards(value: unknown): number {
+export const normalizeMaxConcurrentCards = (value: unknown): number => {
   if (typeof value === 'boolean' || value === null || value === undefined) {
     return DEFAULT_MAX_CONCURRENT_CARDS;
   }
@@ -37,7 +37,7 @@ export function normalizeMaxConcurrentCards(value: unknown): number {
     return DEFAULT_MAX_CONCURRENT_CARDS;
   }
   return Math.max(1, Math.floor(num));
-}
+};
 
 export const AUTO_REFRESH_INTERVAL_MS = 30_000;
 
@@ -208,16 +208,16 @@ export interface PickupToggleResponse {
 export type AgentTaskMode =
   'plan' | 'implement' | 'update' | 'resolve_conflict' | 'continue';
 
-export function canResolveConflict(
+export const canResolveConflict = (
   card: Pick<Card, 'column' | 'prUrl'>,
-): boolean {
+): boolean => {
   if (card.column === 'cancelled') return false;
   return (
     card.column === 'pr_review' ||
     card.column === 'request_ai_update' ||
     Boolean(card.prUrl?.trim())
   );
-}
+};
 
 export type SyncRunStatus = 'idle' | 'syncing' | 'ok' | 'error' | 'disabled';
 

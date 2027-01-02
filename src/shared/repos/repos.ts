@@ -2,37 +2,38 @@ import type { Card, RepoConfig, RepoEntry } from '../types.js';
 
 export const DEFAULT_REPO_ID = 'default';
 
-export function createRepoId(): string {
+export const createRepoId = (): string => {
   return `repo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
+};
 
-export function deriveRepoName(
+export const deriveRepoName = (
   repoPath: string | undefined,
   fallback = 'Default Repo',
-): string {
+): string => {
   const trimmed = (repoPath ?? '').trim().replace(/[\\/]+$/, '');
   if (!trimmed) return fallback;
   const segments = trimmed.split(/[\\/]/).filter(Boolean);
   return segments[segments.length - 1] || fallback;
-}
+};
 
 type RepoConfigSlice = Pick<
   RepoConfig,
   'repos' | 'defaultRepoId' | 'repoPath' | 'repoPrompt'
 >;
 
-export function getNormalizedRepos(config: RepoConfigSlice): {
+export const getNormalizedRepos = (
+  config: RepoConfigSlice,
+): {
   repos: RepoEntry[];
   defaultRepoId: string;
   defaultRepo: RepoEntry;
-} {
+} => {
   const rawRepos = Array.isArray(config.repos) ? config.repos : [];
   const seenIds = new Set<string>();
   const repos: RepoEntry[] = [];
 
-  for (let i = 0; i < rawRepos.length; i += 1) {
-    const raw = rawRepos[i];
-    if (!raw || typeof raw !== 'object') continue;
+  rawRepos.forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') return;
     const baseId =
       typeof raw.id === 'string' && raw.id.trim()
         ? raw.id.trim()
@@ -53,7 +54,7 @@ export function getNormalizedRepos(config: RepoConfigSlice): {
     const name = rawName || deriveRepoName(repoPath, fallbackName);
 
     repos.push({ id, name, path: repoPath, prompt });
-  }
+  });
 
   if (repos.length === 0) {
     const legacyPath =
@@ -82,9 +83,9 @@ export function getNormalizedRepos(config: RepoConfigSlice): {
     defaultRepoId: defaultRepo.id,
     defaultRepo,
   };
-}
+};
 
-export function normalizeRepoConfig(config: RepoConfig): RepoConfig {
+export const normalizeRepoConfig = (config: RepoConfig): RepoConfig => {
   const { repos, defaultRepoId, defaultRepo } = getNormalizedRepos(config);
   return {
     ...config,
@@ -93,12 +94,12 @@ export function normalizeRepoConfig(config: RepoConfig): RepoConfig {
     repoPath: defaultRepo.path,
     repoPrompt: defaultRepo.prompt,
   };
-}
+};
 
-export function resolveCardRepo(
+export const resolveCardRepo = (
   card: Pick<Card, 'repoId'> | undefined,
   config: RepoConfigSlice,
-): RepoEntry {
+): RepoEntry => {
   const { repos, defaultRepo } = getNormalizedRepos(config);
   const requestedId =
     typeof card?.repoId === 'string' ? card.repoId.trim() : '';
@@ -107,17 +108,17 @@ export function resolveCardRepo(
     if (matched) return matched;
   }
   return defaultRepo;
-}
+};
 
-export function filterCardsByRepo<T extends Pick<Card, 'repoId'>>(
+export const filterCardsByRepo = <T extends Pick<Card, 'repoId'>>(
   cards: T[],
   selectedRepoId: string,
   config: RepoConfigSlice,
-): T[] {
+): T[] => {
   if (!selectedRepoId || selectedRepoId === 'all') {
     return cards;
   }
   return cards.filter(
     (card) => resolveCardRepo(card, config).id === selectedRepoId,
   );
-}
+};

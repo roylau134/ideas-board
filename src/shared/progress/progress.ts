@@ -23,7 +23,7 @@ export interface AgentProgressSummary {
   activityStatusText: string;
 }
 
-export function formatDuration(ms: number): string {
+export const formatDuration = (ms: number): string => {
   if (!Number.isFinite(ms) || ms <= 0) {
     return '0s';
   }
@@ -39,9 +39,9 @@ export function formatDuration(ms: number): string {
     return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
   }
   return `${seconds}s`;
-}
+};
 
-export function formatBytes(bytes: number): string {
+export const formatBytes = (bytes: number): string => {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '0 B';
   }
@@ -52,9 +52,9 @@ export function formatBytes(bytes: number): string {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+};
 
-export function getPhaseLabel(phase: AgentProgressPhase): string {
+export const getPhaseLabel = (phase: AgentProgressPhase): string => {
   switch (phase) {
     case 'starting':
       return 'Starting';
@@ -75,25 +75,25 @@ export function getPhaseLabel(phase: AgentProgressPhase): string {
     case 'error':
       return 'Error';
   }
-}
+};
 
-export function getAgentProgressHealth(
+export const getAgentProgressHealth = (
   idleMs: number,
   options?: { quietThresholdMs?: number; stuckThresholdMs?: number },
-): AgentProgressHealth {
+): AgentProgressHealth => {
   const quietMs = options?.quietThresholdMs ?? QUIET_THRESHOLD_MS;
   const stuckMs = options?.stuckThresholdMs ?? STUCK_THRESHOLD_MS;
   if (idleMs >= stuckMs) return 'possibly_stuck';
   if (idleMs >= quietMs) return 'quiet';
   return 'active';
-}
+};
 
-export function getAgentProgressSummary(
+export const getAgentProgressSummary = (
   progress: AgentProgress,
   agentStatus: Card['agentStatus'],
   nowMs: number = Date.now(),
   options?: { quietThresholdMs?: number; stuckThresholdMs?: number },
-): AgentProgressSummary {
+): AgentProgressSummary => {
   const startedMs = Date.parse(progress.startedAt);
   const lastActivityMs = Date.parse(progress.lastActivityAt);
   const finishedMs = progress.finishedAt
@@ -179,4 +179,4 @@ export function getAgentProgressSummary(
     phaseLabel,
     activityStatusText: `Finished in ${elapsedLabel}`,
   };
-}
+};

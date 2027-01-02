@@ -22,7 +22,7 @@ import { useModals } from '../context/ModalContext/ModalContext';
 import * as baseStyles from '../styles/base.css';
 import * as modalStyles from '../styles/modal.css';
 
-export function NewCardModal() {
+export const NewCardModal = () => {
   const { repos, defaultRepoId, selectedRepoFilter } = useBoard();
   const { closeNewCard: onClose } = useModals();
   const initialRepoId =
@@ -32,7 +32,7 @@ export function NewCardModal() {
   const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);
   const [repoId, setRepoId] = useState<string>(initialRepoId);
 
-  async function handleSubmit(e: React.FormEvent) {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     await fetch('/api/cards', {
@@ -46,7 +46,7 @@ export function NewCardModal() {
       }),
     });
     onClose();
-  }
+  };
 
   return (
     <Box className={modalStyles.modalBackdrop} onClick={onClose}>
@@ -138,4 +138,4 @@ export function NewCardModal() {
       </Box>
     </Box>
   );
-}
+};

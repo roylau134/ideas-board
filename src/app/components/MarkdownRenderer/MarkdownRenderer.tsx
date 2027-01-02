@@ -23,7 +23,7 @@ interface MarkdownRendererProps {
   dataTestId?: string;
 }
 
-function renderInline(text: string) {
+const renderInline = (text: string) => {
   const tokens = parseInlineMarkdown(text);
   return tokens.map((token, idx) => {
     switch (token.type) {
@@ -89,13 +89,13 @@ function renderInline(text: string) {
         );
     }
   });
-}
+};
 
-export function MarkdownRenderer({
+export const MarkdownRenderer = ({
   content,
   className,
   dataTestId,
-}: MarkdownRendererProps) {
+}: MarkdownRendererProps) => {
   const blocks = parseMarkdownBlocks(content);
 
   return (
@@ -211,4 +211,4 @@ export function MarkdownRenderer({
       })}
     </Box>
   );
-}
+};

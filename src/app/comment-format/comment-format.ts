@@ -34,15 +34,15 @@ const LOG_ICON_PREFIXES = [
   '💬 ',
 ];
 
-export function isStructuredLogLine(rawLine: string): boolean {
+export const isStructuredLogLine = (rawLine: string): boolean => {
   const trimmed = rawLine.trim();
   if (!trimmed) return false;
   if (SERVER_PREFIX_RE.test(trimmed)) return true;
   if (TIMESTAMP_PREFIX_RE.test(trimmed)) return true;
   return LOG_ICON_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
-}
+};
 
-export function segmentAgentComment(text: string): CommentSegment[] {
+export const segmentAgentComment = (text: string): CommentSegment[] => {
   const lines = text.split('\n');
   const segments: CommentSegment[] = [];
   let pendingLogEntries: ReadableLogEntry[] = [];
@@ -67,26 +67,26 @@ export function segmentAgentComment(text: string): CommentSegment[] {
     pendingMarkdownLines = [];
   };
 
-  for (const line of lines) {
+  lines.forEach((line) => {
     const trimmed = line.trim();
 
     if (/^```/.test(trimmed)) {
       flushLogs();
       inCodeFence = !inCodeFence;
       pendingMarkdownLines.push(line);
-      continue;
+      return;
     }
 
     if (inCodeFence) {
       pendingMarkdownLines.push(line);
-      continue;
+      return;
     }
 
     if (!trimmed) {
       if (pendingMarkdownLines.length > 0) {
         pendingMarkdownLines.push(line);
       }
-      continue;
+      return;
     }
 
     if (isStructuredLogLine(line)) {
@@ -99,32 +99,34 @@ export function segmentAgentComment(text: string): CommentSegment[] {
       flushLogs();
       pendingMarkdownLines.push(line);
     }
-  }
+  });
 
   flushLogs();
   flushMarkdown();
 
   return segments;
-}
+};
 
-export function filterComments(
+export const filterComments = (
   comments: Comment[],
   filter: CommentFilter,
-): Comment[] {
+): Comment[] => {
   if (filter === 'all') return comments;
   return comments.filter((comment) => comment.author === filter);
-}
+};
 
-export function getCommentCounts(comments: Comment[]): {
+export const getCommentCounts = (
+  comments: Comment[],
+): {
   all: number;
   user: number;
   agent: number;
   system: number;
-} {
+} => {
   let user = 0;
   let agent = 0;
   let system = 0;
-  for (const comment of comments) {
+  comments.forEach((comment) => {
     if (comment.author === 'agent') {
       agent += 1;
     } else if (comment.author === 'system') {
@@ -132,6 +134,6 @@ export function getCommentCounts(comments: Comment[]): {
     } else {
       user += 1;
     }
-  }
+  });
   return { all: comments.length, user, agent, system };
-}
+};

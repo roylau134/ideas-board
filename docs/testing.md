@@ -107,6 +107,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 
 ### Layer 2 — Stem (Focused Colocated Unit Tests)
 - `eslint-rules/no-native-html-elements.test.ts` — Custom ESLint rule (`braid/no-native-html-elements`) enforcing Braid Design System primitives and rejecting native HTML JSX elements across `src/app/**/*.tsx`.
+- `src/server/eslint-rules.test.ts` — Programmatic ESLint config verification ensuring `eslint.config.js` enforces arrow functions (`func-style`, `prefer-arrow-callback`, `no-restricted-syntax`) across TS/TSX and `.mjs` files while allowing class methods and object shorthand methods.
 - `src/app/comment-action/comment-action.test.ts` — Post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply).
 - `src/app/comment-format/comment-format.test.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`).
 - `src/app/context/BoardContext/BoardContext.test.tsx` — `BoardProvider` / `useBoard` guard error, default board state, derived counts, repo filter, and mutation callbacks.
@@ -222,7 +223,7 @@ const { runAgentForCard, cancelScheduledCard } = await import('./agent.js');
 
 ### 3. Body (Server Contract): Ephemeral Ports + Shared Test Helpers + Disabled Background Sync
 When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/server/server.test.ts](../src/server/server.test.ts), [src/server/http/sync-and-pickup.test.ts](../src/server/http/sync-and-pickup.test.ts), and [src/server/server-hot-reload.test.ts](../src/server/server-hot-reload.test.ts)):
-- Reuse [src/server/test-helpers.ts](../src/server/test-helpers.ts) (`getFreePort`, `startTestServer`, `waitForServer`, `stopChildGracefully`) instead of duplicating boilerplate.
+- Reuse [src/server/test-helpers.ts](../src/server/test-helpers.ts) (`getFreePort`, `startTestServer`, `waitForServer`, `waitForCondition`, `stopChildGracefully`) for server integration tests and [e2e/helpers.ts](../e2e/helpers.ts) (`startIsolatedE2eServer`) for Playwright browser specs instead of duplicating boilerplate.
 - Allocate a free localhost port (`net.createServer().listen(0, '127.0.0.1')`) so tests never collide with a developer's local server on `4173`.
 - Pass a temp `IDEAS_BOARD_DATA_FILE` and `IDEAS_BOARD_SYNC_INTERVAL_MS: '0'` (the default in `startTestServer`) to prevent background 5-second `gh` polling from interfering with assertions.
 - Wait for `GET /api/state` to return `200`, assert HTTP status codes + JSON payloads + WebSocket `state`/`sync` frames, and terminate the child cleanly (`stopChildGracefully` sends `SIGTERM`, escalating to `SIGKILL` on timeout) in `after()`.

@@ -1,112 +1,21 @@
-import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-interface TestServer {
-  baseUrl: string;
-  tempDir: string;
-  dataFile: string;
-  close: () => Promise<void>;
-}
+import { startIsolatedE2eServer } from './helpers.js';
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      if (addr && typeof addr !== 'string') {
-        const { port } = addr;
-        srv.close(() => resolve(port));
-      } else {
-        srv.close(() => reject(new Error('Failed to obtain free port')));
-      }
-    });
-    srv.on('error', reject);
-  });
-}
-
-async function waitForServer(baseUrl: string): Promise<void> {
-  const deadline = Date.now() + 8_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/state`);
-      if (res.ok) return;
-    } catch {
-      // retry until server is listening
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
-}
-
-async function startTestServer(options?: {
+const startTestServer = (options?: {
   initialState?: Record<string, unknown>;
-}): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-e2e-'));
-  const dataFile = path.join(tempDir, 'state.json');
-  if (options?.initialState) {
-    fs.writeFileSync(
-      dataFile,
-      JSON.stringify(options.initialState, null, 2),
-      'utf8',
-    );
-  }
-
-  const port = await getFreePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-
-  const child: ChildProcess = spawn(tsxBin, ['src/server/server.ts'], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      IDEAS_BOARD_DATA_FILE: dataFile,
-      IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
-    },
-    stdio: 'pipe',
+}) =>
+  startIsolatedE2eServer({
+    prefix: 'ideas-board-e2e-',
+    initGitRepo: false,
+    mockGh: false,
+    initialState: options?.initialState,
   });
 
-  try {
-    await waitForServer(baseUrl);
-  } catch (err) {
-    if (!child.killed) child.kill('SIGTERM');
-    fs.rmSync(tempDir, { recursive: true, force: true });
-    throw err;
-  }
-
-  return {
-    baseUrl,
-    tempDir,
-    dataFile,
-    async close() {
-      if (!child.killed) {
-        child.kill('SIGTERM');
-      }
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => {
-          try {
-            child.kill('SIGKILL');
-          } catch {
-            // ignore
-          }
-          resolve();
-        }, 2000);
-        child.once('exit', () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    },
-  };
-}
-
-async function configureBoard(
+const configureBoard = async (
   baseUrl: string,
   config: {
     repoPath: string;
@@ -114,7 +23,7 @@ async function configureBoard(
     autoPickDelaySec?: number;
     autoPickupPaused?: boolean;
   },
-): Promise<void> {
+): Promise<void> => {
   const res = await fetch(`${baseUrl}/api/config`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -125,9 +34,9 @@ async function configureBoard(
     }),
   });
   expect(res.ok).toBe(true);
-}
+};
 
-async function createCard(
+const createCard = async (
   baseUrl: string,
   input: {
     title: string;
@@ -136,7 +45,7 @@ async function createCard(
     prUrl?: string;
     comments?: string[];
   },
-): Promise<{ id: string }> {
+): Promise<{ id: string }> => {
   const createRes = await fetch(`${baseUrl}/api/cards`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -158,17 +67,18 @@ async function createCard(
     expect(patchRes.ok).toBe(true);
   }
 
-  for (const text of input.comments ?? []) {
+  await (input.comments ?? []).reduce<Promise<void>>(async (prev, text) => {
+    await prev;
     const cmtRes = await fetch(`${baseUrl}/api/cards/${card.id}/comments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
     expect(cmtRes.status).toBe(201);
-  }
+  }, Promise.resolve());
 
   return card;
-}
+};
 
 test.describe('Resolve Conflict Web UI', () => {
   let srv!: TestServer;
@@ -729,16 +639,18 @@ test.describe('Resolve Conflict Web UI', () => {
     const modalBox = await modal.boundingBox();
     expect(modalBox).not.toBeNull();
 
-    for (const btn of footerButtons) {
-      await expect(btn).toBeVisible();
-      const box = await btn.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.x).toBeGreaterThanOrEqual(modalBox!.x - 1);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(
-        modalBox!.x + modalBox!.width + 1,
-      );
-      expect(box!.y + box!.height).toBeLessThanOrEqual(640);
-    }
+    await Promise.all(
+      footerButtons.map(async (btn) => {
+        await expect(btn).toBeVisible();
+        const box = await btn.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(modalBox!.x - 1);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(
+          modalBox!.x + modalBox!.width + 1,
+        );
+        expect(box!.y + box!.height).toBeLessThanOrEqual(640);
+      }),
+    );
 
     await modal.getByRole('button', { name: 'Kill Agent' }).click();
     await expect(banner).toContainText('Conflict resolution stopped', {

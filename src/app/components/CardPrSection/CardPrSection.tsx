@@ -24,7 +24,7 @@ interface CardPrSectionProps {
   onCheckPrStatus: () => void;
 }
 
-export function CardPrSection({
+export const CardPrSection = ({
   card,
   prUrlDraft,
   onChangePrUrlDraft,
@@ -33,7 +33,7 @@ export function CardPrSection({
   prSyncFeedback,
   onSavePrUrl,
   onCheckPrStatus,
-}: CardPrSectionProps) {
+}: CardPrSectionProps) => {
   const prUrlDirty = prUrlDraft.trim() !== (card.prUrl ?? '').trim();
   const prStatusBadge = getPrStatusBadge(card.prStatus);
 
@@ -133,4 +133,4 @@ export function CardPrSection({
       )}
     </Box>
   );
-}
+};

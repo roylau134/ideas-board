@@ -17,7 +17,7 @@ export type MarkdownBlock =
   | { type: 'table'; headers: string[]; rows: string[][] }
   | { type: 'hr' };
 
-export function sanitizeUrl(raw: string): string | null {
+export const sanitizeUrl = (raw: string): string | null => {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
@@ -32,9 +32,9 @@ export function sanitizeUrl(raw: string): string | null {
   } catch {
     return null;
   }
-}
+};
 
-export function parseInlineMarkdown(input: string): InlineToken[] {
+export const parseInlineMarkdown = (input: string): InlineToken[] => {
   const tokens: InlineToken[] = [];
   const pattern =
     /!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|~~([^~]+)~~|\*([^*]+)\*/g;
@@ -79,25 +79,25 @@ export function parseInlineMarkdown(input: string): InlineToken[] {
   }
 
   return tokens;
-}
+};
 
-function splitTableRow(line: string): string[] {
+const splitTableRow = (line: string): string[] => {
   return line
     .trim()
     .replace(/^\|/, '')
     .replace(/\|$/, '')
     .split('|')
     .map((cell) => cell.trim());
-}
+};
 
-function isTableSeparator(line: string): boolean {
+const isTableSeparator = (line: string): boolean => {
   const trimmed = line.trim();
   if (!trimmed.includes('|')) return false;
   const cells = splitTableRow(trimmed);
   return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
-}
+};
 
-export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
+export const parseMarkdownBlocks = (markdown: string): MarkdownBlock[] => {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const blocks: MarkdownBlock[] = [];
   let i = 0;
@@ -220,4 +220,4 @@ export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
   }
 
   return blocks;
-}
+};

@@ -14,7 +14,7 @@ import { ModalProvider, useModals } from '../context/ModalContext/ModalContext';
 
 import * as appStyles from './App.css';
 
-function BoardShell() {
+const BoardShell = () => {
   const { showNewCard, showSettings, selectedCard } = useModals();
 
   return (
@@ -33,9 +33,9 @@ function BoardShell() {
       {selectedCard && <CardModal card={selectedCard} />}
     </Box>
   );
-}
+};
 
-export default function App() {
+const App = () => {
   return (
     <BoardProvider>
       <LocalModelsProvider>
@@ -47,4 +47,6 @@ export default function App() {
       </LocalModelsProvider>
     </BoardProvider>
   );
-}
+};
+
+export default App;

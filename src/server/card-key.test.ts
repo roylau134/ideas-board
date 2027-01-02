@@ -66,14 +66,14 @@ after(async () => {
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-async function requestJson<T>(
+const requestJson = async <T>(
   pathname: string,
   init?: RequestInit,
-): Promise<{ status: number; body: T }> {
+): Promise<{ status: number; body: T }> => {
   const res = await fetch(`${baseUrl}${pathname}`, init);
   const body = (await res.json()) as T;
   return { status: res.status, body };
-}
+};
 
 describe('JIRA-style Card IDs (store + HTTP API + prompt)', () => {
   it('migrates legacy cards without keys in chronological order', async () => {

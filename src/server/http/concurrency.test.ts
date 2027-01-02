@@ -234,9 +234,9 @@ const timer = setInterval(() => {
     }, 'api-c5 running in continue mode');
 
     // Release remaining workers.
-    for (const name of ['api-c3', 'api-c4', 'api-c5']) {
+    ['api-c3', 'api-c4', 'api-c5'].forEach((name) => {
       fs.writeFileSync(path.join(tempDir, `${name}.release`), 'ok', 'utf8');
-    }
+    });
 
     await waitState(
       (s) =>

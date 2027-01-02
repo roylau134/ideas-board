@@ -1,15 +1,13 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const IDEAS_PATH = path.resolve(process.cwd(), 'IDEAS.md');
 const PORT = Number(process.env.PORT) || 4173;
 
 const SECTIONS = ['Pending', 'In Progress', 'Done'];
 
-function parseIdeas(markdown) {
+const parseIdeas = (markdown) => {
   const board = { Pending: [], 'In Progress': [], Done: [] };
   let current = null;
 
@@ -33,7 +31,7 @@ function parseIdeas(markdown) {
   return board;
 }
 
-function serializeIdeas(board) {
+const serializeIdeas = (board) => {
   const lines = [
     '# Ideas & Improvements',
     '',
@@ -54,7 +52,7 @@ function serializeIdeas(board) {
   return lines.join('\n');
 }
 
-function readBoard() {
+const readBoard = () => {
   if (!fs.existsSync(IDEAS_PATH)) {
     const empty = { Pending: [], 'In Progress': [], Done: [] };
     fs.writeFileSync(IDEAS_PATH, serializeIdeas(empty), 'utf8');
@@ -63,7 +61,7 @@ function readBoard() {
   return parseIdeas(fs.readFileSync(IDEAS_PATH, 'utf8'));
 }
 
-function writeBoard(board) {
+const writeBoard = (board) => {
   fs.writeFileSync(IDEAS_PATH, serializeIdeas(board), 'utf8');
 }
 

@@ -11,10 +11,10 @@ import {
 
 describe('BoardContext', () => {
   it('throws when useBoard is called outside BoardProvider', () => {
-    function Consumer() {
+    const Consumer = () => {
       useBoard();
       return null;
-    }
+    };
 
     assert.throws(
       () => renderToStaticMarkup(<Consumer />),
@@ -25,14 +25,14 @@ describe('BoardContext', () => {
   it('provides default board state, derived counts, repo filter, and mutation actions', () => {
     let captured: BoardContextValue | null = null;
 
-    function Consumer() {
+    const Consumer = () => {
       captured = useBoard();
       return (
         <>
           {`${captured.state.cards.length}:${captured.runningCount}:${captured.maxConcurrentCards}:${captured.selectedRepoFilter}:${captured.visibleCards.length}`}
         </>
       );
-    }
+    };
 
     const html = renderToStaticMarkup(
       <BoardProvider>

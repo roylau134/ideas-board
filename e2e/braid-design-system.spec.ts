@@ -9,7 +9,7 @@ import {
   getFreePort,
   startTestServer,
   stopChildGracefully,
-} from '../src/server/test-helpers';
+} from '../src/server/test-helpers.js';
 
 test.describe('Braid Design System UI integration (Playwright E2E)', () => {
   let serverProc: ChildProcess | undefined;
@@ -267,13 +267,14 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       headerActions.getByRole('button', { name: 'New Card' }),
     ];
 
-    const headerHeights: number[] = [];
-    for (const control of headerControls) {
-      await expect(control).toBeVisible();
-      const box = await control.boundingBox();
-      expect(box).not.toBeNull();
-      headerHeights.push(box!.height);
-    }
+    const headerHeights = await Promise.all(
+      headerControls.map(async (control) => {
+        await expect(control).toBeVisible();
+        const box = await control.boundingBox();
+        expect(box).not.toBeNull();
+        return box!.height;
+      }),
+    );
     const minHeaderHeight = Math.min(...headerHeights);
     const maxHeaderHeight = Math.max(...headerHeights);
     expect(maxHeaderHeight - minHeaderHeight).toBeLessThanOrEqual(2);
@@ -291,41 +292,44 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     const columnCount = await columnHeaders.count();
     expect(columnCount).toBeGreaterThanOrEqual(5);
 
-    const colHeaderHeights: number[] = [];
-    for (let i = 0; i < columnCount; i++) {
-      const header = columnHeaders.nth(i);
-      const box = await header.boundingBox();
-      expect(box).not.toBeNull();
-      colHeaderHeights.push(box!.height);
+    const colHeaderHeights = await Promise.all(
+      Array.from({ length: columnCount }, async (_, i) => {
+        const header = columnHeaders.nth(i);
+        const box = await header.boundingBox();
+        expect(box).not.toBeNull();
 
-      const title = header.locator('[data-testid="column-title"]');
-      const meta = header.locator('[data-testid="column-header-meta"]');
-      const titleBox = await title.boundingBox();
-      const metaBox = await meta.boundingBox();
-      expect(titleBox).not.toBeNull();
-      expect(metaBox).not.toBeNull();
-      // Single-line title height and non-zero gap between title and meta
-      expect(titleBox!.height).toBeLessThanOrEqual(28);
-      expect(
-        metaBox!.x - (titleBox!.x + titleBox!.width),
-      ).toBeGreaterThanOrEqual(6);
-    }
+        const title = header.locator('[data-testid="column-title"]');
+        const meta = header.locator('[data-testid="column-header-meta"]');
+        const titleBox = await title.boundingBox();
+        const metaBox = await meta.boundingBox();
+        expect(titleBox).not.toBeNull();
+        expect(metaBox).not.toBeNull();
+        // Single-line title height and non-zero gap between title and meta
+        expect(titleBox!.height).toBeLessThanOrEqual(28);
+        expect(
+          metaBox!.x - (titleBox!.x + titleBox!.width),
+        ).toBeGreaterThanOrEqual(6);
+        return box!.height;
+      }),
+    );
     expect(
       Math.max(...colHeaderHeights) - Math.min(...colHeaderHeights),
     ).toBeLessThanOrEqual(2);
 
     // Column header pill buttons should stay single-line (height <= 26px)
-    for (const selector of [
-      '[data-testid="column-pickup-btn"]',
-      '[data-testid="column-plan-btn"]',
-      '[data-testid="column-sync-btn"]',
-    ]) {
-      const btn = page.locator(selector).first();
-      await expect(btn).toBeVisible();
-      const box = await btn.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeLessThanOrEqual(26);
-    }
+    await Promise.all(
+      [
+        '[data-testid="column-pickup-btn"]',
+        '[data-testid="column-plan-btn"]',
+        '[data-testid="column-sync-btn"]',
+      ].map(async (selector) => {
+        const btn = page.locator(selector).first();
+        await expect(btn).toBeVisible();
+        const box = await btn.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.height).toBeLessThanOrEqual(26);
+      }),
+    );
 
     // 3. CardModal footer buttons should share a uniform height (±2px) and stay single-line
     await page
@@ -343,16 +347,17 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       modalFooter.getByRole('button', { name: 'Run Agent Now' }),
     ];
 
-    const footerHeights: number[] = [];
-    const footerTops: number[] = [];
-    for (const btn of footerButtons) {
-      await expect(btn).toBeVisible();
-      const box = await btn.boundingBox();
-      expect(box).not.toBeNull();
-      footerHeights.push(box!.height);
-      footerTops.push(box!.y);
-      expect(box!.height).toBeLessThanOrEqual(42);
-    }
+    const footerMetrics = await Promise.all(
+      footerButtons.map(async (btn) => {
+        await expect(btn).toBeVisible();
+        const box = await btn.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.height).toBeLessThanOrEqual(42);
+        return { height: box!.height, top: box!.y };
+      }),
+    );
+    const footerHeights = footerMetrics.map((m) => m.height);
+    const footerTops = footerMetrics.map((m) => m.top);
     expect(
       Math.max(...footerHeights) - Math.min(...footerHeights),
     ).toBeLessThanOrEqual(2);

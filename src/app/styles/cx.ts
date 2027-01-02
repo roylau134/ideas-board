@@ -1,5 +1,5 @@
-export function cx(
+export const cx = (
   ...classes: Array<string | false | null | undefined>
-): string {
+): string => {
   return classes.filter(Boolean).join(' ');
-}
+};

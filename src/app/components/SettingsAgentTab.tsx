@@ -39,7 +39,7 @@ interface SettingsAgentTabProps {
   onScanModels: () => void;
 }
 
-export function SettingsAgentTab({
+export const SettingsAgentTab = ({
   agentCommand,
   agentModel,
   cliBinaryName,
@@ -52,7 +52,7 @@ export function SettingsAgentTab({
   onAgentModelChange,
   onRefreshCliArgs,
   onScanModels,
-}: SettingsAgentTabProps) {
+}: SettingsAgentTabProps) => {
   return (
     <Stack space="medium">
       <Box className={settingsStyles.settingsSectionGroup}>
@@ -220,4 +220,4 @@ export function SettingsAgentTab({
       </Box>
     </Stack>
   );
-}
+};

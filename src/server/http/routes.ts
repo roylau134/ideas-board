@@ -34,18 +34,18 @@ export interface RouteContext {
   getBoardStatePayload: () => Record<string, unknown>;
 }
 
-function triggerCardSyncIfEnabled(ctx: RouteContext, cardId: string): void {
+const triggerCardSyncIfEnabled = (ctx: RouteContext, cardId: string): void => {
   if (Number.isFinite(ctx.syncIntervalMs) && ctx.syncIntervalMs > 0) {
     void syncTracker.runSync({ ...ctx.syncOptions, cardId });
   }
-}
+};
 
-async function handleCardMutationRoutes(
+const handleCardMutationRoutes = async (
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
   ctx: RouteContext,
-): Promise<boolean> {
+): Promise<boolean> => {
   const cardMatch = pathname.match(/^\/api\/cards\/([^/]+)$/);
   if (cardMatch) {
     const id = decodeURIComponent(cardMatch[1]);
@@ -176,9 +176,11 @@ async function handleCardMutationRoutes(
   }
 
   return false;
-}
+};
 
-export function createRequestHandler(ctx: RouteContext): http.RequestListener {
+export const createRequestHandler = (
+  ctx: RouteContext,
+): http.RequestListener => {
   return async (req, res) => {
     const url = new URL(
       req.url ?? '/',
@@ -316,4 +318,4 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
       sendJson(res, 500, { error: 'Internal server error' });
     }
   };
-}
+};

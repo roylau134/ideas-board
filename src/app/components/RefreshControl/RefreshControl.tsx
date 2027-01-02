@@ -15,13 +15,13 @@ export interface RefreshControlProps {
   onToggleAutoRefresh: () => void;
 }
 
-export function RefreshControl({
+export const RefreshControl = ({
   display,
   autoRefreshEnabled,
   disabled,
   onRefreshNow,
   onToggleAutoRefresh,
-}: RefreshControlProps) {
+}: RefreshControlProps) => {
   const toggleLabel = autoRefreshEnabled
     ? 'Pause auto-refresh'
     : 'Resume auto-refresh';
@@ -103,4 +103,4 @@ export function RefreshControl({
       </Box>
     </Box>
   );
-}
+};

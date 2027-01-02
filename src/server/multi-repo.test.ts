@@ -68,9 +68,9 @@ describe('Multi-repo server integration', () => {
   });
 
   after(async () => {
-    for (const card of store.getState().cards) {
+    store.getState().cards.forEach((card) => {
       stopAgentForCard(card.id);
-    }
+    });
     await new Promise<void>((resolve) => server.close(() => resolve()));
     fs.rmSync(tempDir, { recursive: true, force: true });
   });

@@ -29,7 +29,7 @@ export type BoardContextValue = ReturnType<typeof useBoardSync> & {
 
 const BoardContext = createContext<BoardContextValue | null>(null);
 
-export function BoardProvider({ children }: { children: ReactNode }) {
+export const BoardProvider = ({ children }: { children: ReactNode }) => {
   const boardSync = useBoardSync();
   const [rawRepoFilter, setSelectedRepoFilter] = useState<string>('all');
 
@@ -85,12 +85,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   return (
     <BoardContext.Provider value={value}>{children}</BoardContext.Provider>
   );
-}
+};
 
-export function useBoard(): BoardContextValue {
+export const useBoard = (): BoardContextValue => {
   const ctx = useContext(BoardContext);
   if (!ctx) {
     throw new Error('useBoard must be used within a BoardProvider');
   }
   return ctx;
-}
+};

@@ -9,58 +9,58 @@ export const stoppedCards = new Map<string, string>();
 let onCardReadyForReviewHook: ((cardId: string) => void) | null = null;
 let onRunSlotReleasedHook: (() => void) | null = null;
 
-export function setOnCardReadyForReview(
+export const setOnCardReadyForReview = (
   hook: ((cardId: string) => void) | null,
-): void {
+): void => {
   onCardReadyForReviewHook = hook;
-}
+};
 
-export function notifyCardReadyForReview(cardId: string): void {
+export const notifyCardReadyForReview = (cardId: string): void => {
   onCardReadyForReviewHook?.(cardId);
-}
+};
 
-export function setOnRunSlotReleased(hook: (() => void) | null): void {
+export const setOnRunSlotReleased = (hook: (() => void) | null): void => {
   onRunSlotReleasedHook = hook;
-}
+};
 
-export function notifyRunSlotReleased(): void {
+export const notifyRunSlotReleased = (): void => {
   onRunSlotReleasedHook?.();
-}
+};
 
-export function isAgentRunning(cardId: string): boolean {
+export const isAgentRunning = (cardId: string): boolean => {
   return runningCards.has(cardId);
-}
+};
 
-export function isCardRunning(cardId: string): boolean {
+export const isCardRunning = (cardId: string): boolean => {
   return runningCards.has(cardId);
-}
+};
 
-export function isCardQueued(cardId: string): boolean {
+export const isCardQueued = (cardId: string): boolean => {
   return waitingQueue.some((entry) => entry.cardId === cardId);
-}
+};
 
-export function waitForActiveRun(cardId: string): Promise<void> | undefined {
+export const waitForActiveRun = (cardId: string): Promise<void> | undefined => {
   return activeRuns.get(cardId)?.done;
-}
+};
 
-export function clearPendingTimer(cardId: string): void {
+export const clearPendingTimer = (cardId: string): void => {
   const existing = pendingTimers.get(cardId);
   if (existing) {
     clearTimeout(existing);
     pendingTimers.delete(cardId);
   }
-}
+};
 
-export function removeFromWaitingQueue(cardId: string): boolean {
+export const removeFromWaitingQueue = (cardId: string): boolean => {
   const index = waitingQueue.findIndex((entry) => entry.cardId === cardId);
   if (index !== -1) {
     waitingQueue.splice(index, 1);
     return true;
   }
   return false;
-}
+};
 
-export function enqueueWaitingCard(request: QueuedAgentRequest): void {
+export const enqueueWaitingCard = (request: QueuedAgentRequest): void => {
   const existing = waitingQueue.find(
     (entry) => entry.cardId === request.cardId,
   );
@@ -77,29 +77,29 @@ export function enqueueWaitingCard(request: QueuedAgentRequest): void {
     return;
   }
   waitingQueue.push({ ...request });
-}
+};
 
-export function cancelScheduledCard(cardId: string): void {
+export const cancelScheduledCard = (cardId: string): void => {
   clearPendingTimer(cardId);
   removeFromWaitingQueue(cardId);
-}
+};
 
-export function detachAllActiveAgents(): string[] {
+export const detachAllActiveAgents = (): string[] => {
   const detachedCardIds: string[] = [];
 
-  for (const timer of pendingTimers.values()) {
+  pendingTimers.forEach((timer) => {
     clearTimeout(timer);
-  }
+  });
   pendingTimers.clear();
   waitingQueue.length = 0;
 
-  for (const [cardId, handle] of activeRuns.entries()) {
+  activeRuns.forEach((handle, cardId) => {
     handle.detach();
     detachedCardIds.push(cardId);
-  }
+  });
   activeRuns.clear();
   runningCards.clear();
   stoppedCards.clear();
 
   return detachedCardIds;
-}
+};

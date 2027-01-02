@@ -5,9 +5,9 @@ export interface PlanReviewDisplayState {
   emptyHint: string;
 }
 
-export function computePlanReviewDisplayState(
+export const computePlanReviewDisplayState = (
   requirePlanApproval: boolean,
-): PlanReviewDisplayState {
+): PlanReviewDisplayState => {
   const enabled = Boolean(requirePlanApproval);
 
   if (enabled) {
@@ -29,4 +29,4 @@ export function computePlanReviewDisplayState(
     emptyHint:
       'Plan-first is off. Toggle Plan First above, drag a card here, or click Draft Plan on a card.',
   };
-}
+};

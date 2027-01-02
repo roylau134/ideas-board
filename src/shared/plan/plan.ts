@@ -5,7 +5,7 @@ const MAX_PLAN_LENGTH = 16_000;
 const ANSI_ESCAPE_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
 const JSON_ESCAPE_TOKEN_RE = /\\(u[0-9a-fA-F]{4}|["\\/bfnrt])/g;
 
-function decodeJsonEscapedFallback(input: string): string {
+const decodeJsonEscapedFallback = (input: string): string => {
   return input.replace(JSON_ESCAPE_TOKEN_RE, (_match, seq: string) => {
     switch (seq) {
       case 'n':
@@ -31,7 +31,7 @@ function decodeJsonEscapedFallback(input: string): string {
         return seq;
     }
   });
-}
+};
 
 /**
  * Normalizes plan Markdown content.
@@ -39,7 +39,7 @@ function decodeJsonEscapedFallback(input: string): string {
  * single-line strings (e.g. `\n`, `\"`, `\u0026`, `\u003e` from raw stream-json
  * CLI output or previously saved cards).
  */
-export function normalizePlanContent(rawContent: string): string {
+export const normalizePlanContent = (rawContent: string): string => {
   const cleaned = rawContent.replace(ANSI_ESCAPE_RE, '').replace(/\r\n/g, '\n');
   const trimmed = cleaned.trim();
   if (!trimmed) return '';
@@ -57,14 +57,14 @@ export function normalizePlanContent(rawContent: string): string {
   }
 
   return trimmed;
-}
+};
 
 /**
  * Extracts a clean implementation plan from raw or parsed agent output.
  * Prefers content delimited by `PLAN_START` ... `PLAN_END` markers;
  * falls back to the cleaned output when markers are omitted.
  */
-export function extractPlanFromOutput(rawOutput: string): string {
+export const extractPlanFromOutput = (rawOutput: string): string => {
   const cleaned = rawOutput.replace(ANSI_ESCAPE_RE, '').replace(/\r\n/g, '\n');
   const markerRe = /PLAN_START(?:\\n|\s*\n?)([\s\S]*?)(?:\\n|\n?\s*)PLAN_END/gi;
   let lastMatch: RegExpExecArray | null = null;
@@ -83,20 +83,20 @@ export function extractPlanFromOutput(rawOutput: string): string {
     return candidate;
   }
   return `${candidate.slice(0, MAX_PLAN_LENGTH - 32).trimEnd()}\n\n... (plan truncated)`;
-}
+};
 
-export function isCardAwaitingPlanApproval(
+export const isCardAwaitingPlanApproval = (
   card: Pick<Card, 'column' | 'plan'>,
-): boolean {
+): boolean => {
   if (isTerminalColumn(card.column)) return false;
   return (
     card.column === 'plan_review' || card.plan?.status === 'awaiting_approval'
   );
-}
+};
 
-export function canDraftPlanForCard(
+export const canDraftPlanForCard = (
   card: Pick<Card, 'column' | 'agentStatus'>,
-): boolean {
+): boolean => {
   if (isTerminalColumn(card.column)) return false;
   if (card.agentStatus === 'running' || card.agentStatus === 'queued')
     return false;
@@ -105,4 +105,4 @@ export function canDraftPlanForCard(
     card.column === 'todo' ||
     card.column === 'plan_review'
   );
-}
+};

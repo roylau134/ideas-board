@@ -22,12 +22,12 @@ interface UseBoardCardActionsOptions {
   applyCardUpdate: (updated: Card) => void;
 }
 
-export function useBoardCardActions({
+export const useBoardCardActions = ({
   stateVersionRef,
   setState,
   setLastFetchError,
   applyCardUpdate,
-}: UseBoardCardActionsOptions) {
+}: UseBoardCardActionsOptions) => {
   const [togglingPickup, setTogglingPickup] = useState(false);
   const [togglingPlanApproval, setTogglingPlanApproval] = useState(false);
   const [resolvingCardIds, setResolvingCardIds] = useState<
@@ -143,4 +143,4 @@ export function useBoardCardActions({
     stopAgent,
     resolveConflictFromCard,
   };
-}
+};
