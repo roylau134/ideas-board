@@ -66,12 +66,16 @@ export function BoardColumn({ column }: BoardColumnProps) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={() => dropCardOnColumn(column.id)}
     >
-      <div
+      <Box
         className={boardStyles.columnHeader}
         data-testid="column-header"
         title={column.description}
       >
-        <span className={boardStyles.columnTitle} data-testid="column-title">
+        <Box
+          component="span"
+          className={boardStyles.columnTitle}
+          data-testid="column-title"
+        >
           {isCancelledCol && (
             <Ban
               size={13}
@@ -86,13 +90,15 @@ export function BoardColumn({ column }: BoardColumnProps) {
           >
             {column.title}
           </Text>
-        </span>
-        <span
+        </Box>
+        <Box
+          component="span"
           className={boardStyles.columnHeaderMeta}
           data-testid="column-header-meta"
         >
           {column.id === 'todo' && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(
                 boardStyles.columnPickupBtn,
@@ -106,10 +112,11 @@ export function BoardColumn({ column }: BoardColumnProps) {
             >
               {pickupDisplay.paused ? <Play size={10} /> : <Pause size={10} />}
               {pickupDisplay.todoColumnLabel}
-            </button>
+            </Box>
           )}
           {planReviewDisplay && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(
                 boardStyles.columnPlanBtn,
@@ -125,10 +132,11 @@ export function BoardColumn({ column }: BoardColumnProps) {
             >
               <FileText size={10} />
               {planReviewDisplay.headerButtonLabel}
-            </button>
+            </Box>
           )}
           {column.id === 'pr_review' && cards.length > 0 && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={boardStyles.columnSyncBtn}
               data-testid="column-sync-btn"
@@ -141,7 +149,7 @@ export function BoardColumn({ column }: BoardColumnProps) {
                 className={isSyncBusy ? baseStyles.spin : undefined}
               />
               Sync
-            </button>
+            </Box>
           )}
           {untrackedCount > 0 && (
             <Badge
@@ -151,7 +159,8 @@ export function BoardColumn({ column }: BoardColumnProps) {
               {untrackedCount} no PR
             </Badge>
           )}
-          <span
+          <Box
+            component="span"
             className={boardStyles.columnCount}
             data-testid="column-count"
             title={
@@ -165,17 +174,17 @@ export function BoardColumn({ column }: BoardColumnProps) {
                 ? `${runningCount}/${maxConcurrentCards} max`
                 : cards.length}
             </Text>
-          </span>
-        </span>
-      </div>
-      <div className={boardStyles.columnBody}>
+          </Box>
+        </Box>
+      </Box>
+      <Box className={boardStyles.columnBody}>
         {planReviewDisplay && cards.length === 0 && (
-          <div
+          <Box
             className={boardStyles.columnEmptyHint}
             data-testid="column-empty-hint"
           >
             {planReviewDisplay.emptyHint}
-          </div>
+          </Box>
         )}
         {cards.map((card) => (
           <BoardCard
@@ -188,7 +197,7 @@ export function BoardColumn({ column }: BoardColumnProps) {
             }
           />
         ))}
-      </div>
+      </Box>
     </Box>
   );
 }

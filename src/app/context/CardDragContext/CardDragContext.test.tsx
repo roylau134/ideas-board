@@ -29,7 +29,7 @@ describe('CardDragContext', () => {
       () =>
         renderToStaticMarkup(
           <CardDragProvider>
-            <div />
+            <></>
           </CardDragProvider>,
         ),
       /useBoard must be used within a BoardProvider/,
@@ -41,7 +41,7 @@ describe('CardDragContext', () => {
 
     function Consumer() {
       captured = useCardDrag();
-      return <div>{String(captured.draggedCardId)}</div>;
+      return <>{String(captured.draggedCardId)}</>;
     }
 
     const html = renderToStaticMarkup(
@@ -52,7 +52,7 @@ describe('CardDragContext', () => {
       </BoardProvider>,
     );
 
-    assert.equal(html, '<div>null</div>');
+    assert.equal(html, 'null');
     assert.ok(captured !== null);
     const ctx: CardDragContextValue = captured;
     assert.equal(ctx.draggedCardId, null);

@@ -1,4 +1,4 @@
-import { Box, Heading } from 'braid-design-system';
+import { Box, Heading, Strong } from 'braid-design-system';
 import { Ban, RefreshCw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -127,7 +127,7 @@ export function CardModal({ card }: { card: Card }) {
   const primaryAction = getCardAction(card);
 
   return (
-    <div className={modalStyles.modalBackdrop} onClick={onClose}>
+    <Box className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         background="surface"
         borderRadius="xlarge"
@@ -136,12 +136,13 @@ export function CardModal({ card }: { card: Card }) {
         data-modal="card-detail"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={modalStyles.modalHeader} data-testid="modal-header">
-          <div className={modalStyles.modalHeaderTitle}>
+        <Box className={modalStyles.modalHeader} data-testid="modal-header">
+          <Box className={modalStyles.modalHeaderTitle}>
             <CardKeyBadge card={card} showCopyLink />
             <Heading level="4">{card.title}</Heading>
             {headerStatusBadge && (
-              <span
+              <Box
+                component="span"
                 className={cx(
                   cardStyles.statusPill,
                   cardStyles.statusVariant[headerStatusBadge.variant],
@@ -153,49 +154,57 @@ export function CardModal({ card }: { card: Card }) {
                   <RefreshCw size={10} className={baseStyles.spin} />
                 )}
                 {headerStatusBadge.label}
-              </span>
+              </Box>
             )}
-          </div>
-          <button
+          </Box>
+          <Box
+            component="button"
             type="button"
             className={baseStyles.btn}
             onClick={onClose}
             aria-label="Close card modal"
           >
             <X size={15} />
-          </button>
-        </div>
+          </Box>
+        </Box>
 
-        <div
+        <Box
           className={cx(
             modalStyles.modalBody,
             detailStyles.modalBodyCardDetail,
           )}
         >
-          <div className={detailStyles.cardDetailLayout}>
-            <div
+          <Box className={detailStyles.cardDetailLayout}>
+            <Box
               className={detailStyles.cardDetailMain}
               data-testid="card-detail-main"
             >
-              <div className={modalStyles.field}>
-                <label className={modalStyles.fieldLabel}>Status Column</label>
-                <div className={detailStyles.statusSelectRow}>
-                  <select
+              <Box className={modalStyles.field}>
+                <Box component="label" className={modalStyles.fieldLabel}>
+                  Status Column
+                </Box>
+                <Box className={detailStyles.statusSelectRow}>
+                  <Box
+                    component="select"
                     className={modalStyles.select}
                     data-testid="status-select"
                     value={card.column}
                     onChange={(e) =>
-                      void updateField({ column: e.target.value as ColumnId })
+                      void updateField({
+                        column: (e.currentTarget as HTMLSelectElement)
+                          .value as ColumnId,
+                      })
                     }
                   >
                     {COLUMNS.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <Box component="option" key={c.id} value={c.id}>
                         {c.title}
-                      </option>
+                      </Box>
                     ))}
-                  </select>
+                  </Box>
                   {!isTerminalColumn(card.column) && (
-                    <button
+                    <Box
+                      component="button"
                       type="button"
                       className={cx(baseStyles.btn, baseStyles.btnMuted)}
                       onClick={() => void updateField({ column: 'cancelled' })}
@@ -203,23 +212,23 @@ export function CardModal({ card }: { card: Card }) {
                     >
                       <Ban size={14} />
                       Cancel Card
-                    </button>
+                    </Box>
                   )}
-                </div>
+                </Box>
                 {card.column === 'cancelled' && (
-                  <div
+                  <Box
                     className={detailStyles.cancelledNotice}
                     data-testid="cancelled-notice"
                     role="status"
                   >
                     <Ban size={14} />
-                    <span>
-                      This card is <strong>Cancelled</strong> and will not move
+                    <Box component="span">
+                      This card is <Strong>Cancelled</Strong> and will not move
                       forward. Change its status column above to reopen it.
-                    </span>
-                  </div>
+                    </Box>
+                  </Box>
                 )}
-              </div>
+              </Box>
 
               <CardRepoField
                 repos={repos}
@@ -244,12 +253,14 @@ export function CardModal({ card }: { card: Card }) {
               />
 
               {card.description && (
-                <div className={modalStyles.field}>
-                  <label className={modalStyles.fieldLabel}>Description</label>
-                  <div className={detailStyles.cardDetailDescription}>
+                <Box className={modalStyles.field}>
+                  <Box component="label" className={modalStyles.fieldLabel}>
+                    Description
+                  </Box>
+                  <Box className={detailStyles.cardDetailDescription}>
                     <MarkdownRenderer content={card.description} />
-                  </div>
-                </div>
+                  </Box>
+                </Box>
               )}
 
               <CardPlanSection
@@ -266,9 +277,9 @@ export function CardModal({ card }: { card: Card }) {
                   stepsRef={stepsRef}
                 />
               )}
-            </div>
+            </Box>
 
-            <div
+            <Box
               className={detailStyles.cardDetailComments}
               data-testid="card-detail-comments"
             >
@@ -279,9 +290,9 @@ export function CardModal({ card }: { card: Card }) {
                 onCardUpdated={onCardUpdated}
                 onActionError={setActionError}
               />
-            </div>
-          </div>
-        </div>
+            </Box>
+          </Box>
+        </Box>
 
         <CardModalFooter
           column={card.column}
@@ -321,6 +332,6 @@ export function CardModal({ card }: { card: Card }) {
           }
         />
       </Box>
-    </div>
+    </Box>
   );
 }
