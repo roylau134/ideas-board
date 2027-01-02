@@ -347,7 +347,9 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
 
       await page.goto(viteUrl);
 
-      await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible({
+      await expect(
+        page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+      ).toBeVisible({
         timeout: 10_000,
       });
       await expect(page.getByText('Ideas Board')).toBeVisible();
@@ -367,7 +369,9 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
       });
       expect(createRes.status).toBe(201);
       await expect(
-        page.locator('.card', { hasText: 'Vite HMR Proxy Card' }),
+        page.locator('[data-testid="card"]', {
+          hasText: 'Vite HMR Proxy Card',
+        }),
       ).toBeVisible();
     } finally {
       if (prevPort === undefined) {
