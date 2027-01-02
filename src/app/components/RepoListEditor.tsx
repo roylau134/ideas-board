@@ -7,10 +7,24 @@ import {
   Textarea,
   TextField,
 } from 'braid-design-system';
-import { FolderGit2, Plus, Star, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  FolderGit2,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-react';
+import { useState } from 'react';
 
 import { createRepoId, deriveRepoName } from '../../shared/repos/repos';
 import type { RepoEntry } from '../../shared/types';
+import {
+  getInitialExpandedRepoIds,
+  isRepoExpanded,
+  reconcileExpandedRepoIds,
+  toggleRepoExpanded,
+} from '../settings-tabs/settings-tabs';
 
 interface RepoListEditorProps {
   repos: RepoEntry[];
@@ -23,6 +37,10 @@ export function RepoListEditor({
   defaultRepoId,
   onChange,
 }: RepoListEditorProps) {
+  const [expandedRepoIds, setExpandedRepoIds] = useState<string[]>(() =>
+    getInitialExpandedRepoIds(repos, defaultRepoId),
+  );
+
   function handleUpdateRepo(id: string, patch: Partial<RepoEntry>) {
     const next = repos.map((repo) =>
       repo.id === id ? { ...repo, ...patch } : repo,
@@ -37,15 +55,27 @@ export function RepoListEditor({
       path: '',
       prompt: '',
     };
-    onChange([...repos, newRepo], defaultRepoId || newRepo.id);
+    const nextRepos = [...repos, newRepo];
+    setExpandedRepoIds((prev) =>
+      reconcileExpandedRepoIds(prev, nextRepos, newRepo.id),
+    );
+    onChange(nextRepos, defaultRepoId || newRepo.id);
   }
 
   function handleRemoveRepo(id: string) {
     if (repos.length <= 1) return;
     const next = repos.filter((repo) => repo.id !== id);
     const nextDefaultId = defaultRepoId === id ? next[0].id : defaultRepoId;
+    setExpandedRepoIds((prev) => reconcileExpandedRepoIds(prev, next));
     onChange(next, nextDefaultId);
   }
+
+  function handleToggleExpand(id: string) {
+    if (repos.length <= 1) return;
+    setExpandedRepoIds((prev) => toggleRepoExpanded(prev, id));
+  }
+
+  const canCollapse = repos.length > 1;
 
   return (
     <div className="repo-editor-list">
@@ -71,20 +101,47 @@ export function RepoListEditor({
           const isDefault = repo.id === defaultRepoId;
           const displayLabel =
             repo.name.trim() || deriveRepoName(repo.path, `Repo ${index + 1}`);
+          const expanded = isRepoExpanded(
+            repo.id,
+            expandedRepoIds,
+            repos.length,
+          );
           return (
             <div
               key={repo.id}
               className="repo-editor-item"
               data-repo-id={repo.id}
+              data-expanded={expanded ? 'true' : 'false'}
             >
               <div className="repo-editor-item-header">
-                <Inline space="xsmall" alignY="center">
-                  <FolderGit2 size={14} />
-                  <Text size="small" weight="medium">
-                    {displayLabel}
-                  </Text>
-                  {isDefault && <Badge tone="promote">Default</Badge>}
-                </Inline>
+                {canCollapse ? (
+                  <button
+                    type="button"
+                    className="repo-editor-toggle"
+                    aria-expanded={expanded}
+                    aria-label={`${expanded ? 'Collapse' : 'Expand'} repository ${displayLabel}`}
+                    onClick={() => handleToggleExpand(repo.id)}
+                  >
+                    {expanded ? (
+                      <ChevronDown size={14} />
+                    ) : (
+                      <ChevronRight size={14} />
+                    )}
+                    <FolderGit2 size={14} />
+                    <Text size="small" weight="medium">
+                      {displayLabel}
+                    </Text>
+                    {isDefault && <Badge tone="promote">Default</Badge>}
+                  </button>
+                ) : (
+                  <Inline space="xsmall" alignY="center">
+                    <FolderGit2 size={14} />
+                    <Text size="small" weight="medium">
+                      {displayLabel}
+                    </Text>
+                    {isDefault && <Badge tone="promote">Default</Badge>}
+                  </Inline>
+                )}
                 <Inline space="xsmall" alignY="center">
                   {!isDefault && (
                     <button
@@ -112,36 +169,40 @@ export function RepoListEditor({
                 </Inline>
               </div>
 
-              <Stack space="small">
-                <TextField
-                  id={`settings-repo-name-${index}`}
-                  label="Repository Name"
-                  placeholder={deriveRepoName(repo.path, `Repo ${index + 1}`)}
-                  value={repo.name}
-                  onChange={(e) =>
-                    handleUpdateRepo(repo.id, { name: e.currentTarget.value })
-                  }
-                />
-                <TextField
-                  id={`settings-repo-path-${index}`}
-                  label="Local Cloned Repo Path"
-                  placeholder="/Users/roy/git/my-project"
-                  value={repo.path}
-                  onChange={(e) =>
-                    handleUpdateRepo(repo.id, { path: e.currentTarget.value })
-                  }
-                />
-                <Textarea
-                  id={`settings-repo-prompt-${index}`}
-                  label="Repo-Based Prompt (Background Context for LLM)"
-                  placeholder="Describe architecture, conventions, test commands, PR guidelines..."
-                  value={repo.prompt}
-                  onChange={(e) =>
-                    handleUpdateRepo(repo.id, { prompt: e.currentTarget.value })
-                  }
-                  lines={2}
-                />
-              </Stack>
+              {expanded && (
+                <Stack space="small">
+                  <TextField
+                    id={`settings-repo-name-${index}`}
+                    label="Repository Name"
+                    placeholder={deriveRepoName(repo.path, `Repo ${index + 1}`)}
+                    value={repo.name}
+                    onChange={(e) =>
+                      handleUpdateRepo(repo.id, { name: e.currentTarget.value })
+                    }
+                  />
+                  <TextField
+                    id={`settings-repo-path-${index}`}
+                    label="Local Cloned Repo Path"
+                    placeholder="/Users/roy/git/my-project"
+                    value={repo.path}
+                    onChange={(e) =>
+                      handleUpdateRepo(repo.id, { path: e.currentTarget.value })
+                    }
+                  />
+                  <Textarea
+                    id={`settings-repo-prompt-${index}`}
+                    label="Repo-Based Prompt (Background Context for LLM)"
+                    placeholder="Describe architecture, conventions, test commands, PR guidelines..."
+                    value={repo.prompt}
+                    onChange={(e) =>
+                      handleUpdateRepo(repo.id, {
+                        prompt: e.currentTarget.value,
+                      })
+                    }
+                    lines={2}
+                  />
+                </Stack>
+              )}
             </div>
           );
         })}

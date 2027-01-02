@@ -3,6 +3,7 @@ import './header.css';
 import './board.css';
 import './card.css';
 import './modal.css';
+import './settings-modal.css';
 import './modal-feedback.css';
 import './cli-args.css';
 import './card-detail.css';

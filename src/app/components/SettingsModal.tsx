@@ -1,27 +1,20 @@
 import {
   Box,
   Button,
-  Checkbox,
-  Column,
-  Columns,
-  Dropdown,
   Heading,
   Inline,
-  Stack,
-  Text,
-  TextField,
+  Tab,
+  TabPanel,
+  TabPanels,
+  Tabs,
+  TabsProvider,
 } from 'braid-design-system';
-import { RefreshCw, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import {
-  DEFAULT_CARD_KEY_PREFIX,
-  normalizeCardKeyPrefix,
-} from '../../shared/card-key/card-key';
+import { DEFAULT_CARD_KEY_PREFIX } from '../../shared/card-key/card-key';
 import {
   extractCliBinaryName,
-  isCliArgEnabled,
-  toggleCliArg,
   type CliArgOption,
 } from '../../shared/cli-args/cli-args';
 import {
@@ -41,8 +34,15 @@ import {
   buildModelSelectOptions,
   formatModelScanStatus,
 } from '../model-state/model-state';
+import {
+  DEFAULT_SETTINGS_TAB,
+  getRepositoriesTabLabel,
+  type SettingsTabId,
+} from '../settings-tabs/settings-tabs';
 
 import { RepoListEditor } from './RepoListEditor';
+import { SettingsAgentTab } from './SettingsAgentTab';
+import { SettingsWorkflowTab } from './SettingsWorkflowTab';
 
 export function SettingsModal() {
   const { state, applyConfigUpdate } = useBoard();
@@ -50,6 +50,8 @@ export function SettingsModal() {
     useLocalModelsContext();
   const { closeSettings: onClose } = useModals();
   const config = state.config;
+  const [activeTab, setActiveTab] =
+    useState<SettingsTabId>(DEFAULT_SETTINGS_TAB);
   const [form, setForm] = useState<RepoConfig>(() =>
     normalizeRepoConfig({
       ...config,
@@ -169,187 +171,74 @@ export function SettingsModal() {
             <X size={15} />
           </button>
         </div>
-        <div className="modal-body">
-          <Stack space="medium">
-            <RepoListEditor
-              repos={repos}
-              defaultRepoId={defaultRepoId}
-              onChange={handleReposChange}
-            />
-            <TextField
-              id="settings-card-key-prefix"
-              label="Card ID Prefix (JIRA-style)"
-              placeholder={DEFAULT_CARD_KEY_PREFIX}
-              characterLimit={10}
-              description={`New cards will be numbered like ${normalizeCardKeyPrefix(form.cardKeyPrefix)}-1`}
-              value={form.cardKeyPrefix ?? ''}
-              onChange={(e) =>
-                setForm({ ...form, cardKeyPrefix: e.currentTarget.value })
-              }
-            />
-            <Stack space="xsmall">
-              <TextField
-                id="settings-agent-command"
-                label="Local Agent CLI Command"
-                value={form.agentCommand}
-                onChange={(e) =>
-                  setForm({ ...form, agentCommand: e.currentTarget.value })
-                }
-              />
-              {(loadingCliArgs || cliArgOptions.length > 0) && (
-                <div
-                  className="cli-args-box"
-                  role="group"
-                  aria-label={`Available ${cliBinaryName} CLI arguments`}
-                >
-                  <div className="cli-args-header">
-                    <span>
-                      Available <code>{cliBinaryName}</code> CLI Arguments (from{' '}
-                      <code>--help</code>)
-                    </span>
-                    <button
-                      type="button"
-                      className="btn cli-args-refresh-btn"
-                      onClick={() => void handleRefreshCliArgs()}
-                      disabled={loadingCliArgs}
-                      title={`Refresh ${cliBinaryName} --help arguments`}
-                    >
-                      <RefreshCw
-                        size={12}
-                        className={loadingCliArgs ? 'spin' : ''}
-                      />
-                      {loadingCliArgs ? 'Fetching...' : 'Refresh'}
-                    </button>
-                  </div>
-                  {cliArgOptions.length > 0 && (
-                    <div className="cli-args-list">
-                      {cliArgOptions.map((option) => {
-                        const checked = isCliArgEnabled(
-                          form.agentCommand,
-                          option,
-                        );
-                        return (
-                          <label key={option.flag} className="cli-arg-item">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  agentCommand: toggleCliArg(
-                                    form.agentCommand,
-                                    option,
-                                    e.target.checked,
-                                  ),
-                                })
-                              }
-                            />
-                            <span className="cli-arg-text">
-                              <code className="cli-arg-flag">
-                                {option.label}
-                              </code>
-                              <span className="cli-arg-desc">
-                                {option.description}
-                              </span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </Stack>
-            <Stack space="xsmall">
-              <Columns space="small" alignY="bottom">
-                <Column>
-                  <Dropdown
-                    id="settings-agent-model"
-                    label="Available LLM Model (Local Machine)"
-                    aria-label="Settings LLM model"
-                    value={form.agentModel ?? ''}
-                    onChange={(e) =>
-                      setForm({ ...form, agentModel: e.currentTarget.value })
-                    }
-                  >
-                    {[
-                      <option key="__default" value="">
-                        Default (CLI default)
-                      </option>,
-                      ...modelOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      )),
-                    ]}
-                  </Dropdown>
-                </Column>
-                <Column width="content">
-                  <Button
-                    type="button"
-                    variant="soft"
-                    onClick={() => void scanModels(form.agentCommand)}
-                    loading={scanningModels}
-                  >
-                    <span className="braid-btn-inner">
-                      <RefreshCw
-                        size={14}
-                        className={scanningModels ? 'spin' : ''}
-                      />
-                      {scanningModels ? 'Scanning...' : 'Scan Models'}
-                    </span>
-                  </Button>
-                </Column>
-              </Columns>
-              <div
-                className={`model-scan-status model-scan-status-${scanStatus.tone}`}
-                role="status"
-              >
-                <Text size="xsmall" tone="secondary">
-                  {scanStatus.text}
-                </Text>
-              </div>
-            </Stack>
-            <TextField
-              id="settings-auto-pick-delay"
-              label="Auto-Pickup Delay (seconds for Triage → TODO / TODO / Request AI Update)"
-              type="number"
-              value={String(form.autoPickDelaySec)}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  autoPickDelaySec: Number(e.currentTarget.value) || 5,
-                })
-              }
-            />
-            <TextField
-              id="settings-max-concurrent"
-              label="Max Concurrent Running Cards"
-              type="number"
-              value={maxConcurrentInput}
-              onChange={(e) => setMaxConcurrentInput(e.currentTarget.value)}
-            />
-            <Checkbox
-              id="settings-pause-pickup"
-              label="Pause automatic LLM pickup (keep TODO cards waiting until resumed)"
-              checked={Boolean(form.autoPickupPaused)}
-              onChange={(e) =>
-                setForm({ ...form, autoPickupPaused: e.currentTarget.checked })
-              }
-            />
-            <Checkbox
-              id="settings-require-plan-approval"
-              label="Require plan approval before implementation (LLM drafts a plan in Plan Review before making code changes)"
-              checked={Boolean(form.requirePlanApproval)}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  requirePlanApproval: e.currentTarget.checked,
-                })
-              }
-            />
-          </Stack>
-        </div>
+        <TabsProvider
+          id="settings-tabs"
+          selectedItem={activeTab}
+          onChange={(_, item) => setActiveTab(item as SettingsTabId)}
+        >
+          <div className="settings-tabs-bar">
+            <Tabs label="Settings sections" divider="full">
+              <Tab item="repositories">
+                {getRepositoriesTabLabel(repos.length)}
+              </Tab>
+              <Tab item="agent">Agent &amp; CLI</Tab>
+              <Tab item="workflow">Workflow &amp; Board</Tab>
+            </Tabs>
+          </div>
+          <div className="modal-body">
+            <TabPanels>
+              <TabPanel item="repositories">
+                <RepoListEditor
+                  repos={repos}
+                  defaultRepoId={defaultRepoId}
+                  onChange={handleReposChange}
+                />
+              </TabPanel>
+              <TabPanel item="agent">
+                <SettingsAgentTab
+                  agentCommand={form.agentCommand}
+                  agentModel={form.agentModel ?? ''}
+                  cliBinaryName={cliBinaryName}
+                  cliArgOptions={cliArgOptions}
+                  loadingCliArgs={loadingCliArgs}
+                  modelOptions={modelOptions}
+                  scanningModels={scanningModels}
+                  scanStatus={scanStatus}
+                  onAgentCommandChange={(agentCommand) =>
+                    setForm({ ...form, agentCommand })
+                  }
+                  onAgentModelChange={(agentModel) =>
+                    setForm({ ...form, agentModel })
+                  }
+                  onRefreshCliArgs={() => void handleRefreshCliArgs()}
+                  onScanModels={() => void scanModels(form.agentCommand)}
+                />
+              </TabPanel>
+              <TabPanel item="workflow">
+                <SettingsWorkflowTab
+                  cardKeyPrefix={form.cardKeyPrefix ?? ''}
+                  autoPickDelaySec={form.autoPickDelaySec}
+                  maxConcurrentInput={maxConcurrentInput}
+                  autoPickupPaused={Boolean(form.autoPickupPaused)}
+                  requirePlanApproval={Boolean(form.requirePlanApproval)}
+                  onCardKeyPrefixChange={(cardKeyPrefix) =>
+                    setForm({ ...form, cardKeyPrefix })
+                  }
+                  onAutoPickDelayChange={(autoPickDelaySec) =>
+                    setForm({ ...form, autoPickDelaySec })
+                  }
+                  onMaxConcurrentInputChange={setMaxConcurrentInput}
+                  onAutoPickupPausedChange={(autoPickupPaused) =>
+                    setForm({ ...form, autoPickupPaused })
+                  }
+                  onRequirePlanApprovalChange={(requirePlanApproval) =>
+                    setForm({ ...form, requirePlanApproval })
+                  }
+                />
+              </TabPanel>
+            </TabPanels>
+          </div>
+        </TabsProvider>
         <div className="modal-footer">
           <Box width="full">
             <Inline space="small" align="right">

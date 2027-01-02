@@ -199,6 +199,7 @@ test('shows JIRA-style card IDs, syncs URL deep-links, copies share link, and su
       .getByRole('button', { name: 'Close card modal' })
       .click();
     await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('tab', { name: 'Workflow & Board' }).click();
     await page.locator('#settings-card-key-prefix').fill('proj');
     await page.getByRole('button', { name: 'Save Settings' }).click();
 

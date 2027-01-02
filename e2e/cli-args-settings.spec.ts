@@ -132,6 +132,7 @@ EOF
 
     await page.goto(server.baseUrl);
     await page.getByRole('button', { name: /Settings/i }).click();
+    await page.getByRole('tab', { name: 'Agent & CLI' }).click();
 
     const cmdInput = page.locator('#settings-agent-command');
     await expect(cmdInput).toHaveValue('agy -p');
@@ -178,6 +179,7 @@ EOF
 
     await page.reload();
     await page.getByRole('button', { name: /Settings/i }).click();
+    await page.getByRole('tab', { name: 'Agent & CLI' }).click();
     await expect(cmdInput).toHaveValue(
       `${stubCliPath} --dangerously-skip-permissions --sandbox -p`,
     );

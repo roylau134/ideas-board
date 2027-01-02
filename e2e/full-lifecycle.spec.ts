@@ -56,6 +56,7 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     await page
       .locator('#settings-repo-prompt-0')
       .fill('Follow Testing Trophy approach.');
+    await page.getByRole('tab', { name: 'Agent & CLI' }).click();
     await page.locator('#settings-agent-command').fill(agentCommand);
     await page.getByRole('button', { name: /Save Settings/i }).click();
 
@@ -213,6 +214,7 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     // Configure via Settings modal and pause auto-pickup
     await page.getByRole('button', { name: /Repo Settings/i }).click();
     await page.locator('#settings-repo-path-0').fill(srv.repoDir);
+    await page.getByRole('tab', { name: 'Agent & CLI' }).click();
     await page.locator('#settings-agent-command').fill(agentCommand);
     await page.getByRole('button', { name: /Save Settings/i }).click();
     await page.getByRole('button', { name: /Stop Pickup/i }).click();
