@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveCardRepo } from '../../shared/repos.js';
 import {
   normalizeMaxConcurrentCards,
   type AgentTaskMode,
@@ -123,7 +124,8 @@ export async function runAgentForCard(
   }
 
   const { config } = store.getState();
-  const repoPath = config.repoPath.trim();
+  const cardRepo = resolveCardRepo(card, config);
+  const repoPath = cardRepo.path.trim();
   const repoPathError = validateAgentRepoPath(repoPath);
   if (repoPathError) {
     cancelScheduledCard(cardId);
@@ -163,7 +165,7 @@ export async function runAgentForCard(
     runMode,
     Boolean(config.requirePlanApproval),
   );
-  const prompt = buildPrompt(card, config.repoPrompt, mode, {
+  const prompt = buildPrompt(card, cardRepo.prompt, mode, {
     runMode,
     triggerCommentId: options?.triggerCommentId,
     requirePlanApproval: Boolean(config.requirePlanApproval),

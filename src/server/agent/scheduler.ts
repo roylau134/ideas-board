@@ -1,3 +1,4 @@
+import { resolveCardRepo } from '../../shared/repos.js';
 import { isTerminalColumn, type RepoConfig } from '../../shared/types.js';
 import { store } from '../store.js';
 import { runAgentForCard } from './executor.js';
@@ -32,7 +33,7 @@ export function pauseAutoPickup(): string[] {
 
 export function resumeAutoPickup(): string[] {
   const { config, cards } = store.getState();
-  if (config.autoPickupPaused || !config.repoPath.trim()) {
+  if (config.autoPickupPaused) {
     return [];
   }
 
@@ -115,7 +116,8 @@ export function scheduleCardIfEligible(
     return;
   }
 
-  if (!config.repoPath.trim()) {
+  const cardRepo = resolveCardRepo(card, config);
+  if (!cardRepo.path.trim()) {
     return;
   }
 

@@ -2,13 +2,16 @@ import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
-import type { LocalModelsState, SyncStatus } from '../../shared/types';
+import type { LocalModelsState, RepoEntry, SyncStatus } from '../../shared/types';
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 
 interface BoardHeaderProps {
   connected: boolean;
   repoPath: string;
+  repos: RepoEntry[];
+  selectedRepoFilter: string;
+  onSelectRepoFilter: (repoId: string) => void;
   agentModel?: string;
   localModels?: LocalModelsState;
   scanningModels: boolean;
@@ -32,6 +35,9 @@ interface BoardHeaderProps {
 export function BoardHeader({
   connected,
   repoPath,
+  repos,
+  selectedRepoFilter,
+  onSelectRepoFilter,
   agentModel,
   localModels,
   scanningModels,
@@ -70,19 +76,38 @@ export function BoardHeader({
             {connected ? 'Live' : 'Disconnected'}
           </Badge>
         </span>
-        <button
-          type="button"
-          className="repo-pill"
-          onClick={onOpenSettings}
-          title={repoPath || 'Set local repo path...'}
-        >
-          <FolderGit2 size={15} />
-          <span className="repo-pill-text">
-            <Text size="xsmall" tone="secondary">
-              {repoPath || 'Set local repo path...'}
-            </Text>
-          </span>
-        </button>
+        {repos.length > 1 ? (
+          <div className="repo-filter" title="Filter board by repository">
+            <FolderGit2 size={15} className="repo-filter-icon" />
+            <select
+              className="repo-filter-select"
+              aria-label="Filter by repository"
+              value={selectedRepoFilter}
+              onChange={(e) => onSelectRepoFilter(e.target.value)}
+            >
+              <option value="all">All Repos ({repos.length})</option>
+              {repos.map((repo) => (
+                <option key={repo.id} value={repo.id}>
+                  {repo.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="repo-pill"
+            onClick={onOpenSettings}
+            title={repoPath || 'Set local repo path...'}
+          >
+            <FolderGit2 size={15} />
+            <span className="repo-pill-text">
+              <Text size="xsmall" tone="secondary">
+                {repoPath || 'Set local repo path...'}
+              </Text>
+            </span>
+          </button>
+        )}
         <ModelSelector
           selectedModel={agentModel}
           localModels={localModels}
