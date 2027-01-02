@@ -17,6 +17,7 @@ describe('formatReadableLogLine', () => {
       text: 'Updated progress',
       raw: '[17:00:08] • step_update',
       kind: 'progress',
+      source: 'llm',
     });
 
     const meaningful = formatReadableLogLine(
@@ -28,6 +29,7 @@ describe('formatReadableLogLine', () => {
       text: 'Working on: Run tests (1/3 done)',
       raw: '[11:08:49] 📋 Working on: Run tests (1/3 done)',
       kind: 'progress',
+      source: 'llm',
     });
   });
 
@@ -88,6 +90,39 @@ describe('formatReadableLogLine', () => {
     );
     assert.equal(plain?.kind, 'text');
   });
+
+  it('classifies [Server]-tagged and legacy server lines as server while keeping LLM lines as llm', () => {
+    const taggedLeading = formatReadableLogLine(
+      '[Server] 🤖 Starting implementation in `/repo`...',
+    );
+    assert.equal(taggedLeading?.source, 'server');
+    assert.equal(taggedLeading?.kind, 'start');
+    assert.equal(taggedLeading?.icon, '🤖');
+    assert.equal(taggedLeading?.text, 'Starting implementation in /repo...');
+
+    const taggedPostTs = formatReadableLogLine(
+      '[17:00:00] [Server] 🚀 Starting task using agy -p...',
+    );
+    assert.equal(taggedPostTs?.source, 'server');
+    assert.equal(taggedPostTs?.timestamp, '17:00:00');
+    assert.equal(taggedPostTs?.kind, 'start');
+
+    const legacyHeartbeat = formatReadableLogLine(
+      '⏳ [17:00:15] Still running (elapsed 15s)',
+    );
+    assert.equal(legacyHeartbeat?.source, 'server');
+    assert.equal(legacyHeartbeat?.kind, 'progress');
+
+    const legacyReattach = formatReadableLogLine(
+      '[17:00:20] 🔄 Reattached after server reload',
+    );
+    assert.equal(legacyReattach?.source, 'server');
+
+    const llmTool = formatReadableLogLine(
+      '[17:00:21] 🔧 read_file: src/app/App.tsx',
+    );
+    assert.equal(llmTool?.source, 'llm');
+  });
 });
 
 describe('formatReadableActivity and parseReadableLogBlock', () => {
@@ -125,7 +160,7 @@ describe('formatReadableActivity and parseReadableLogBlock', () => {
     assert.equal(entries[4].text, 'Done!');
   });
 
-  it('collapseConsecutiveLogEntries sums pre-existing counts and preserves non-consecutive entries', () => {
+  it('collapseConsecutiveLogEntries sums pre-existing counts and does not collapse across different sources', () => {
     const collapsed = collapseConsecutiveLogEntries([
       {
         timestamp: '12:00:01',
@@ -133,6 +168,7 @@ describe('formatReadableActivity and parseReadableLogBlock', () => {
         text: 'Updated progress',
         raw: 'a',
         kind: 'progress',
+        source: 'llm',
         count: 2,
       },
       {
@@ -141,10 +177,22 @@ describe('formatReadableActivity and parseReadableLogBlock', () => {
         text: 'Updated progress',
         raw: 'b',
         kind: 'progress',
+        source: 'llm',
+      },
+      {
+        timestamp: '12:00:03',
+        icon: '📋',
+        text: 'Updated progress',
+        raw: 'c',
+        kind: 'progress',
+        source: 'server',
       },
     ]);
-    assert.equal(collapsed.length, 1);
+    assert.equal(collapsed.length, 2);
     assert.equal(collapsed[0].count, 3);
     assert.equal(collapsed[0].timestamp, '12:00:02');
+    assert.equal(collapsed[0].source, 'llm');
+    assert.equal(collapsed[1].source, 'server');
+    assert.equal(collapsed[1].count, undefined);
   });
 });

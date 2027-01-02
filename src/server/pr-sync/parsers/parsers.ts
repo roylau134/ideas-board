@@ -95,7 +95,7 @@ export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
   const branches: string[] = [];
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author !== 'agent') continue;
+    if (card.comments[i].author === 'user') continue;
     const matches = Array.from(
       card.comments[i].text.matchAll(BRANCH_MENTION_RE),
     );
@@ -203,7 +203,7 @@ export function extractPrUrl(
   );
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author !== 'agent') continue;
+    if (card.comments[i].author === 'user') continue;
     const urls = extractAllGithubPrUrls(card.comments[i].text);
     for (let j = urls.length - 1; j >= 0; j--) {
       const parsed = parseGithubPrUrl(urls[j]);
@@ -219,7 +219,7 @@ export function extractPrUrl(
 
   if (validDefaultRepo) {
     for (let i = card.comments.length - 1; i >= 0; i--) {
-      if (card.comments[i].author !== 'agent') continue;
+      if (card.comments[i].author === 'user') continue;
       const textWithoutFullUrls = card.comments[i].text.replace(
         GITHUB_PR_URL_GLOBAL_RE,
         ' ',

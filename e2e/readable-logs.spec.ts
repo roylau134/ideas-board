@@ -132,6 +132,7 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
           eventCount: 5,
           outputBytes: 1024,
           recentSteps: [
+            '[17:00:07] [Server] 🚀 Starting task using agy -p...',
             '[17:00:08] • step_update',
             '[17:00:08] 📋 Updated progress',
             '[17:00:09] 📋 Updated progress',
@@ -139,6 +140,7 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
             '[17:00:10] 📎 read_file (success)',
             '[17:00:12] 📋 Working on: Run unit tests (2/3 done)',
             '[17:00:20] 📊 Result: success (tokens: 500 in / 120 out, 4.2s)',
+            '[17:00:21] [Server] ✅ Finished cleanly in 14s',
           ],
         },
         comments: [
@@ -146,6 +148,7 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
             id: 'cmt-agent-1',
             author: 'agent',
             text: [
+              '[Server] 🤖 Starting task in `/repo` using `agy -p` (live stream-json)...',
               '[17:00:07] 🚀 Session started (Gemini Neon)',
               '[17:00:08] • step_update',
               '[17:00:08] 📋 Updated progress',
@@ -157,6 +160,12 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
               '[17:00:12] 📋 Working on: Run unit tests (2/3 done)',
               '[17:00:20] 📊 Result: success (tokens: 500 in / 120 out, 4.2s)',
             ].join('\n'),
+            createdAt: now,
+          },
+          {
+            id: 'cmt-system-1',
+            author: 'system',
+            text: '✅ Agent finished (exit 0) in 14s. PR ready for review: https://github.com/acme/ideas-board/pull/99',
             createdAt: now,
           },
         ],
@@ -184,8 +193,30 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
     await expect(progressPanel.locator('.log-repeat-badge')).toHaveText('×3');
     await expect(progressPanel).not.toContainText('step_update');
 
-    // Agent comment should render readable rows by default and stack consecutive Updated progress lines
+    // Progress panel should distinguish Server vs LLM steps
+    await expect(
+      progressPanel.locator(
+        '.progress-step-source-server .log-source-badge-server',
+      ),
+    ).toHaveCount(2);
+    await expect(
+      progressPanel
+        .locator('.progress-step-source-llm .log-source-badge-llm')
+        .first(),
+    ).toHaveText('LLM');
+
+    // Agent comment should render readable rows by default, distinguish Server vs LLM, and stack consecutive Updated progress lines
     const agentComment = modal.locator('.comment-agent').first();
+    await expect(
+      agentComment.locator(
+        '.agent-log-row-source-server .log-source-badge-server',
+      ),
+    ).toHaveText('Server');
+    await expect(
+      agentComment
+        .locator('.agent-log-row-source-llm .log-source-badge-llm')
+        .first(),
+    ).toHaveText('LLM');
     await expect(
       agentComment.locator('.agent-log-row', { hasText: 'Updated progress' }),
     ).toHaveCount(1);
@@ -195,8 +226,20 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
     await expect(agentComment).toContainText('Finished successfully');
     await expect(agentComment).not.toContainText('step_update');
 
-    // Toggling Raw shows the original raw log text
+    // System comment renders with Server / System attribution and can be filtered via Server tab
+    const systemComment = modal.locator('.comment-system').first();
+    await expect(systemComment).toContainText('Server');
+    await expect(systemComment.locator('.jira-role-badge-system')).toHaveText(
+      'System',
+    );
+    await modal.getByRole('tab', { name: /Server/ }).click();
+    await expect(modal.locator('.comment-system')).toHaveCount(1);
+    await expect(modal.locator('.comment-agent')).toHaveCount(0);
+    await modal.getByRole('tab', { name: /All/ }).click();
+
+    // Toggling Raw shows the original raw log text including [Server] prefix
     await agentComment.getByRole('button', { name: 'Raw' }).click();
+    await expect(agentComment).toContainText('[Server] 🤖 Starting task');
     await expect(agentComment).toContainText('[17:00:08] • step_update');
     await agentComment.getByRole('button', { name: 'Readable' }).click();
     await expect(agentComment).not.toContainText('step_update');

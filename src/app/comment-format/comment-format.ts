@@ -5,16 +5,19 @@ import {
   type ReadableLogEntry,
 } from '../log-format/log-format';
 
-export type CommentFilter = 'all' | 'user' | 'agent';
+export type CommentFilter = 'all' | 'user' | 'agent' | 'system';
 
 export type CommentSegment =
   | { type: 'log'; entries: ReadableLogEntry[] }
   | { type: 'markdown'; content: string };
 
 const TIMESTAMP_PREFIX_RE = /^\[\d{2}:\d{2}:\d{2}\]\s*/;
+const SERVER_PREFIX_RE = /^\[Server\]\s*/i;
 
 const LOG_ICON_PREFIXES = [
   '🚀 ',
+  '🤖 ',
+  '▶️ ',
   '🔧 ',
   '📎 ',
   '💭 ',
@@ -34,6 +37,7 @@ const LOG_ICON_PREFIXES = [
 export function isStructuredLogLine(rawLine: string): boolean {
   const trimmed = rawLine.trim();
   if (!trimmed) return false;
+  if (SERVER_PREFIX_RE.test(trimmed)) return true;
   if (TIMESTAMP_PREFIX_RE.test(trimmed)) return true;
   return LOG_ICON_PREFIXES.some((prefix) => trimmed.startsWith(prefix));
 }
@@ -115,15 +119,19 @@ export function getCommentCounts(comments: Comment[]): {
   all: number;
   user: number;
   agent: number;
+  system: number;
 } {
   let user = 0;
   let agent = 0;
+  let system = 0;
   for (const comment of comments) {
     if (comment.author === 'agent') {
       agent += 1;
+    } else if (comment.author === 'system') {
+      system += 1;
     } else {
       user += 1;
     }
   }
-  return { all: comments.length, user, agent };
+  return { all: comments.length, user, agent, system };
 }

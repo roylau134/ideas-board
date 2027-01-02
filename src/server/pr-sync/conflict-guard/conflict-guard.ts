@@ -82,7 +82,7 @@ export function createPrConflictGuard(
       if (usedRetries >= maxAutoRetries) {
         targetStore.addComment(
           cardId,
-          'agent',
+          'system',
           `⚠️ ${prLabel}${prSuffix} still has merge conflicts after automatic conflict resolution. Please review or click **Resolve Conflict** to retry.`,
         );
         return 'retry_limit_reached';
@@ -91,7 +91,7 @@ export function createPrConflictGuard(
       retryCounts.set(cardId, usedRetries + 1);
       targetStore.addComment(
         cardId,
-        'agent',
+        'system',
         `⚠️ Merge conflicts detected on ${prLabel}${prSuffix}. Automatically pinging the agent to resolve conflicts...`,
       );
       await options.triggerResolveConflict(cardId);
