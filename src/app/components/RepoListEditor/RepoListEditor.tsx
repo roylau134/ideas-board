@@ -1,5 +1,6 @@
 import {
   Badge,
+  Box,
   Button,
   Inline,
   Stack,
@@ -82,8 +83,8 @@ export function RepoListEditor({
   const canCollapse = repos.length > 1;
 
   return (
-    <div className={styles.repoEditorList}>
-      <div className={styles.repoEditorHeader}>
+    <Box className={styles.repoEditorList}>
+      <Box className={styles.repoEditorHeader}>
         <Text size="small" weight="strong">
           Repositories ({repos.length})
         </Text>
@@ -93,12 +94,12 @@ export function RepoListEditor({
           variant="soft"
           onClick={handleAddRepo}
         >
-          <span className={baseStyles.braidBtnInner}>
+          <Box component="span" className={baseStyles.braidBtnInner}>
             <Plus size={14} />
             Add Repository
-          </span>
+          </Box>
         </Button>
-      </div>
+      </Box>
 
       <Stack space="small">
         {repos.map((repo, index) => {
@@ -111,15 +112,16 @@ export function RepoListEditor({
             repos.length,
           );
           return (
-            <div
+            <Box
               key={repo.id}
               className={styles.repoEditorItem}
               data-repo-id={repo.id}
               data-expanded={expanded ? 'true' : 'false'}
             >
-              <div className={styles.repoEditorItemHeader}>
+              <Box className={styles.repoEditorItemHeader}>
                 {canCollapse ? (
-                  <button
+                  <Box
+                    component="button"
                     type="button"
                     className={styles.repoEditorToggle}
                     aria-expanded={expanded}
@@ -136,7 +138,7 @@ export function RepoListEditor({
                       {displayLabel}
                     </Text>
                     {isDefault && <Badge tone="promote">Default</Badge>}
-                  </button>
+                  </Box>
                 ) : (
                   <Inline space="xsmall" alignY="center">
                     <FolderGit2 size={14} />
@@ -148,7 +150,8 @@ export function RepoListEditor({
                 )}
                 <Inline space="xsmall" alignY="center">
                   {!isDefault && (
-                    <button
+                    <Box
+                      component="button"
                       type="button"
                       className={baseStyles.btn}
                       onClick={() => onChange(repos, repo.id)}
@@ -156,10 +159,11 @@ export function RepoListEditor({
                     >
                       <Star size={12} />
                       Set Default
-                    </button>
+                    </Box>
                   )}
                   {repos.length > 1 && (
-                    <button
+                    <Box
+                      component="button"
                       type="button"
                       className={baseStyles.btn}
                       onClick={() => handleRemoveRepo(repo.id)}
@@ -168,10 +172,10 @@ export function RepoListEditor({
                     >
                       <Trash2 size={12} />
                       Remove
-                    </button>
+                    </Box>
                   )}
                 </Inline>
-              </div>
+              </Box>
 
               {expanded && (
                 <Stack space="small">
@@ -207,11 +211,11 @@ export function RepoListEditor({
                   />
                 </Stack>
               )}
-            </div>
+            </Box>
           );
         })}
       </Stack>
-    </div>
+    </Box>
   );
 }
 
@@ -230,16 +234,21 @@ export function CardRepoField({
 }: CardRepoFieldProps) {
   if (repos.length <= 1) return null;
   return (
-    <div className={modalStyles.field}>
-      <label htmlFor="card-detail-repo" className={modalStyles.fieldLabel}>
+    <Box className={modalStyles.field}>
+      <Box
+        component="label"
+        htmlFor="card-detail-repo"
+        className={modalStyles.fieldLabel}
+      >
         Repository
-      </label>
-      <select
+      </Box>
+      <Box
+        component="select"
         id="card-detail-repo"
         className={modalStyles.select}
         value={value}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}
         title={
           disabled
             ? 'Stop the running agent before changing the repository'
@@ -247,11 +256,11 @@ export function CardRepoField({
         }
       >
         {repos.map((repo) => (
-          <option key={repo.id} value={repo.id}>
+          <Box component="option" key={repo.id} value={repo.id}>
             {repo.name}
-          </option>
+          </Box>
         ))}
-      </select>
-    </div>
+      </Box>
+    </Box>
   );
 }

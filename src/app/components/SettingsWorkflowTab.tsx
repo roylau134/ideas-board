@@ -1,4 +1,4 @@
-import { Checkbox, Stack, Text, TextField } from 'braid-design-system';
+import { Box, Checkbox, Stack, Text, TextField } from 'braid-design-system';
 
 import {
   DEFAULT_CARD_KEY_PREFIX,
@@ -34,12 +34,12 @@ export function SettingsWorkflowTab({
 }: SettingsWorkflowTabProps) {
   return (
     <Stack space="medium">
-      <div className={settingsStyles.settingsSectionGroup}>
-        <div className={settingsStyles.settingsSectionHeading}>
+      <Box className={settingsStyles.settingsSectionGroup}>
+        <Box className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Board Identification
           </Text>
-        </div>
+        </Box>
         <TextField
           id="settings-card-key-prefix"
           label="Card ID Prefix (JIRA-style)"
@@ -49,14 +49,14 @@ export function SettingsWorkflowTab({
           value={cardKeyPrefix}
           onChange={(e) => onCardKeyPrefixChange(e.currentTarget.value)}
         />
-      </div>
+      </Box>
 
-      <div className={settingsStyles.settingsSectionGroup}>
-        <div className={settingsStyles.settingsSectionHeading}>
+      <Box className={settingsStyles.settingsSectionGroup}>
+        <Box className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Scheduling &amp; Concurrency
           </Text>
-        </div>
+        </Box>
         <Stack space="medium">
           <TextField
             id="settings-auto-pick-delay"
@@ -75,14 +75,14 @@ export function SettingsWorkflowTab({
             onChange={(e) => onMaxConcurrentInputChange(e.currentTarget.value)}
           />
         </Stack>
-      </div>
+      </Box>
 
-      <div className={settingsStyles.settingsSectionGroup}>
-        <div className={settingsStyles.settingsSectionHeading}>
+      <Box className={settingsStyles.settingsSectionGroup}>
+        <Box className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Automation Controls
           </Text>
-        </div>
+        </Box>
         <Stack space="medium">
           <Checkbox
             id="settings-pause-pickup"
@@ -99,7 +99,7 @@ export function SettingsWorkflowTab({
             }
           />
         </Stack>
-      </div>
+      </Box>
     </Stack>
   );
 }

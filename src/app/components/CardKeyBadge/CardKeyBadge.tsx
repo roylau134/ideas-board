@@ -1,3 +1,4 @@
+import { Box } from 'braid-design-system';
 import { Check, Link2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -42,16 +43,18 @@ export function CardKeyBadge({
   }
 
   return (
-    <span className={cardStyles.cardKeyGroup}>
-      <span
+    <Box component="span" className={cardStyles.cardKeyGroup}>
+      <Box
+        component="span"
         className={cardStyles.cardKeyBadge}
         data-testid="card-key-badge"
         title={`Card ID: ${card.key}`}
       >
         {card.key}
-      </span>
+      </Box>
       {showCopyLink && (
-        <button
+        <Box
+          component="button"
           type="button"
           className={cx(
             cardStyles.cardCopyLinkBtn,
@@ -62,9 +65,9 @@ export function CardKeyBadge({
           aria-label={`Copy link to ${card.key}`}
         >
           {copied ? <Check size={12} /> : <Link2 size={12} />}
-          <span>{copied ? 'Copied!' : 'Copy link'}</span>
-        </button>
+          <Box component="span">{copied ? 'Copied!' : 'Copy link'}</Box>
+        </Box>
       )}
-    </span>
+    </Box>
   );
 }

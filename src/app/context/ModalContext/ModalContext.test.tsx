@@ -29,7 +29,7 @@ describe('ModalContext', () => {
       () =>
         renderToStaticMarkup(
           <ModalProvider>
-            <div />
+            <></>
           </ModalProvider>,
         ),
       /useBoard must be used within a BoardProvider/,
@@ -42,9 +42,9 @@ describe('ModalContext', () => {
     function Consumer() {
       captured = useModals();
       return (
-        <div>
+        <>
           {`${String(captured.selectedCardRef)}:${captured.showSettings}:${captured.showNewCard}`}
-        </div>
+        </>
       );
     }
 
@@ -56,7 +56,7 @@ describe('ModalContext', () => {
       </BoardProvider>,
     );
 
-    assert.equal(html, '<div>null:false:false</div>');
+    assert.equal(html, 'null:false:false');
     assert.ok(captured !== null);
     const ctx: ModalContextValue = captured;
     assert.equal(ctx.selectedCardRef, null);
@@ -86,7 +86,7 @@ describe('ModalContext', () => {
 
       function Consumer() {
         capturedRef = useModals().selectedCardRef;
-        return <div>{String(capturedRef)}</div>;
+        return <>{String(capturedRef)}</>;
       }
 
       const html = renderToStaticMarkup(
@@ -97,7 +97,7 @@ describe('ModalContext', () => {
         </BoardProvider>,
       );
 
-      assert.equal(html, '<div>IDEA-69</div>');
+      assert.equal(html, 'IDEA-69');
       assert.equal(capturedRef, 'IDEA-69');
     } finally {
       if (prevWindow === undefined) {

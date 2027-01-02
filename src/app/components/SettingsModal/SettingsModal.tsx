@@ -154,7 +154,7 @@ export function SettingsModal() {
   }
 
   return (
-    <div className={modalStyles.modalBackdrop} onClick={onClose}>
+    <Box className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         component="form"
         background="surface"
@@ -165,23 +165,24 @@ export function SettingsModal() {
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSave}
       >
-        <div className={modalStyles.modalHeader}>
+        <Box className={modalStyles.modalHeader}>
           <Heading level="4">Repository &amp; Agent Settings</Heading>
-          <button
+          <Box
+            component="button"
             type="button"
             className={baseStyles.btn}
             onClick={onClose}
             aria-label="Close settings modal"
           >
             <X size={15} />
-          </button>
-        </div>
+          </Box>
+        </Box>
         <TabsProvider
           id="settings-tabs"
           selectedItem={activeTab}
           onChange={(_, item) => setActiveTab(item as SettingsTabId)}
         >
-          <div className={settingsStyles.settingsTabsBar}>
+          <Box className={settingsStyles.settingsTabsBar}>
             <Tabs label="Settings sections" divider="full">
               <Tab item="repositories">
                 {getRepositoriesTabLabel(repos.length)}
@@ -189,8 +190,8 @@ export function SettingsModal() {
               <Tab item="agent">Agent &amp; CLI</Tab>
               <Tab item="workflow">Workflow &amp; Board</Tab>
             </Tabs>
-          </div>
-          <div className={modalStyles.modalBody}>
+          </Box>
+          <Box className={modalStyles.modalBody}>
             <TabPanels>
               <TabPanel item="repositories">
                 <RepoListEditor
@@ -242,9 +243,9 @@ export function SettingsModal() {
                 />
               </TabPanel>
             </TabPanels>
-          </div>
+          </Box>
         </TabsProvider>
-        <div className={modalStyles.modalFooter}>
+        <Box className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
               <Button
@@ -260,8 +261,8 @@ export function SettingsModal() {
               </Button>
             </Inline>
           </Box>
-        </div>
+        </Box>
       </Box>
-    </div>
+    </Box>
   );
 }

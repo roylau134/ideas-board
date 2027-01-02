@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   Column,
   Columns,
@@ -54,12 +55,12 @@ export function SettingsAgentTab({
 }: SettingsAgentTabProps) {
   return (
     <Stack space="medium">
-      <div className={settingsStyles.settingsSectionGroup}>
-        <div className={settingsStyles.settingsSectionHeading}>
+      <Box className={settingsStyles.settingsSectionGroup}>
+        <Box className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             CLI Command &amp; Arguments
           </Text>
-        </div>
+        </Box>
         <Stack space="xsmall">
           <TextField
             id="settings-agent-command"
@@ -68,22 +69,26 @@ export function SettingsAgentTab({
             onChange={(e) => onAgentCommandChange(e.currentTarget.value)}
           />
           {(loadingCliArgs || cliArgOptions.length > 0) && (
-            <div
+            <Box
               className={settingsStyles.cliArgsBox}
               data-testid="cli-args-box"
               role="group"
               aria-label={`Available ${cliBinaryName} CLI arguments`}
             >
-              <div className={settingsStyles.cliArgsHeader}>
-                <span>
+              <Box className={settingsStyles.cliArgsHeader}>
+                <Box component="span">
                   Available{' '}
-                  <code className={settingsStyles.cliArgsCode}>
+                  <Box component="code" className={settingsStyles.cliArgsCode}>
                     {cliBinaryName}
-                  </code>{' '}
+                  </Box>{' '}
                   CLI Arguments (from{' '}
-                  <code className={settingsStyles.cliArgsCode}>--help</code>)
-                </span>
-                <button
+                  <Box component="code" className={settingsStyles.cliArgsCode}>
+                    --help
+                  </Box>
+                  )
+                </Box>
+                <Box
+                  component="button"
                   type="button"
                   className={cx(
                     baseStyles.btn,
@@ -98,19 +103,21 @@ export function SettingsAgentTab({
                     className={loadingCliArgs ? baseStyles.spin : undefined}
                   />
                   {loadingCliArgs ? 'Fetching...' : 'Refresh'}
-                </button>
-              </div>
+                </Box>
+              </Box>
               {cliArgOptions.length > 0 && (
-                <div className={settingsStyles.cliArgsList}>
+                <Box className={settingsStyles.cliArgsList}>
                   {cliArgOptions.map((option) => {
                     const checked = isCliArgEnabled(agentCommand, option);
                     return (
-                      <label
+                      <Box
+                        component="label"
                         key={option.flag}
                         className={settingsStyles.cliArgItem}
                         data-testid="cli-arg-item"
                       >
-                        <input
+                        <Box
+                          component="input"
                           type="checkbox"
                           className={settingsStyles.cliArgCheckbox}
                           checked={checked}
@@ -119,35 +126,44 @@ export function SettingsAgentTab({
                               toggleCliArg(
                                 agentCommand,
                                 option,
-                                e.target.checked,
+                                (e.currentTarget as HTMLInputElement).checked,
                               ),
                             )
                           }
                         />
-                        <span className={settingsStyles.cliArgText}>
-                          <code className={settingsStyles.cliArgFlag}>
+                        <Box
+                          component="span"
+                          className={settingsStyles.cliArgText}
+                        >
+                          <Box
+                            component="code"
+                            className={settingsStyles.cliArgFlag}
+                          >
                             {option.label}
-                          </code>
-                          <span className={settingsStyles.cliArgDesc}>
+                          </Box>
+                          <Box
+                            component="span"
+                            className={settingsStyles.cliArgDesc}
+                          >
                             {option.description}
-                          </span>
-                        </span>
-                      </label>
+                          </Box>
+                        </Box>
+                      </Box>
                     );
                   })}
-                </div>
+                </Box>
               )}
-            </div>
+            </Box>
           )}
         </Stack>
-      </div>
+      </Box>
 
-      <div className={settingsStyles.settingsSectionGroup}>
-        <div className={settingsStyles.settingsSectionHeading}>
+      <Box className={settingsStyles.settingsSectionGroup}>
+        <Box className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Model Selection
           </Text>
-        </div>
+        </Box>
         <Stack space="xsmall">
           <Columns space="small" alignY="bottom">
             <Column>
@@ -159,13 +175,13 @@ export function SettingsAgentTab({
                 onChange={(e) => onAgentModelChange(e.currentTarget.value)}
               >
                 {[
-                  <option key="__default" value="">
+                  <Box component="option" key="__default" value="">
                     Default (CLI default)
-                  </option>,
+                  </Box>,
                   ...modelOptions.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
+                    <Box component="option" key={opt.id} value={opt.id}>
                       {opt.label}
-                    </option>
+                    </Box>
                   )),
                 ]}
               </Dropdown>
@@ -177,17 +193,17 @@ export function SettingsAgentTab({
                 onClick={onScanModels}
                 loading={scanningModels}
               >
-                <span className={baseStyles.braidBtnInner}>
+                <Box component="span" className={baseStyles.braidBtnInner}>
                   <RefreshCw
                     size={14}
                     className={scanningModels ? baseStyles.spin : undefined}
                   />
                   {scanningModels ? 'Scanning...' : 'Scan Models'}
-                </span>
+                </Box>
               </Button>
             </Column>
           </Columns>
-          <div
+          <Box
             className={cx(
               settingsStyles.modelScanStatus,
               settingsStyles.modelScanStatusVariant[scanStatus.tone],
@@ -199,9 +215,9 @@ export function SettingsAgentTab({
             <Text size="xsmall" tone="secondary">
               {scanStatus.text}
             </Text>
-          </div>
+          </Box>
         </Stack>
-      </div>
+      </Box>
     </Stack>
   );
 }

@@ -1,3 +1,4 @@
+import { Box, Strong } from 'braid-design-system';
 import { Ban } from 'lucide-react';
 
 import { COLUMNS, isTerminalColumn, type ColumnId } from '../../shared/types';
@@ -12,22 +13,28 @@ export function CardStatusColumnField({
   onChangeColumn,
 }: CardStatusColumnFieldProps) {
   return (
-    <div className="field">
-      <label>Status Column</label>
-      <div className="status-select-row">
-        <select
+    <Box className="field">
+      <Box component="label">Status Column</Box>
+      <Box className="status-select-row">
+        <Box
+          component="select"
           className="select"
           value={column}
-          onChange={(e) => onChangeColumn(e.target.value as ColumnId)}
+          onChange={(e) =>
+            onChangeColumn(
+              (e.currentTarget as HTMLSelectElement).value as ColumnId,
+            )
+          }
         >
           {COLUMNS.map((c) => (
-            <option key={c.id} value={c.id}>
+            <Box component="option" key={c.id} value={c.id}>
               {c.title}
-            </option>
+            </Box>
           ))}
-        </select>
+        </Box>
         {!isTerminalColumn(column) && (
-          <button
+          <Box
+            component="button"
             type="button"
             className="btn btn-muted"
             onClick={() => onChangeColumn('cancelled')}
@@ -35,18 +42,18 @@ export function CardStatusColumnField({
           >
             <Ban size={14} />
             Cancel Card
-          </button>
+          </Box>
         )}
-      </div>
+      </Box>
       {column === 'cancelled' && (
-        <div className="cancelled-notice" role="status">
+        <Box className="cancelled-notice" role="status">
           <Ban size={14} />
-          <span>
-            This card is <strong>Cancelled</strong> and will not move forward.
+          <Box component="span">
+            This card is <Strong>Cancelled</Strong> and will not move forward.
             Change its status column above to reopen it.
-          </span>
-        </div>
+          </Box>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

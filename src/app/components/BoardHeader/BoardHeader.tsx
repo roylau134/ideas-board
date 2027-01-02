@@ -41,11 +41,12 @@ export function BoardHeader() {
       className={headerStyles.header}
       data-testid="board-header"
     >
-      <div className={headerStyles.headerLeft} data-testid="header-left">
+      <Box className={headerStyles.headerLeft} data-testid="header-left">
         <Heading level="4" component="h1">
           Ideas Board
         </Heading>
-        <span
+        <Box
+          component="span"
           className={headerStyles.badge}
           data-testid="connection-badge"
           data-connected={String(connected)}
@@ -53,35 +54,46 @@ export function BoardHeader() {
           <Badge tone={connected ? 'positive' : 'critical'} weight="strong">
             {connected ? 'Live' : 'Disconnected'}
           </Badge>
-        </span>
+        </Box>
         {repos.length > 1 ? (
-          <div
+          <Box
             className={headerStyles.repoFilter}
             title="Filter board by repository"
           >
             <FolderGit2 size={15} className={headerStyles.repoFilterIcon} />
-            <select
+            <Box
+              component="select"
               className={headerStyles.repoFilterSelect}
               aria-label="Filter by repository"
               value={selectedRepoFilter}
-              onChange={(e) => setSelectedRepoFilter(e.target.value)}
+              onChange={(e) =>
+                setSelectedRepoFilter(
+                  (e.currentTarget as HTMLSelectElement).value,
+                )
+              }
             >
-              <option value="all" className={headerStyles.repoFilterOption}>
+              <Box
+                component="option"
+                value="all"
+                className={headerStyles.repoFilterOption}
+              >
                 All Repos ({repos.length})
-              </option>
+              </Box>
               {repos.map((repo) => (
-                <option
+                <Box
+                  component="option"
                   key={repo.id}
                   value={repo.id}
                   className={headerStyles.repoFilterOption}
                 >
                   {repo.name}
-                </option>
+                </Box>
               ))}
-            </select>
-          </div>
+            </Box>
+          </Box>
         ) : (
-          <button
+          <Box
+            component="button"
             type="button"
             className={headerStyles.repoPill}
             data-testid="repo-pill"
@@ -89,19 +101,20 @@ export function BoardHeader() {
             title={repoPath || 'Set local repo path...'}
           >
             <FolderGit2 size={15} className={headerStyles.repoPillIcon} />
-            <span className={headerStyles.repoPillText}>
+            <Box component="span" className={headerStyles.repoPillText}>
               <Text size="xsmall" tone="secondary">
                 {repoPath || 'Set local repo path...'}
               </Text>
-            </span>
-          </button>
+            </Box>
+          </Box>
         )}
         <ModelSelector />
-      </div>
+      </Box>
 
-      <div className={headerStyles.headerActions} data-testid="header-actions">
+      <Box className={headerStyles.headerActions} data-testid="header-actions">
         <Inline space="xsmall" alignY="center">
-          <button
+          <Box
+            component="button"
             type="button"
             className={cx(
               baseStyles.btn,
@@ -117,7 +130,7 @@ export function BoardHeader() {
             <Text size="small" weight="medium">
               {pickupDisplay.headerButtonLabel}
             </Text>
-          </button>
+          </Box>
           <RefreshControl
             display={refreshDisplay}
             autoRefreshEnabled={autoRefreshEnabled}
@@ -126,19 +139,19 @@ export function BoardHeader() {
             onToggleAutoRefresh={() => setAutoRefreshEnabled((prev) => !prev)}
           />
           <Button size="small" variant="soft" onClick={openSettings}>
-            <span className={baseStyles.braidBtnInner}>
+            <Box component="span" className={baseStyles.braidBtnInner}>
               <Settings size={14} />
               Repo Settings
-            </span>
+            </Box>
           </Button>
           <Button size="small" variant="solid" onClick={openNewCard}>
-            <span className={baseStyles.braidBtnInner}>
+            <Box component="span" className={baseStyles.braidBtnInner}>
               <Plus size={14} />
               New Card
-            </span>
+            </Box>
           </Button>
         </Inline>
-      </div>
+      </Box>
     </Box>
   );
 }
