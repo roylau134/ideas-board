@@ -10,11 +10,11 @@ interface UseBoardWebSocketOptions {
   onSyncMessage: (syncStatus: SyncStatus) => void;
 }
 
-export function useBoardWebSocket({
+export const useBoardWebSocket = ({
   onConnectionChange,
   onStateMessage,
   onSyncMessage,
-}: UseBoardWebSocketOptions): void {
+}: UseBoardWebSocketOptions): void => {
   useEffect(() => {
     let disposed = false;
     let ws: WebSocket | null = null;
@@ -63,4 +63,4 @@ export function useBoardWebSocket({
       ws?.close();
     };
   }, [onConnectionChange, onStateMessage, onSyncMessage]);
-}
+};

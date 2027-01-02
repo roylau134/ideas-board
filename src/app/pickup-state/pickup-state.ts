@@ -23,15 +23,15 @@ export interface PickupDisplayState {
   bannerText: string | null;
 }
 
-export function countPickupCards(
+export const countPickupCards = (
   cards: Pick<Card, 'column' | 'agentStatus'>[],
-): PickupCardCounts {
+): PickupCardCounts => {
   let todoIdleCount = 0;
   let updateIdleCount = 0;
   let queuedCount = 0;
   let runningCount = 0;
 
-  for (const card of cards) {
+  cards.forEach((card) => {
     if (card.agentStatus === 'running') {
       runningCount += 1;
     } else if (card.agentStatus === 'queued') {
@@ -43,7 +43,7 @@ export function countPickupCards(
         updateIdleCount += 1;
       }
     }
-  }
+  });
 
   return {
     todoIdleCount,
@@ -52,11 +52,11 @@ export function countPickupCards(
     queuedCount,
     runningCount,
   };
-}
+};
 
-export function computePickupDisplayState(
+export const computePickupDisplayState = (
   input: PickupDisplayInput,
-): PickupDisplayState {
+): PickupDisplayState => {
   const paused = Boolean(input.autoPickupPaused);
   const counts = countPickupCards(input.cards);
 
@@ -96,4 +96,4 @@ export function computePickupDisplayState(
       'LLM auto-pickup is paused — click to resume picking up TODO cards',
     bannerText: `Cards in TODO won't be picked up automatically (${waitingDetail}; ${runningDetail}).`,
   };
-}
+};

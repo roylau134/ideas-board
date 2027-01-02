@@ -41,22 +41,22 @@ export interface RefreshDisplayState {
   errorSummary: string | null;
 }
 
-function formatClock(
+const formatClock = (
   dateOrIso: Date | string | null,
   locale?: string,
-): string | null {
+): string | null => {
   if (!dateOrIso) return null;
   const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleTimeString(locale);
-}
+};
 
-function computeCountdown(
+const computeCountdown = (
   autoRefreshEnabled: boolean,
   nextRefreshAt: number | null,
   nowMs: number,
   intervalMs: number,
-): { countdownSec: number | null; progressPct: number } {
+): { countdownSec: number | null; progressPct: number } => {
   if (!autoRefreshEnabled || nextRefreshAt === null || intervalMs <= 0) {
     return { countdownSec: null, progressPct: 0 };
   }
@@ -67,13 +67,13 @@ function computeCountdown(
     countdownSec,
     progressPct: Math.max(0, Math.min(100, Math.round(elapsedPct))),
   };
-}
+};
 
-function buildTooltip(
+const buildTooltip = (
   input: RefreshDisplayInput,
   errorSummary: string | null,
   isSyncing: boolean,
-): string {
+): string => {
   const {
     autoRefreshEnabled,
     intervalMs,
@@ -149,11 +149,11 @@ function buildTooltip(
   }
 
   return lines.join('\n');
-}
+};
 
-export function computeRefreshDisplayState(
+export const computeRefreshDisplayState = (
   input: RefreshDisplayInput,
-): RefreshDisplayState {
+): RefreshDisplayState => {
   const {
     connected,
     autoRefreshEnabled,
@@ -244,4 +244,4 @@ export function computeRefreshDisplayState(
     tooltip,
     errorSummary: null,
   };
-}
+};

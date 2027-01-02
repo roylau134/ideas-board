@@ -77,10 +77,10 @@ export const defaultModelCommandRunner: ModelCommandRunner = (
     );
   });
 
-function probeForKnownBinary(
+const probeForKnownBinary = (
   cmd: string,
   bin: string,
-): ModelProviderProbe | null {
+): ModelProviderProbe | null => {
   switch (bin) {
     case 'agy':
       return {
@@ -113,9 +113,9 @@ function probeForKnownBinary(
     default:
       return null;
   }
-}
+};
 
-function defaultProbes(): ModelProviderProbe[] {
+const defaultProbes = (): ModelProviderProbe[] => {
   return [
     {
       source: 'agy',
@@ -142,12 +142,12 @@ function defaultProbes(): ModelProviderProbe[] {
       parse: (stdout) => parseGenericModelsOutput(stdout, 'opencode'),
     },
   ];
-}
+};
 
-function formatProbeError(
+const formatProbeError = (
   probe: ModelProviderProbe,
   result: CommandRunResult,
-): string {
+): string => {
   const commandLabel = [probe.cmd, ...probe.args].join(' ');
   if (result.errorCode === 'ENOENT') {
     return `Command "${probe.cmd}" was not found on this machine.`;
@@ -164,14 +164,14 @@ function formatProbeError(
     return `${commandLabel} failed: ${result.errorMessage}`;
   }
   return `${commandLabel} exited with code ${result.exitCode ?? 'unknown'}.`;
-}
+};
 
-export async function scanLocalModels(options?: {
+export const scanLocalModels = async (options?: {
   agentCommand?: string;
   runner?: ModelCommandRunner;
   timeoutMs?: number;
   now?: Date;
-}): Promise<LocalModelsState> {
+}): Promise<LocalModelsState> => {
   const runner = options?.runner ?? defaultModelCommandRunner;
   const timeoutMs = options?.timeoutMs ?? DEFAULT_SCAN_TIMEOUT_MS;
   const scannedAt = (options?.now ?? new Date()).toISOString();
@@ -225,21 +225,21 @@ export async function scanLocalModels(options?: {
   const matchedCommands: string[] = [];
   const nonEnoentErrors: string[] = [];
 
-  for (const { probe, result } of results) {
+  results.forEach(({ probe, result }) => {
     const commandLabel = [probe.cmd, ...probe.args].join(' ');
     if (result.exitCode === 0) {
       const models = probe.parse(result.stdout);
       matchedSources.push(probe.source);
       matchedCommands.push(commandLabel);
-      for (const model of models) {
-        if (seenIds.has(model.id)) continue;
+      models.forEach((model) => {
+        if (seenIds.has(model.id)) return;
         seenIds.add(model.id);
         combined.push(model);
-      }
+      });
     } else if (result.errorCode !== 'ENOENT') {
       nonEnoentErrors.push(formatProbeError(probe, result));
     }
-  }
+  });
 
   if (matchedSources.length > 0) {
     return {
@@ -257,4 +257,4 @@ export async function scanLocalModels(options?: {
       nonEnoentErrors[0] ??
       'No supported local LLM CLI found on this machine (checked agy, ollama, llm, opencode).',
   };
-}
+};

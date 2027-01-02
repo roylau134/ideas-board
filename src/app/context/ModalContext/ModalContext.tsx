@@ -30,7 +30,7 @@ export interface ModalContextValue {
 
 const ModalContext = createContext<ModalContextValue | null>(null);
 
-export function ModalProvider({ children }: { children: ReactNode }) {
+export const ModalProvider = ({ children }: { children: ReactNode }) => {
   const { state } = useBoard();
   const [selectedCardRef, setSelectedCardRef] = useState<string | null>(() =>
     typeof window !== 'undefined'
@@ -108,12 +108,12 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   return (
     <ModalContext.Provider value={value}>{children}</ModalContext.Provider>
   );
-}
+};
 
-export function useModals(): ModalContextValue {
+export const useModals = (): ModalContextValue => {
   const ctx = useContext(ModalContext);
   if (!ctx) {
     throw new Error('useModals must be used within a ModalProvider');
   }
   return ctx;
-}
+};

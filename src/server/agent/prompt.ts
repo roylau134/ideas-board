@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import type { AgentTaskMode, Card, RunMode } from '../../shared/types.js';
 import { extractPrUrl } from '../pr-sync/parsers/parsers.js';
 
-export function resolveAgentTaskMode(
+export const resolveAgentTaskMode = (
   card: Pick<Card, 'column' | 'agentProgress' | 'plan'>,
   explicitMode?: AgentTaskMode,
   runMode: RunMode = 'run',
   requirePlanApproval = false,
-): AgentTaskMode {
+): AgentTaskMode => {
   if (explicitMode) return explicitMode;
   if (card.column === 'request_ai_update') return 'update';
   if (runMode === 'continue' && card.agentProgress?.mode) {
@@ -24,12 +24,12 @@ export function resolveAgentTaskMode(
     return 'plan';
   }
   return 'implement';
-}
+};
 
-export function getStartActionLabel(
+export const getStartActionLabel = (
   mode: AgentTaskMode,
   runMode: RunMode = 'run',
-): string {
+): string => {
   if (runMode === 'continue') {
     switch (mode) {
       case 'plan':
@@ -56,9 +56,12 @@ export function getStartActionLabel(
     case 'implement':
       return 'Starting task';
   }
-}
+};
 
-function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
+const getInstruction = (
+  mode: AgentTaskMode,
+  runMode: RunMode = 'run',
+): string => {
   if (runMode === 'continue') {
     switch (mode) {
       case 'plan':
@@ -85,7 +88,7 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
     case 'implement':
       return 'Instruction: Implement this task on a branch (keeping any follow-up edits or fixes as new commits; never amend, rebase, or force-push), prepare/open a PR (e.g. with `gh pr create --title ... --body ...`), output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR is ready for review.';
   }
-}
+};
 
 const GIT_HISTORY_GUIDANCE = [
   'Git History Policy (strict):',
@@ -107,12 +110,12 @@ export interface BuildPromptOptions {
   requirePlanApproval?: boolean;
 }
 
-export function buildPrompt(
+export const buildPrompt = (
   card: Card,
   repoPrompt: string,
   explicitMode?: AgentTaskMode,
   runModeOrOptions: RunMode | BuildPromptOptions = 'run',
-): string {
+): string => {
   const runMode: RunMode =
     typeof runModeOrOptions === 'string'
       ? runModeOrOptions
@@ -176,20 +179,20 @@ export function buildPrompt(
   ]
     .filter(Boolean)
     .join('\n\n');
-}
+};
 
-export function validateAgentRepoPath(repoPath: string): string | null {
+export const validateAgentRepoPath = (repoPath: string): string | null => {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) {
     return `Cannot run agent: invalid or missing local repo path "${trimmed || '(empty)'}".`;
   }
   return null;
-}
+};
 
-export function validateAgentCommand(agentCommand: string): string | null {
+export const validateAgentCommand = (agentCommand: string): string | null => {
   const trimmed = agentCommand.trim();
   if (!trimmed) {
     return 'Cannot run agent: local agent CLI command is empty. Configure it in Repo Settings.';
   }
   return null;
-}
+};

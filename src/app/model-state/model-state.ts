@@ -12,10 +12,10 @@ export interface ModelScanStatusDisplay {
   text: string;
 }
 
-export function buildModelSelectOptions(
+export const buildModelSelectOptions = (
   localModels: LocalModelsState | undefined,
   selectedModel: string | undefined,
-): ModelSelectOption[] {
+): ModelSelectOption[] => {
   const models = localModels?.models ?? [];
   const options: ModelSelectOption[] = models.map((model) => ({
     id: model.id,
@@ -33,13 +33,13 @@ export function buildModelSelectOptions(
   }
 
   return options;
-}
+};
 
-export function formatModelScanStatus(
+export const formatModelScanStatus = (
   localModels: LocalModelsState | undefined,
   scanning: boolean,
   overrideError?: string | null,
-): ModelScanStatusDisplay {
+): ModelScanStatusDisplay => {
   if (scanning) {
     return {
       tone: 'scanning',
@@ -82,4 +82,4 @@ export function formatModelScanStatus(
     tone: 'success',
     text: `Found ${count} local model${count === 1 ? '' : 's'}${via}.`,
   };
-}
+};

@@ -34,24 +34,24 @@ export interface ParsedProgressEvent {
   isStructured: boolean;
 }
 
-export function stripAnsi(text: string): string {
+export const stripAnsi = (text: string): string => {
   return text.replace(ANSI_OSC_RE, '').replace(ANSI_CSI_RE, '');
-}
+};
 
-export function truncateSingleLine(text: string, maxLen: number): string {
+export const truncateSingleLine = (text: string, maxLen: number): string => {
   const collapsed = text.replace(/\s+/g, ' ').trim();
   if (collapsed.length <= maxLen) return collapsed;
   return `${collapsed.slice(0, Math.max(0, maxLen - 1))}…`;
-}
+};
 
-export function formatClock(date: Date): string {
+export const formatClock = (date: Date): string => {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
   const ss = String(date.getSeconds()).padStart(2, '0');
   return `${hh}:${mm}:${ss}`;
-}
+};
 
-export function summarizeToolTarget(params: unknown): string {
+export const summarizeToolTarget = (params: unknown): string => {
   if (typeof params === 'string') {
     return truncateSingleLine(params, 80);
   }
@@ -60,18 +60,20 @@ export function summarizeToolTarget(params: unknown): string {
   }
 
   const record = params as Record<string, unknown>;
-  for (const key of PREFERRED_PARAM_KEYS) {
+  const preferredKey = PREFERRED_PARAM_KEYS.find((key) => {
     const val = record[key];
-    if (typeof val === 'string' && val.trim()) {
-      return truncateSingleLine(val, 80);
-    }
+    return typeof val === 'string' && val.trim().length > 0;
+  });
+  if (preferredKey) {
+    return truncateSingleLine(record[preferredKey] as string, 80);
   }
 
-  for (const val of Object.values(record)) {
-    if (typeof val === 'string' && val.trim()) {
-      return truncateSingleLine(val, 80);
-    }
+  const fallbackVal = Object.values(record).find(
+    (val): val is string => typeof val === 'string' && val.trim().length > 0,
+  );
+  if (fallbackVal) {
+    return truncateSingleLine(fallbackVal, 80);
   }
 
   return '';
-}
+};

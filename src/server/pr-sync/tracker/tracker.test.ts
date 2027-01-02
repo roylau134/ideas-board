@@ -16,10 +16,10 @@ const { createSyncScheduler, SyncStateTracker } = await import('./tracker.js');
 
 const createdCardIds: string[] = [];
 
-function createTestCard(overrides?: {
+const createTestCard = (overrides?: {
   column?: Card['column'];
   prUrl?: string;
-}) {
+}) => {
   const card = store.createCard({
     title: 'PR tracker test card',
     description: 'desc',
@@ -30,13 +30,13 @@ function createTestCard(overrides?: {
   }
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
-}
+};
 
 describe('SyncStateTracker and createSyncScheduler', () => {
   beforeEach(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       store.deleteCard(id);
-    }
+    });
   });
 
   it('defaults SyncStateTracker intervalMs to 30 seconds', () => {

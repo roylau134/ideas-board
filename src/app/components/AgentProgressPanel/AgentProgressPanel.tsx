@@ -27,12 +27,12 @@ interface AgentProgressPanelProps {
   stepsRef: RefObject<HTMLDivElement | null>;
 }
 
-export function AgentProgressPanel({
+export const AgentProgressPanel = ({
   agentStatus,
   progress,
   summary,
   stepsRef,
-}: AgentProgressPanelProps) {
+}: AgentProgressPanelProps) => {
   const [showPromptModal, setShowPromptModal] = useState(false);
   const hasInitialPrompt = Boolean(progress.initialPrompt?.trim());
   const progressTitle =
@@ -247,4 +247,4 @@ export function AgentProgressPanel({
       )}
     </Box>
   );
-}
+};

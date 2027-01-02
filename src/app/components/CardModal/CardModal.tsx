@@ -41,7 +41,7 @@ import * as modalStyles from '../../styles/modal.css';
 import * as cardStyles from '../BoardCard/BoardCard.css';
 import * as detailStyles from './CardModal.css';
 
-export function CardModal({ card }: { card: Card }) {
+export const CardModal = ({ card }: { card: Card }) => {
   const {
     repos,
     defaultRepoId,
@@ -336,4 +336,4 @@ export function CardModal({ card }: { card: Card }) {
       </Box>
     </Box>
   );
-}
+};

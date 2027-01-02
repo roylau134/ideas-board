@@ -22,7 +22,7 @@ import { useBoardWebSocket } from './useBoardWebSocket';
 
 const MIN_REFRESH_PULSE_MS = 350;
 
-export function useBoardSync() {
+export const useBoardSync = () => {
   const [state, setState] = useState<BoardState>({
     config: {
       repoPath: '',
@@ -355,4 +355,4 @@ export function useBoardSync() {
     stopAgent,
     resolveConflictFromCard,
   };
-}
+};

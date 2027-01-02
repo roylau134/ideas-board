@@ -8,10 +8,10 @@ interface CardStatusColumnFieldProps {
   onChangeColumn: (column: ColumnId) => void;
 }
 
-export function CardStatusColumnField({
+export const CardStatusColumnField = ({
   column,
   onChangeColumn,
-}: CardStatusColumnFieldProps) {
+}: CardStatusColumnFieldProps) => {
   return (
     <Box className="field">
       <Box component="label">Status Column</Box>
@@ -56,4 +56,4 @@ export function CardStatusColumnField({
       )}
     </Box>
   );
-}
+};

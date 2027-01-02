@@ -13,10 +13,10 @@ import {
 
 describe('LocalModelsContext', () => {
   it('throws when useLocalModelsContext is called outside LocalModelsProvider', () => {
-    function Consumer() {
+    const Consumer = () => {
       useLocalModelsContext();
       return null;
-    }
+    };
 
     assert.throws(
       () => renderToStaticMarkup(<Consumer />),
@@ -39,14 +39,14 @@ describe('LocalModelsContext', () => {
   it('provides initial local models state and actions within BoardProvider', () => {
     let captured: LocalModelsContextValue | null = null;
 
-    function Consumer() {
+    const Consumer = () => {
       captured = useLocalModelsContext();
       return (
         <>
           {`${captured.scanningModels}:${captured.updatingModel}:${String(captured.modelActionError)}`}
         </>
       );
-    }
+    };
 
     const html = renderToStaticMarkup(
       <BoardProvider>

@@ -24,7 +24,7 @@ export interface ReadableLogEntry {
 const TIMESTAMP_PREFIX_RE = /^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/;
 const SERVER_PREFIX_RE = /^\[Server\]\s*(.*)$/i;
 
-function isLegacyServerLogBody(body: string): boolean {
+const isLegacyServerLogBody = (body: string): boolean => {
   if (
     body.startsWith('🤖 ') ||
     body.startsWith('▶️ ') ||
@@ -53,7 +53,7 @@ function isLegacyServerLogBody(body: string): boolean {
     return true;
   }
   return false;
-}
+};
 
 const TOOL_ACTION_LABELS: Record<
   string,
@@ -87,7 +87,7 @@ const TOOL_ACTION_LABELS: Record<
   update_steps: { present: 'Updating plan', past: 'Updated plan', icon: '📋' },
 };
 
-function humanizeToken(raw: string): string {
+const humanizeToken = (raw: string): string => {
   const spaced = raw
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
@@ -95,9 +95,9 @@ function humanizeToken(raw: string): string {
     .trim();
   if (!spaced) return '';
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
-}
+};
 
-function shortenPathTarget(target: string): string {
+const shortenPathTarget = (target: string): string => {
   const trimmed = target.trim();
   if (
     !trimmed.includes('/') ||
@@ -109,9 +109,9 @@ function shortenPathTarget(target: string): string {
   const parts = trimmed.split('/').filter(Boolean);
   if (parts.length <= 2) return trimmed;
   return parts.slice(-2).join('/');
-}
+};
 
-function formatToolUseBody(body: string): { icon: string; text: string } {
+const formatToolUseBody = (body: string): { icon: string; text: string } => {
   const colonIdx = body.indexOf(':');
   const rawName = (colonIdx >= 0 ? body.slice(0, colonIdx) : body).trim();
   const rawTarget = colonIdx >= 0 ? body.slice(colonIdx + 1).trim() : '';
@@ -131,12 +131,12 @@ function formatToolUseBody(body: string): { icon: string; text: string } {
     icon: '🔧',
     text: target ? `${friendlyName}: ${target}` : friendlyName,
   };
-}
+};
 
-function formatToolResultBody(
+const formatToolResultBody = (
   body: string,
   isError: boolean,
-): { icon: string; text: string } {
+): { icon: string; text: string } => {
   const match = body.match(/^([^\s(]+)\s*\(([^)]+)\)$/);
   if (match) {
     const rawName = match[1];
@@ -161,9 +161,9 @@ function formatToolResultBody(
   }
 
   return { icon: isError ? '⚠️' : '✓', text: body };
-}
+};
 
-function formatBulletBody(body: string): { icon: string; text: string } {
+const formatBulletBody = (body: string): { icon: string; text: string } => {
   const normalized = body.trim();
   if (/^step_update$/i.test(normalized)) {
     return { icon: '📋', text: 'Updated progress' };
@@ -186,11 +186,11 @@ function formatBulletBody(body: string): { icon: string; text: string } {
   }
 
   return { icon: '•', text: normalized };
-}
+};
 
-export function formatReadableLogLine(
+export const formatReadableLogLine = (
   rawLine: string,
-): ReadableLogEntry | null {
+): ReadableLogEntry | null => {
   const trimmed = rawLine.trim();
   if (!trimmed) return null;
 
@@ -341,9 +341,9 @@ export function formatReadableLogLine(
     kind: 'text',
     source,
   };
-}
+};
 
-export function formatReadableActivity(activity: string): string {
+export const formatReadableActivity = (activity: string): string => {
   const trimmed = activity.trim();
   if (!trimmed) return '';
   if (/^step_update$/i.test(trimmed)) return 'Updating progress...';
@@ -354,13 +354,13 @@ export function formatReadableActivity(activity: string): string {
     return humanizeToken(trimmed);
   }
   return trimmed;
-}
+};
 
-export function collapseConsecutiveLogEntries(
+export const collapseConsecutiveLogEntries = (
   entries: ReadableLogEntry[],
-): ReadableLogEntry[] {
+): ReadableLogEntry[] => {
   const collapsed: ReadableLogEntry[] = [];
-  for (const entry of entries) {
+  entries.forEach((entry) => {
     const prev = collapsed[collapsed.length - 1];
     if (
       prev &&
@@ -376,15 +376,15 @@ export function collapseConsecutiveLogEntries(
     } else {
       collapsed.push({ ...entry });
     }
-  }
+  });
   return collapsed;
-}
+};
 
-export function parseReadableLogBlock(text: string): ReadableLogEntry[] {
+export const parseReadableLogBlock = (text: string): ReadableLogEntry[] => {
   const entries: ReadableLogEntry[] = [];
-  for (const line of text.split('\n')) {
+  text.split('\n').forEach((line) => {
     const parsed = formatReadableLogLine(line);
     if (parsed) entries.push(parsed);
-  }
+  });
   return collapseConsecutiveLogEntries(entries);
-}
+};

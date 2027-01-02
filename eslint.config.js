@@ -7,6 +7,28 @@ import tseslint from 'typescript-eslint';
 
 import { braidPlugin } from './eslint-rules/no-native-html-elements.js';
 
+const arrowFunctionRules = {
+  'func-style': ['error', 'expression', { allowArrowFunctions: true }],
+  'prefer-arrow-callback': [
+    'error',
+    { allowNamedFunctions: false, allowUnboundThis: true },
+  ],
+  'no-restricted-syntax': [
+    'error',
+    {
+      selector: 'FunctionDeclaration',
+      message:
+        'Use an arrow function (`const name = (...) => { ... }`) instead of a function declaration.',
+    },
+    {
+      selector:
+        'FunctionExpression:not(MethodDefinition > FunctionExpression):not(Property[method=true] > FunctionExpression)',
+      message:
+        'Use an arrow function (`(...) => { ... }`) instead of a function expression.',
+    },
+  ],
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -32,6 +54,7 @@ export default tseslint.config(
       'import-x': importX,
     },
     rules: {
+      ...arrowFunctionRules,
       'import-x/order': [
         'error',
         {
@@ -80,6 +103,20 @@ export default tseslint.config(
     },
     rules: {
       'braid/no-native-html-elements': 'error',
+    },
+  },
+  {
+    extends: [js.configs.recommended],
+    files: ['src/**/*.mjs', 'scripts/**/*.mjs', 'ideas-board.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      ...arrowFunctionRules,
     },
   },
 );

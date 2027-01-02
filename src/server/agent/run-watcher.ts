@@ -26,14 +26,14 @@ const RUN_POLL_INTERVAL_MS = 35;
 const RUN_LIVENESS_CHECK_INTERVAL_MS = 400;
 export const RUN_STARTUP_GRACE_MS = 5000;
 
-function resolveHeartbeatIntervalMs(explicit?: number): number {
+const resolveHeartbeatIntervalMs = (explicit?: number): number => {
   if (explicit !== undefined) return explicit;
   if (process.env.IDEAS_BOARD_HEARTBEAT_MS !== undefined) {
     const parsed = Number(process.env.IDEAS_BOARD_HEARTBEAT_MS);
     if (Number.isFinite(parsed) && parsed >= 0) return parsed;
   }
   return DEFAULT_HEARTBEAT_INTERVAL_MS;
-}
+};
 
 export interface AttachToRunParams {
   spec: AgentRunSpec;
@@ -45,9 +45,9 @@ export interface AttachToRunParams {
   heartbeatIntervalMs?: number;
 }
 
-export function attachToRun(
+export const attachToRun = (
   params: AttachToRunParams,
-): 'running' | 'finalized' {
+): 'running' | 'finalized' => {
   const { spec, runDir, tracker, isReattach } = params;
   const { cardId } = spec;
   const startedAtMs = Date.parse(spec.startedAt) || Date.now();
@@ -183,11 +183,11 @@ export function attachToRun(
     outputOffset += lastNewline + 1;
 
     let anyUpdated = false;
-    for (const line of completeText.split('\n')) {
-      if (!line.trim()) continue;
+    completeText.split('\n').forEach((line) => {
+      if (!line.trim()) return;
       try {
         const rec = JSON.parse(line) as { s?: string; t?: number; d?: string };
-        if (typeof rec.d !== 'string') continue;
+        if (typeof rec.d !== 'string') return;
         const source: 'stdout' | 'stderr' = rec.s === 'e' ? 'stderr' : 'stdout';
         const chunk = Buffer.from(rec.d, 'base64');
         const ts = typeof rec.t === 'number' ? new Date(rec.t) : new Date();
@@ -196,7 +196,7 @@ export function attachToRun(
       } catch {
         // Ignore malformed record line.
       }
-    }
+    });
 
     if (!anyUpdated) return false;
 
@@ -396,4 +396,4 @@ export function attachToRun(
   }
 
   return 'running';
-}
+};

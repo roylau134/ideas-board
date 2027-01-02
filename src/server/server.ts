@@ -23,12 +23,12 @@ import { store } from './store.js';
 const PORT = Number(process.env.PORT ?? 4173);
 const DIST_DIR = path.join(process.cwd(), 'dist');
 
-function getBoardStatePayload() {
+const getBoardStatePayload = () => {
   return {
     ...store.getState(),
     syncStatus: syncTracker.getStatus(store),
   };
-}
+};
 
 const syncOptions = {
   store,
@@ -92,25 +92,25 @@ const syncScheduler = createSyncScheduler({
 server.on('close', () => syncScheduler.stop());
 
 let shuttingDown = false;
-function handleGracefulShutdown() {
+const handleGracefulShutdown = () => {
   if (shuttingDown) return;
   shuttingDown = true;
   syncScheduler.stop();
   detachAllActiveAgents();
-  for (const client of wss.clients) {
+  wss.clients.forEach((client) => {
     try {
       client.terminate();
     } catch {
       // ignore
     }
-  }
+  });
   wss.close();
   server.close(() => {
     process.exit(0);
   });
   server.closeAllConnections?.();
   setTimeout(() => process.exit(0), 500).unref();
-}
+};
 
 process.on('SIGTERM', handleGracefulShutdown);
 process.on('SIGINT', handleGracefulShutdown);

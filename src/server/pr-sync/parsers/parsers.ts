@@ -22,16 +22,16 @@ const GITHUB_SSH_REMOTE_RE =
   /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
 const OWNER_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
-export function matchesOwnerRepo(
+export const matchesOwnerRepo = (
   pr: ParsedGithubPr,
   expectedOwnerRepo?: string | null,
-): boolean {
+): boolean => {
   const trimmed = expectedOwnerRepo?.trim();
   if (!trimmed || !OWNER_REPO_RE.test(trimmed)) return true;
   return `${pr.owner}/${pr.repo}`.toLowerCase() === trimmed.toLowerCase();
-}
+};
 
-export function parseGithubPrUrl(rawUrl: string): ParsedGithubPr | null {
+export const parseGithubPrUrl = (rawUrl: string): ParsedGithubPr | null => {
   const match = rawUrl.match(GITHUB_PR_URL_RE);
   if (!match) return null;
   const [, owner, repo, numStr] = match;
@@ -43,25 +43,24 @@ export function parseGithubPrUrl(rawUrl: string): ParsedGithubPr | null {
     number,
     canonicalUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
   };
-}
+};
 
-export function extractExplicitPrUrl(text: string): string | undefined {
+export const extractExplicitPrUrl = (text: string): string | undefined => {
   const matches = Array.from(text.matchAll(EXPLICIT_PR_URL_RE));
-  for (let i = matches.length - 1; i >= 0; i--) {
-    const parsed = parseGithubPrUrl(matches[i][1]);
-    if (parsed) return parsed.canonicalUrl;
-  }
-  return undefined;
-}
+  return [...matches]
+    .reverse()
+    .map((m) => parseGithubPrUrl(m[1]))
+    .find((parsed): parsed is ParsedGithubPr => parsed !== null)?.canonicalUrl;
+};
 
-export function extractAnyGithubPrUrl(text: string): string | undefined {
+export const extractAnyGithubPrUrl = (text: string): string | undefined => {
   const explicit = extractExplicitPrUrl(text);
   if (explicit) return explicit;
   const parsed = parseGithubPrUrl(text);
   return parsed?.canonicalUrl;
-}
+};
 
-export function parseGithubRemoteUrl(remoteUrl: string): string | null {
+export const parseGithubRemoteUrl = (remoteUrl: string): string | null => {
   const trimmed = remoteUrl.trim();
   if (!trimmed) return null;
   const httpsMatch = trimmed.match(GITHUB_HTTPS_REMOTE_RE);
@@ -69,13 +68,13 @@ export function parseGithubRemoteUrl(remoteUrl: string): string | null {
   const sshMatch = trimmed.match(GITHUB_SSH_REMOTE_RE);
   if (sshMatch) return `${sshMatch[1]}/${sshMatch[2]}`;
   return null;
-}
+};
 
-export function extractMergedPrNumbersFromGitLog(
+export const extractMergedPrNumbersFromGitLog = (
   logOutput: string,
-): Set<number> {
+): Set<number> => {
   const merged = new Set<number>();
-  for (const line of logOutput.split(/\r?\n/)) {
+  logOutput.split(/\r?\n/).forEach((line) => {
     const squashMatch = line.match(/\(#(\d+)\)\s*$/);
     if (squashMatch) {
       const num = Number(squashMatch[1]);
@@ -86,23 +85,19 @@ export function extractMergedPrNumbersFromGitLog(
       const num = Number(mergeMatch[1]);
       if (Number.isInteger(num) && num > 0) merged.add(num);
     }
-  }
+  });
   return merged;
-}
+};
 
-export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
+export const extractBranchNames = (card: Pick<Card, 'comments'>): string[] => {
   const seen = new Set<string>();
   const branches: string[] = [];
 
-  for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author === 'user') continue;
-    const matches = Array.from(
-      card.comments[i].text.matchAll(BRANCH_MENTION_RE),
-    );
-    for (let j = matches.length - 1; j >= 0; j--) {
-      const raw = (matches[j][1] ?? matches[j][2] ?? '')
-        .trim()
-        .replace(/[.,:;!?]+$/, '');
+  [...card.comments].reverse().forEach((comment) => {
+    if (comment.author === 'user') return;
+    const matches = Array.from(comment.text.matchAll(BRANCH_MENTION_RE));
+    [...matches].reverse().forEach((match) => {
+      const raw = (match[1] ?? match[2] ?? '').trim().replace(/[.,:;!?]+$/, '');
       if (
         !raw ||
         raw.length < 3 ||
@@ -112,31 +107,29 @@ export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
         raw === 'origin/master' ||
         !raw.includes('/')
       ) {
-        continue;
+        return;
       }
       if (!seen.has(raw)) {
         seen.add(raw);
         branches.push(raw);
       }
-    }
-  }
+    });
+  });
 
   return branches;
-}
+};
 
-export function extractAllGithubPrUrls(text: string): string[] {
-  const urls: string[] = [];
-  for (const match of text.matchAll(GITHUB_PR_URL_GLOBAL_RE)) {
-    const parsed = parseGithubPrUrl(match[0]);
-    if (parsed) urls.push(parsed.canonicalUrl);
-  }
-  return urls;
-}
+export const extractAllGithubPrUrls = (text: string): string[] => {
+  return Array.from(text.matchAll(GITHUB_PR_URL_GLOBAL_RE))
+    .map((match) => parseGithubPrUrl(match[0]))
+    .filter((parsed): parsed is ParsedGithubPr => parsed !== null)
+    .map((parsed) => parsed.canonicalUrl);
+};
 
-export function extractReferencePrs(
+export const extractReferencePrs = (
   card: Pick<Card, 'description' | 'comments'>,
   defaultRepo?: string | null,
-): Set<string> {
+): Set<string> => {
   const refs = new Set<string>();
   const validDefaultRepo =
     defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)
@@ -145,32 +138,32 @@ export function extractReferencePrs(
 
   const collectFromText = (text: string) => {
     if (!text) return;
-    for (const url of extractAllGithubPrUrls(text)) {
+    extractAllGithubPrUrls(text).forEach((url) => {
       refs.add(url);
-    }
+    });
     if (validDefaultRepo) {
-      for (const match of text.matchAll(SHORTHAND_PR_NUMBER_RE)) {
+      Array.from(text.matchAll(SHORTHAND_PR_NUMBER_RE)).forEach((match) => {
         const num = Number(match[1]);
         if (Number.isInteger(num) && num > 0) {
           refs.add(`https://github.com/${validDefaultRepo}/pull/${num}`);
         }
-      }
+      });
     }
   };
 
   collectFromText(card.description);
-  for (const comment of card.comments) {
-    if (comment.author !== 'user') continue;
+  card.comments.forEach((comment) => {
+    if (comment.author !== 'user') return;
     collectFromText(comment.text);
-  }
+  });
 
   return refs;
-}
+};
 
-export function extractPrUrl(
+export const extractPrUrl = (
   card: Card,
   defaultRepo?: string | null,
-): string | undefined {
+): string | undefined => {
   const trimmedDefaultRepo = defaultRepo?.trim();
   const validDefaultRepo =
     trimmedDefaultRepo && OWNER_REPO_RE.test(trimmedDefaultRepo)
@@ -184,17 +177,18 @@ export function extractPrUrl(
     }
   }
 
-  for (let i = card.comments.length - 1; i >= 0; i--) {
-    const explicitMatches = Array.from(
-      card.comments[i].text.matchAll(EXPLICIT_PR_URL_RE),
-    );
-    for (let j = explicitMatches.length - 1; j >= 0; j--) {
-      const parsed = parseGithubPrUrl(explicitMatches[j][1]);
-      if (parsed && matchesOwnerRepo(parsed, validDefaultRepo)) {
-        return parsed.canonicalUrl;
-      }
-    }
-  }
+  const reversedComments = [...card.comments].reverse();
+
+  const explicitUrl = reversedComments
+    .flatMap((comment) =>
+      [...Array.from(comment.text.matchAll(EXPLICIT_PR_URL_RE))].reverse(),
+    )
+    .map((m) => parseGithubPrUrl(m[1]))
+    .find(
+      (parsed): parsed is ParsedGithubPr =>
+        parsed !== null && matchesOwnerRepo(parsed, validDefaultRepo),
+    )?.canonicalUrl;
+  if (explicitUrl) return explicitUrl;
 
   const ignoredRefs = new Set(
     Array.from(extractReferencePrs(card, validDefaultRepo), (url) =>
@@ -202,59 +196,56 @@ export function extractPrUrl(
     ),
   );
 
-  for (let i = card.comments.length - 1; i >= 0; i--) {
-    if (card.comments[i].author === 'user') continue;
-    const urls = extractAllGithubPrUrls(card.comments[i].text);
-    for (let j = urls.length - 1; j >= 0; j--) {
-      const parsed = parseGithubPrUrl(urls[j]);
-      if (
-        parsed &&
+  const nonUserComments = reversedComments.filter(
+    (comment) => comment.author !== 'user',
+  );
+
+  const bareUrl = nonUserComments
+    .flatMap((comment) => [...extractAllGithubPrUrls(comment.text)].reverse())
+    .find((url) => {
+      const parsed = parseGithubPrUrl(url);
+      return (
+        parsed !== null &&
         matchesOwnerRepo(parsed, validDefaultRepo) &&
-        !ignoredRefs.has(urls[j].toLowerCase())
-      ) {
-        return urls[j];
-      }
-    }
-  }
+        !ignoredRefs.has(url.toLowerCase())
+      );
+    });
+  if (bareUrl) return bareUrl;
 
   if (validDefaultRepo) {
-    for (let i = card.comments.length - 1; i >= 0; i--) {
-      if (card.comments[i].author === 'user') continue;
-      const textWithoutFullUrls = card.comments[i].text.replace(
-        GITHUB_PR_URL_GLOBAL_RE,
-        ' ',
-      );
-      const matches = Array.from(
-        textWithoutFullUrls.matchAll(SHORTHAND_PR_NUMBER_RE),
-      );
-      for (let j = matches.length - 1; j >= 0; j--) {
-        const num = Number(matches[j][1]);
-        if (Number.isInteger(num) && num > 0) {
-          const candidate = `https://github.com/${validDefaultRepo}/pull/${num}`;
-          if (!ignoredRefs.has(candidate.toLowerCase())) {
-            return candidate;
-          }
-        }
-      }
-    }
+    const shorthandUrl = nonUserComments
+      .flatMap((comment) => {
+        const textWithoutFullUrls = comment.text.replace(
+          GITHUB_PR_URL_GLOBAL_RE,
+          ' ',
+        );
+        return [
+          ...Array.from(textWithoutFullUrls.matchAll(SHORTHAND_PR_NUMBER_RE)),
+        ].reverse();
+      })
+      .map((match) => Number(match[1]))
+      .filter((num) => Number.isInteger(num) && num > 0)
+      .map((num) => `https://github.com/${validDefaultRepo}/pull/${num}`)
+      .find((candidate) => !ignoredRefs.has(candidate.toLowerCase()));
+    if (shorthandUrl) return shorthandUrl;
   }
 
   return undefined;
-}
+};
 
-export function countPrTracking(
+export const countPrTracking = (
   cards: Card[],
   defaultRepo?: string | null | ((card: Card) => string | null | undefined),
 ): {
   trackedPrCards: number;
   untrackedPrReviewCards: number;
-} {
+} => {
   let trackedPrCards = 0;
   let untrackedPrReviewCards = 0;
 
-  for (const card of cards) {
+  cards.forEach((card) => {
     if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column))
-      continue;
+      return;
     const expectedRepo =
       typeof defaultRepo === 'function' ? defaultRepo(card) : defaultRepo;
     const url = extractPrUrl(card, expectedRepo);
@@ -263,12 +254,12 @@ export function countPrTracking(
     } else if (card.column === 'pr_review') {
       untrackedPrReviewCards += 1;
     }
-  }
+  });
 
   return { trackedPrCards, untrackedPrReviewCards };
-}
+};
 
-function normalizePrState(raw: Record<string, unknown>): PrLifecycleState {
+const normalizePrState = (raw: Record<string, unknown>): PrLifecycleState => {
   const state = typeof raw.state === 'string' ? raw.state.toUpperCase() : '';
   if (
     state === 'MERGED' ||
@@ -283,12 +274,12 @@ function normalizePrState(raw: Record<string, unknown>): PrLifecycleState {
     return 'draft';
   }
   return 'open';
-}
+};
 
-function normalizeMergeable(
+const normalizeMergeable = (
   raw: unknown,
   rawMergeStateStatus?: unknown,
-): PrMergeability | undefined {
+): PrMergeability | undefined => {
   const mergeState =
     typeof rawMergeStateStatus === 'string'
       ? rawMergeStateStatus.toUpperCase()
@@ -301,18 +292,20 @@ function normalizeMergeable(
   if (upper === 'CONFLICTING') return 'conflicting';
   if (upper === 'UNKNOWN') return 'unknown';
   return undefined;
-}
+};
 
-function normalizeReviewDecision(raw: unknown): PrReviewDecision | undefined {
+const normalizeReviewDecision = (
+  raw: unknown,
+): PrReviewDecision | undefined => {
   if (typeof raw !== 'string' || !raw.trim()) return undefined;
   const upper = raw.toUpperCase();
   if (upper === 'APPROVED') return 'approved';
   if (upper === 'CHANGES_REQUESTED') return 'changes_requested';
   if (upper === 'REVIEW_REQUIRED') return 'review_required';
   return 'none';
-}
+};
 
-export function parseRemotePrItem(item: unknown): RemotePrInfo | null {
+export const parseRemotePrItem = (item: unknown): RemotePrInfo | null => {
   if (!item || typeof item !== 'object') return null;
   const rec = item as Record<string, unknown>;
   if (
@@ -331,4 +324,4 @@ export function parseRemotePrItem(item: unknown): RemotePrInfo | null {
     mergeable: normalizeMergeable(rec.mergeable, rec.mergeStateStatus),
     reviewDecision: normalizeReviewDecision(rec.reviewDecision),
   };
-}
+};

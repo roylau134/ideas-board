@@ -16,12 +16,12 @@ interface UseCardModalActionsParams {
   onClose: () => void;
 }
 
-export function useCardModalActions({
+export const useCardModalActions = ({
   card,
   onCardUpdated,
   onSyncStatusUpdated,
   onClose,
-}: UseCardModalActionsParams) {
+}: UseCardModalActionsParams) => {
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [prevPrUrl, setPrevPrUrl] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
@@ -62,16 +62,16 @@ export function useCardModalActions({
     stoppingAgent &&
     (card.agentStatus === 'running' || card.agentStatus === 'queued');
 
-  async function updateField(patch: Partial<Card>) {
+  const updateField = async (patch: Partial<Card>) => {
     const res = await fetch(`/api/cards/${card.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
     if (res.ok) onCardUpdated((await res.json()) as Card);
-  }
+  };
 
-  async function savePrUrl(e: FormEvent) {
+  const savePrUrl = async (e: FormEvent) => {
     e.preventDefault();
     setSavingPrUrl(true);
     setPrSyncFeedback(null);
@@ -80,9 +80,9 @@ export function useCardModalActions({
     } finally {
       setSavingPrUrl(false);
     }
-  }
+  };
 
-  async function checkPrStatusNow() {
+  const checkPrStatusNow = async () => {
     setActionError(null);
     setPrSyncFeedback(null);
     setCheckingPrStatus(true);
@@ -113,13 +113,13 @@ export function useCardModalActions({
     } finally {
       setCheckingPrStatus(false);
     }
-  }
+  };
 
-  async function runAgentTrigger(
+  const runAgentTrigger = async (
     action: () => Promise<{ ok: boolean; error?: string; card?: Card }>,
     setBusy: (busy: boolean) => void,
     fallbackError: string,
-  ) {
+  ) => {
     setActionError(null);
     setResolveTriggeredInSession(false);
     setBusy(true);
@@ -132,9 +132,9 @@ export function useCardModalActions({
     } finally {
       setBusy(false);
     }
-  }
+  };
 
-  async function stopNow() {
+  const stopNow = async () => {
     setActionError(null);
     setStoppingAgent(true);
     try {
@@ -148,9 +148,9 @@ export function useCardModalActions({
       setActionError('Failed to stop agent.');
       setStoppingAgent(false);
     }
-  }
+  };
 
-  async function resolveConflict() {
+  const resolveConflict = async () => {
     setActionError(null);
     setResolving(true);
     setResolveTriggeredInSession(true);
@@ -175,12 +175,12 @@ export function useCardModalActions({
     } finally {
       setResolving(false);
     }
-  }
+  };
 
-  async function deleteCard() {
+  const deleteCard = async () => {
     await fetch(`/api/cards/${card.id}`, { method: 'DELETE' });
     onClose();
-  }
+  };
 
   return {
     prUrlDraft,
@@ -207,4 +207,4 @@ export function useCardModalActions({
     resolveConflict,
     deleteCard,
   };
-}
+};

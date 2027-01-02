@@ -13,16 +13,16 @@ interface CardKeyBadgeProps {
   showCopyLink?: boolean;
 }
 
-export function CardKeyBadge({
+export const CardKeyBadge = ({
   card,
   showCopyLink = false,
-}: CardKeyBadgeProps) {
+}: CardKeyBadgeProps) => {
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
   const copied = copiedCardId === card.id;
 
   if (!card.key) return null;
 
-  async function handleCopyLink(e: React.MouseEvent) {
+  const handleCopyLink = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const url = buildCardShareUrl(card, window.location.origin);
     try {
@@ -40,7 +40,7 @@ export function CardKeyBadge({
       setCopiedCardId(card.id);
       window.setTimeout(() => setCopiedCardId(null), 2000);
     }
-  }
+  };
 
   return (
     <Box component="span" className={cardStyles.cardKeyGroup}>
@@ -70,4 +70,4 @@ export function CardKeyBadge({
       )}
     </Box>
   );
-}
+};

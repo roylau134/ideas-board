@@ -45,7 +45,7 @@ interface CardModalFooterProps {
   onRunPrimaryAction: () => void;
 }
 
-export function CardModalFooter({
+export const CardModalFooter = ({
   column,
   agentStatus,
   cardHasConflict,
@@ -65,7 +65,7 @@ export function CardModalFooter({
   onDraftPlan,
   onResolveConflict,
   onRunPrimaryAction,
-}: CardModalFooterProps) {
+}: CardModalFooterProps) => {
   const showCreditAlert = Boolean(creditError) && !resolveFeedback?.spinning;
   const showResetHint = Boolean(
     creditError?.resetHint &&
@@ -283,4 +283,4 @@ export function CardModalFooter({
       </Box>
     </>
   );
-}
+};

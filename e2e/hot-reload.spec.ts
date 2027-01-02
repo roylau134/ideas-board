@@ -1,11 +1,10 @@
-import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 import { createServer as createViteServer } from 'vite';
+
+import { startIsolatedE2eServer } from './helpers.js';
 
 interface ReloadableServer {
   port: number;
@@ -16,98 +15,21 @@ interface ReloadableServer {
   close: () => Promise<void>;
 }
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      if (addr && typeof addr !== 'string') {
-        const { port } = addr;
-        srv.close(() => resolve(port));
-      } else {
-        srv.close(() => reject(new Error('Failed to obtain free port')));
-      }
-    });
-    srv.on('error', reject);
+const startReloadableServer = async (): Promise<ReloadableServer> => {
+  const server = await startIsolatedE2eServer({
+    prefix: 'ideas-board-hotreload-e2e-',
+    initGitRepo: false,
+    mockGh: false,
   });
-}
-
-async function waitForServer(baseUrl: string): Promise<void> {
-  const deadline = Date.now() + 8_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/state`);
-      if (res.ok) return;
-    } catch {
-      // retry until server is listening
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
-}
-
-async function stopProcess(child: ChildProcess | undefined): Promise<void> {
-  if (!child || child.exitCode !== null) return;
-  child.kill('SIGTERM');
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      try {
-        child.kill('SIGKILL');
-      } catch {
-        // ignore
-      }
-      resolve();
-    }, 3000);
-    child.once('exit', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-}
-
-async function startReloadableServer(): Promise<ReloadableServer> {
-  const tempDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'ideas-board-hotreload-e2e-'),
-  );
-  const dataFile = path.join(tempDir, 'state.json');
-  const port = await getFreePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-
-  const launch = async (): Promise<ChildProcess> => {
-    const proc = spawn(tsxBin, ['src/server/server.ts'], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        PORT: String(port),
-        IDEAS_BOARD_DATA_FILE: dataFile,
-        IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
-      },
-      stdio: 'pipe',
-    });
-    await waitForServer(baseUrl);
-    return proc;
-  };
-
-  let child: ChildProcess | undefined = await launch();
-
   return {
-    port,
-    baseUrl,
-    tempDir,
-    dataFile,
-    async reload() {
-      await stopProcess(child);
-      child = undefined;
-      child = await launch();
-    },
-    async close() {
-      await stopProcess(child);
-      child = undefined;
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    },
+    port: server.port,
+    baseUrl: server.baseUrl,
+    tempDir: server.tempDir,
+    dataFile: server.dataFile,
+    reload: () => server.restart(),
+    close: () => server.close(),
   };
-}
+};
 
 test.describe('Server Hot Reload Agent Recovery Web UI', () => {
   let srv!: ReloadableServer;

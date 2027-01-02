@@ -7,41 +7,41 @@ const CSS_VAR_RE = /^var\(--[a-zA-Z0-9_-]+\)$/;
 
 describe('Braid vanilla-extract color tokens', () => {
   it('maps every surface token to a Braid CSS custom property', () => {
-    for (const [key, value] of Object.entries(surfaces)) {
+    Object.entries(surfaces).forEach(([key, value]) => {
       assert.match(
         value,
         CSS_VAR_RE,
         `surfaces.${key} should resolve to a Braid CSS variable, got: ${value}`,
       );
-    }
+    });
   });
 
   it('maps every text token to a Braid CSS custom property', () => {
-    for (const [key, value] of Object.entries(text)) {
+    Object.entries(text).forEach(([key, value]) => {
       assert.match(
         value,
         CSS_VAR_RE,
         `text.${key} should resolve to a Braid CSS variable, got: ${value}`,
       );
-    }
+    });
   });
 
   it('maps every border token to a Braid CSS custom property', () => {
-    for (const [key, value] of Object.entries(borders)) {
+    Object.entries(borders).forEach(([key, value]) => {
       assert.match(
         value,
         CSS_VAR_RE,
         `borders.${key} should resolve to a Braid CSS variable, got: ${value}`,
       );
-    }
+    });
   });
 
   it('maps every semantic tone preset to Braid CSS custom properties', () => {
-    for (const [toneName, tone] of Object.entries(tones)) {
+    Object.entries(tones).forEach(([toneName, tone]) => {
       assert.match(tone.background, CSS_VAR_RE, `tones.${toneName}.background`);
       assert.match(tone.border, CSS_VAR_RE, `tones.${toneName}.border`);
       assert.match(tone.color, CSS_VAR_RE, `tones.${toneName}.color`);
-    }
+    });
   });
 
   it('keeps distinct critical and positive tone tokens for conflict vs open PR badges', () => {

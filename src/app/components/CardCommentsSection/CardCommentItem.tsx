@@ -17,12 +17,12 @@ interface CardCommentItemProps {
   onToggleRaw: (commentId: string) => void;
 }
 
-export function CardCommentItem({
+export const CardCommentItem = ({
   comment: c,
   now,
   showRaw,
   onToggleRaw,
-}: CardCommentItemProps) {
+}: CardCommentItemProps) => {
   const isAgent = c.author === 'agent';
   const isSystem = c.author === 'system';
   const segments = isAgent && !showRaw ? segmentAgentComment(c.text) : null;
@@ -197,4 +197,4 @@ export function CardCommentItem({
       </Box>
     </Box>
   );
-}
+};

@@ -50,9 +50,9 @@ export class SyncStateTracker {
 
   private emit(targetStore?: typeof defaultStore): void {
     const snapshot = this.getStatus(targetStore);
-    for (const listener of this.listeners) {
+    this.listeners.forEach((listener) => {
       listener(snapshot);
-    }
+    });
   }
 
   configure(
@@ -203,9 +203,11 @@ export interface SyncSchedulerOptions {
   initialDelayMs?: number;
 }
 
-export function createSyncScheduler(options: SyncSchedulerOptions): {
+export const createSyncScheduler = (
+  options: SyncSchedulerOptions,
+): {
   stop: () => void;
-} {
+} => {
   const tracker = options.tracker ?? syncTracker;
   const targetStore = options.syncOptions?.store ?? defaultStore;
   const { intervalMs } = options;
@@ -252,4 +254,4 @@ export function createSyncScheduler(options: SyncSchedulerOptions): {
       );
     },
   };
-}
+};

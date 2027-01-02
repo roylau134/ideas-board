@@ -20,14 +20,14 @@ interface CliArgsPanelProps {
   onChangeCommand: (nextCommand: string) => void;
 }
 
-export function CliArgsPanel({
+export const CliArgsPanel = ({
   cliBinaryName,
   agentCommand,
   cliArgOptions,
   loadingCliArgs,
   onRefresh,
   onChangeCommand,
-}: CliArgsPanelProps) {
+}: CliArgsPanelProps) => {
   if (!loadingCliArgs && cliArgOptions.length === 0) {
     return null;
   }
@@ -107,4 +107,4 @@ export function CliArgsPanel({
       )}
     </Box>
   );
-}
+};

@@ -12,37 +12,37 @@ export const RUNNER_SCRIPT_PATH = fileURLToPath(
   new URL('../agent-runner.mjs', import.meta.url),
 );
 
-export function getRunsDir(): string {
+export const getRunsDir = (): string => {
   return (
     process.env.IDEAS_BOARD_RUNS_DIR ||
     path.join(path.dirname(getDataFilePath()), '.ideas-board-runs')
   );
-}
+};
 
-export function writeJsonAtomic(filePath: string, data: unknown): void {
+export const writeJsonAtomic = (filePath: string, data: unknown): void => {
   const tmpPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 6)}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmpPath, filePath);
-}
+};
 
-export function readJsonSafe<T>(filePath: string): T | null {
+export const readJsonSafe = <T>(filePath: string): T | null => {
   try {
     if (!fs.existsSync(filePath)) return null;
     return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
   } catch {
     return null;
   }
-}
+};
 
-export function removeRunDirSafe(runDir: string): void {
+export const removeRunDirSafe = (runDir: string): void => {
   try {
     fs.rmSync(runDir, { recursive: true, force: true });
   } catch {
     // Ignore cleanup errors.
   }
-}
+};
 
-export function isProcessAlive(pid: number | null | undefined): boolean {
+export const isProcessAlive = (pid: number | null | undefined): boolean => {
   if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 0) {
     return false;
   }
@@ -53,12 +53,12 @@ export function isProcessAlive(pid: number | null | undefined): boolean {
     const code = (err as NodeJS.ErrnoException | undefined)?.code;
     return code === 'EPERM';
   }
-}
+};
 
-export function signalProcessGroupOrPid(
+export const signalProcessGroupOrPid = (
   pid: number,
   signal: NodeJS.Signals,
-): void {
+): void => {
   if (process.platform !== 'win32') {
     try {
       process.kill(-pid, signal);
@@ -72,16 +72,16 @@ export function signalProcessGroupOrPid(
   } catch {
     // Process may have already exited.
   }
-}
+};
 
-export function createRunId(cardId: string): string {
+export const createRunId = (cardId: string): string => {
   const safeCardId = cardId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
   return `run_${safeCardId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
+};
 
-export function findPersistedSpecForCard(
+export const findPersistedSpecForCard = (
   card: Card,
-): { runDir: string; spec: AgentRunSpec } | null {
+): { runDir: string; spec: AgentRunSpec } | null => {
   const runsDir = getRunsDir();
   if (!fs.existsSync(runsDir)) return null;
 
@@ -96,8 +96,6 @@ export function findPersistedSpecForCard(
     }
   }
 
-  let best: { runDir: string; spec: AgentRunSpec; startedMs: number } | null =
-    null;
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(runsDir, { withFileTypes: true });
@@ -105,23 +103,28 @@ export function findPersistedSpecForCard(
     return null;
   }
 
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+  const best = entries.reduce<{
+    runDir: string;
+    spec: AgentRunSpec;
+    startedMs: number;
+  } | null>((currentBest, entry) => {
+    if (!entry.isDirectory()) return currentBest;
     const candidateDir = path.join(runsDir, entry.name);
     const spec = readJsonSafe<AgentRunSpec>(
       path.join(candidateDir, 'spec.json'),
     );
-    if (!spec || spec.cardId !== card.id) continue;
+    if (!spec || spec.cardId !== card.id) return currentBest;
     const startedMs = Date.parse(spec.startedAt) || 0;
-    if (!best || startedMs > best.startedMs) {
-      best = { runDir: candidateDir, spec, startedMs };
+    if (!currentBest || startedMs > currentBest.startedMs) {
+      return { runDir: candidateDir, spec, startedMs };
     }
-  }
+    return currentBest;
+  }, null);
 
   return best ? { runDir: best.runDir, spec: best.spec } : null;
-}
+};
 
-export function cleanupOrphanedRunDirs(): void {
+export const cleanupOrphanedRunDirs = (): void => {
   const runsDir = getRunsDir();
   if (!fs.existsSync(runsDir)) return;
 
@@ -132,20 +135,20 @@ export function cleanupOrphanedRunDirs(): void {
     return;
   }
 
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+  entries.forEach((entry) => {
+    if (!entry.isDirectory()) return;
     const runDir = path.join(runsDir, entry.name);
     const spec = readJsonSafe<AgentRunSpec>(path.join(runDir, 'spec.json'));
     if (!spec) {
       removeRunDirSafe(runDir);
-      continue;
+      return;
     }
     if (activeRuns.get(spec.cardId)?.runId === spec.runId) {
-      continue;
+      return;
     }
     const card = store.getCard(spec.cardId);
     if (card && card.agentStatus === 'running') {
-      continue;
+      return;
     }
     const runnerMeta = readJsonSafe<RunnerMeta>(
       path.join(runDir, 'runner.json'),
@@ -156,5 +159,5 @@ export function cleanupOrphanedRunDirs(): void {
     if (!alive) {
       removeRunDirSafe(runDir);
     }
-  }
-}
+  });
+};

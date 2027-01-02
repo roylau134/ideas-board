@@ -13,10 +13,10 @@ import {
 
 describe('CardDragContext', () => {
   it('throws when useCardDrag is called outside CardDragProvider', () => {
-    function Consumer() {
+    const Consumer = () => {
       useCardDrag();
       return null;
-    }
+    };
 
     assert.throws(
       () => renderToStaticMarkup(<Consumer />),
@@ -39,10 +39,10 @@ describe('CardDragContext', () => {
   it('provides initial drag state and drag handlers within BoardProvider', () => {
     let captured: CardDragContextValue | null = null;
 
-    function Consumer() {
+    const Consumer = () => {
       captured = useCardDrag();
       return <>{String(captured.draggedCardId)}</>;
-    }
+    };
 
     const html = renderToStaticMarkup(
       <BoardProvider>

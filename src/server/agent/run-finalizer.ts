@@ -23,7 +23,7 @@ export interface FinalizeRunParams {
   cleanupFinished: () => void;
 }
 
-export function finalizeAgentRun(params: FinalizeRunParams): void {
+export const finalizeAgentRun = (params: FinalizeRunParams): void => {
   const {
     spec,
     runDir,
@@ -257,4 +257,4 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
 
   removeRunDirSafe(runDir);
   notifyRunSlotReleased();
-}
+};

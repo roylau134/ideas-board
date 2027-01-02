@@ -19,7 +19,7 @@ const [{ default: App }, { RefreshControl }] = await Promise.all([
   import('../components/RefreshControl/RefreshControl.js'),
 ]);
 
-function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
+const makeSyncStatus = (overrides?: Partial<SyncStatus>): SyncStatus => {
   return {
     enabled: true,
     intervalMs: AUTO_REFRESH_INTERVAL_MS,
@@ -36,7 +36,7 @@ function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
     errors: [],
     ...overrides,
   };
-}
+};
 
 describe('auto-refresh visual state helpers', () => {
   const locale = 'en-US';
