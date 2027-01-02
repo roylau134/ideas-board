@@ -90,26 +90,27 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
       onDragStart={() => startDragCard(card.id)}
       onClick={() => selectCard(card.id)}
     >
-      <div className={cardStyles.cardHeaderRow}>
+      <Box className={cardStyles.cardHeaderRow}>
         <CardKeyBadge card={card} />
         {repoName && (
-          <span
+          <Box
+            component="span"
             className={cardStyles.cardRepoBadge}
             data-testid="card-repo-badge"
             title={`Repository: ${repoName}`}
           >
             <FolderGit2 size={10} aria-hidden="true" />
             {repoName}
-          </span>
+          </Box>
         )}
-      </div>
-      <div className={cardStyles.cardTitle} data-testid="card-title">
+      </Box>
+      <Box className={cardStyles.cardTitle} data-testid="card-title">
         <Text size="small" weight="medium">
           {card.title}
         </Text>
-      </div>
+      </Box>
       {runningSummary && card.agentProgress && (
-        <div
+        <Box
           className={cx(
             cardStyles.cardProgress,
             cardStyles.cardProgressHealth[
@@ -117,9 +118,10 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
             ],
           )}
         >
-          <div className={cardStyles.cardProgressRow}>
-            <span className={cardStyles.cardProgressStatus}>
-              <span
+          <Box className={cardStyles.cardProgressRow}>
+            <Box component="span" className={cardStyles.cardProgressStatus}>
+              <Box
+                component="span"
                 className={cx(
                   progressStyles.progressDot,
                   progressStyles.progressDotHealth[
@@ -127,9 +129,10 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
                   ],
                 )}
               />
-              <span>{runningSummary.phaseLabel}</span>
+              <Box component="span">{runningSummary.phaseLabel}</Box>
               {card.agentProgress.mode !== 'implement' && (
-                <span
+                <Box
+                  component="span"
                   className={cx(
                     cardStyles.cardModeTag,
                     progressStyles.runModeVariant[card.agentProgress.mode],
@@ -137,34 +140,36 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
                   data-testid="card-mode-tag"
                 >
                   {getAgentTaskModeLabel(card.agentProgress.mode)}
-                </span>
+                </Box>
               )}
-            </span>
-            <span className={cardStyles.cardProgressTimer}>
+            </Box>
+            <Box component="span" className={cardStyles.cardProgressTimer}>
               <Clock size={11} />
               {runningSummary.elapsedLabel}
-            </span>
-          </div>
-          <div
+            </Box>
+          </Box>
+          <Box
             className={cardStyles.cardProgressActivity}
             title={card.agentProgress.currentActivity}
           >
             {card.agentProgress.currentActivity}
-          </div>
-          <div className={cardStyles.cardProgressSub}>
+          </Box>
+          <Box className={cardStyles.cardProgressSub}>
             {runningSummary.activityStatusText}
-          </div>
-        </div>
+          </Box>
+        </Box>
       )}
-      <div className={cardStyles.cardMeta}>
-        <span className={cardStyles.cardMetaLeft}>
-          <span
+      <Box className={cardStyles.cardMeta}>
+        <Box component="span" className={cardStyles.cardMetaLeft}>
+          <Box
+            component="span"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
           >
             <MessageSquare size={12} /> {card.comments.length}
-          </span>
+          </Box>
           {prNumber !== null && card.prUrl && (
-            <a
+            <Box
+              component="a"
               className={cx(
                 cardStyles.cardPrPill,
                 cardHasConflict && cardStyles.cardPrPillConflict,
@@ -177,10 +182,11 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
               title={`Open ${card.prUrl}`}
             >
               <ExternalLink size={10} /> PR #{prNumber}
-            </a>
+            </Box>
           )}
           {prStatusBadge && card.column !== 'cancelled' && (
-            <span
+            <Box
+              component="span"
               className={cx(
                 cardStyles.cardPrStatus,
                 cardStyles.cardPrStatusVariant[prStatusBadge.tone],
@@ -193,20 +199,22 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
                 <AlertTriangle size={10} aria-hidden="true" />
               )}
               {prStatusBadge.label}
-            </span>
+            </Box>
           )}
           {missingPrLink && (
-            <span
+            <Box
+              component="span"
               className={cardStyles.cardPrMissing}
               title="No GitHub PR URL linked — open card to attach a PR URL for merged PR auto-sync"
             >
               <Link2 size={10} /> No PR link
-            </span>
+            </Box>
           )}
-        </span>
-        <span className={cardStyles.cardStatusGroup}>
+        </Box>
+        <Box component="span" className={cardStyles.cardStatusGroup}>
           {statusBadge && (
-            <span
+            <Box
+              component="span"
               className={cx(
                 cardStyles.statusPill,
                 cardStyles.statusVariant[statusBadge.variant],
@@ -218,10 +226,11 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
                 <RefreshCw size={10} className={baseStyles.spin} />
               )}
               {statusBadge.label}
-            </span>
+            </Box>
           )}
           {cardResolveButton.visible && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(
                 cardStyles.cardResolveBtn,
@@ -246,10 +255,11 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
                 <GitMerge size={10} aria-hidden="true" />
               )}
               {cardResolveButton.label}
-            </button>
+            </Box>
           )}
           {card.agentStatus === 'running' && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cardStyles.cardStopBtn}
               title="Kill running agent"
@@ -260,10 +270,10 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
             >
               <Square size={10} fill="currentColor" />
               Kill
-            </button>
+            </Box>
           )}
-        </span>
-      </div>
+        </Box>
+      </Box>
     </Box>
   );
 }

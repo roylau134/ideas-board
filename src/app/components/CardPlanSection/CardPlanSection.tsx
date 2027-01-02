@@ -1,3 +1,4 @@
+import { Box, Strong } from 'braid-design-system';
 import {
   ClipboardList,
   Eye,
@@ -142,21 +143,22 @@ export function CardPlanSection({
   }
 
   return (
-    <div
+    <Box
       className={cx(
         modalStyles.field,
         planStyles.planSection,
         isApproved && planStyles.planSectionApproved,
       )}
     >
-      <div className={planStyles.planSectionHeader}>
-        <label className={planStyles.planSectionTitle}>
+      <Box className={planStyles.planSectionHeader}>
+        <Box component="label" className={planStyles.planSectionTitle}>
           <ClipboardList size={14} aria-hidden="true" />
           Implementation Plan
-        </label>
-        <div className={planStyles.planHeaderRight}>
+        </Box>
+        <Box className={planStyles.planHeaderRight}>
           {!isTerminal && !isEditing && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={startEditing}
@@ -165,9 +167,10 @@ export function CardPlanSection({
             >
               <Pencil size={12} />
               Edit
-            </button>
+            </Box>
           )}
-          <span
+          <Box
+            component="span"
             className={cx(
               planStyles.planStatusBadge,
               isApproved
@@ -177,15 +180,16 @@ export function CardPlanSection({
             data-testid="plan-status-badge"
           >
             {isApproved ? 'Approved' : 'Awaiting Approval'}
-          </span>
-        </div>
-      </div>
+          </Box>
+        </Box>
+      </Box>
 
       {isEditing ? (
-        <div className={planStyles.planEditor}>
-          <div className={planStyles.planEditorToolbar}>
-            <div className={planStyles.planEditorTabs} role="tablist">
-              <button
+        <Box className={planStyles.planEditor}>
+          <Box className={planStyles.planEditorToolbar}>
+            <Box className={planStyles.planEditorTabs} role="tablist">
+              <Box
+                component="button"
                 type="button"
                 role="tab"
                 aria-selected={editorTab === 'write'}
@@ -198,8 +202,9 @@ export function CardPlanSection({
               >
                 <Pencil size={12} />
                 Write
-              </button>
-              <button
+              </Box>
+              <Box
+                component="button"
                 type="button"
                 role="tab"
                 aria-selected={editorTab === 'preview'}
@@ -212,9 +217,10 @@ export function CardPlanSection({
               >
                 <Eye size={12} />
                 Preview
-              </button>
-            </div>
-            <button
+              </Box>
+            </Box>
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={() => fileInputRef.current?.click()}
@@ -227,8 +233,9 @@ export function CardPlanSection({
                 <ImagePlus size={12} />
               )}
               {uploadingImage ? 'Uploading...' : 'Attach Screenshot'}
-            </button>
-            <input
+            </Box>
+            <Box
+              component="input"
               ref={fileInputRef}
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
@@ -236,22 +243,26 @@ export function CardPlanSection({
               data-testid="plan-file-input"
               aria-label="Attach screenshot image"
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
+                const input = e.currentTarget as HTMLInputElement;
+                const file = input.files?.[0];
+                input.value = '';
                 if (file) void handleImageUpload(file);
               }}
             />
-          </div>
+          </Box>
 
           {editorTab === 'write' ? (
-            <textarea
+            <Box
+              component="textarea"
               ref={textareaRef}
               className={cx(
                 modalStyles.textarea,
                 planStyles.planEditorTextarea,
               )}
               value={draftContent}
-              onChange={(e) => setDraftContent(e.target.value)}
+              onChange={(e) =>
+                setDraftContent((e.currentTarget as HTMLTextAreaElement).value)
+              }
               onPaste={(e) => {
                 const items = Array.from(e.clipboardData?.items ?? []);
                 const imageItem = items.find((item) =>
@@ -274,11 +285,12 @@ export function CardPlanSection({
               dataTestId="plan-content"
             />
           ) : (
-            <div className={planStyles.planEmpty}>Nothing to preview yet.</div>
+            <Box className={planStyles.planEmpty}>Nothing to preview yet.</Box>
           )}
 
-          <div className={planStyles.planActions}>
-            <button
+          <Box className={planStyles.planActions}>
+            <Box
+              component="button"
               type="button"
               className={cx(
                 baseStyles.btn,
@@ -294,8 +306,9 @@ export function CardPlanSection({
                 <Save size={13} />
               )}
               {savingPlan ? 'Saving...' : 'Save Plan'}
-            </button>
-            <button
+            </Box>
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={cancelEditing}
@@ -303,9 +316,9 @@ export function CardPlanSection({
             >
               <X size={13} />
               Cancel
-            </button>
-          </div>
-        </div>
+            </Box>
+          </Box>
+        </Box>
       ) : normalizedPlanContent ? (
         <MarkdownRenderer
           content={normalizedPlanContent}
@@ -313,16 +326,17 @@ export function CardPlanSection({
           dataTestId="plan-content"
         />
       ) : (
-        <div className={planStyles.planEmpty}>
-          No plan drafted yet. Click <strong>Draft Plan</strong> to ask the LLM
-          to propose an implementation plan, or click <strong>Edit</strong> to
+        <Box className={planStyles.planEmpty}>
+          No plan drafted yet. Click <Strong>Draft Plan</Strong> to ask the LLM
+          to propose an implementation plan, or click <Strong>Edit</Strong> to
           write one yourself.
-        </div>
+        </Box>
       )}
 
       {!isTerminal && !isApproved && !isEditing && (
-        <div className={planStyles.planActions}>
-          <button
+        <Box className={planStyles.planActions}>
+          <Box
+            component="button"
             type="button"
             className={baseStyles.btn}
             onClick={() => void handleDraftPlan()}
@@ -335,9 +349,9 @@ export function CardPlanSection({
               <ClipboardList size={14} />
             )}
             {draftingPlan ? 'Planning...' : plan ? 'Revise Plan' : 'Draft Plan'}
-          </button>
-        </div>
+          </Box>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

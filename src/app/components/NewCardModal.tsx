@@ -49,7 +49,7 @@ export function NewCardModal() {
   }
 
   return (
-    <div className={modalStyles.modalBackdrop} onClick={onClose}>
+    <Box className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         component="form"
         background="surface"
@@ -60,18 +60,19 @@ export function NewCardModal() {
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
-        <div className={modalStyles.modalHeader}>
+        <Box className={modalStyles.modalHeader}>
           <Heading level="4">New Card</Heading>
-          <button
+          <Box
+            component="button"
             type="button"
             className={baseStyles.btn}
             onClick={onClose}
             aria-label="Close new card modal"
           >
             <X size={15} />
-          </button>
-        </div>
-        <div className={modalStyles.modalBody}>
+          </Box>
+        </Box>
+        <Box className={modalStyles.modalBody}>
           <Stack space="medium">
             <TextField
               id="new-card-title"
@@ -97,9 +98,9 @@ export function NewCardModal() {
                 onChange={(e) => setRepoId(e.currentTarget.value)}
               >
                 {repos.map((repo) => (
-                  <option key={repo.id} value={repo.id}>
+                  <Box component="option" key={repo.id} value={repo.id}>
                     {repo.name}
-                  </option>
+                  </Box>
                 ))}
               </Dropdown>
             )}
@@ -110,14 +111,14 @@ export function NewCardModal() {
               onChange={(e) => setColumn(e.currentTarget.value as ColumnId)}
             >
               {COLUMNS.map((c) => (
-                <option key={c.id} value={c.id}>
+                <Box component="option" key={c.id} value={c.id}>
                   {c.title}
-                </option>
+                </Box>
               ))}
             </Dropdown>
           </Stack>
-        </div>
-        <div className={modalStyles.modalFooter}>
+        </Box>
+        <Box className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
               <Button
@@ -133,8 +134,8 @@ export function NewCardModal() {
               </Button>
             </Inline>
           </Box>
-        </div>
+        </Box>
       </Box>
-    </div>
+    </Box>
   );
 }
