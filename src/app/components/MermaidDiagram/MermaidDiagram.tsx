@@ -1,0 +1,96 @@
+import mermaid from 'mermaid';
+import { useEffect, useId, useState } from 'react';
+
+import * as markdownStyles from '../MarkdownRenderer/MarkdownRenderer.css';
+import * as planStyles from './MermaidDiagram.css';
+
+let mermaidInitialized = false;
+
+function ensureMermaidInitialized() {
+  if (mermaidInitialized) return;
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'dark',
+    securityLevel: 'strict',
+    fontFamily: 'inherit',
+  });
+  mermaidInitialized = true;
+}
+
+interface MermaidDiagramProps {
+  code: string;
+}
+
+export function MermaidDiagram({ code }: MermaidDiagramProps) {
+  const reactId = useId();
+  const [svg, setSvg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const renderId = `mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now()}`;
+
+    async function render() {
+      try {
+        ensureMermaidInitialized();
+        const result = await mermaid.render(renderId, code.trim());
+        const styledSvg = result.svg.replace(
+          /<svg\b([^>]*)>/,
+          (_, attrs: string) =>
+            /\bclass=/.test(attrs)
+              ? `<svg${attrs.replace(/\bclass=(["'])/, `class=$1${planStyles.mdMermaidSvg} `)}>`
+              : `<svg class="${planStyles.mdMermaidSvg}"${attrs}>`,
+        );
+        if (!cancelled) {
+          setSvg(styledSvg);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSvg(null);
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to render Mermaid diagram',
+          );
+        }
+      }
+    }
+
+    void render();
+    return () => {
+      cancelled = true;
+    };
+  }, [code, reactId]);
+
+  if (error) {
+    return (
+      <div>
+        <div className={planStyles.mdMermaidError}>
+          Mermaid diagram error: {error}
+        </div>
+        <pre className={markdownStyles.mdCodeBlock}>
+          <code>{code}</code>
+        </pre>
+      </div>
+    );
+  }
+
+  if (!svg) {
+    return (
+      <div className={planStyles.mdMermaidLoading}>
+        Rendering system flow diagram…
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={planStyles.mdMermaidDiagram}
+      data-testid="md-mermaid-diagram"
+      role="img"
+      aria-label="System flow diagram"
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
+}

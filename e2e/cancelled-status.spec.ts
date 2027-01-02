@@ -158,7 +158,7 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
 
     await page.goto(srv.baseUrl);
 
-    const columns = page.locator('section.column');
+    const columns = page.locator('section[data-testid="column"]');
     await expect(columns).toHaveCount(8);
 
     // All 7 columns should sit on a single horizontal row (same top coordinate)
@@ -168,25 +168,27 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     expect(new Set(boxes).size).toBe(1);
 
     const columnByTitle = (title: string) =>
-      page.locator('section.column').filter({
-        has: page.locator('.column-title', { hasText: title }),
+      page.locator('section[data-testid="column"]').filter({
+        has: page.locator('[data-testid="column-title"]', { hasText: title }),
       });
 
     const prReviewCol = columnByTitle('PR Review');
     const cancelledCol = columnByTitle('Cancelled');
     const triageCol = columnByTitle('Triage');
 
-    await expect(cancelledCol).toHaveClass(/column-cancelled/);
+    await expect(cancelledCol).toHaveAttribute('data-cancelled', 'true');
 
-    const conflictCard = prReviewCol.locator('.card', {
+    const conflictCard = prReviewCol.locator('[data-testid="card"]', {
       hasText: 'Drop legacy migration',
     });
-    await expect(conflictCard).toHaveClass(/card-conflict/);
-    await expect(conflictCard.locator('button.card-resolve-btn')).toBeVisible();
+    await expect(conflictCard).toHaveAttribute('data-conflict', 'true');
+    await expect(
+      conflictCard.locator('button[data-testid="card-resolve-btn"]'),
+    ).toBeVisible();
 
     // Open card modal and click quick "Cancel Card" button
-    await conflictCard.locator('.card-title').click();
-    const modal = page.locator('.modal');
+    await conflictCard.locator('[data-testid="card-title"]').click();
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
     await expect(
       modal.getByRole('button', { name: 'Resolve Conflict' }),
@@ -198,10 +200,12 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await modal.getByRole('button', { name: 'Cancel Card' }).click();
 
     // Modal immediately reflects Cancelled status: notice shown, actions disabled/hidden
-    await expect(modal.locator('select.select')).toHaveValue('cancelled');
-    await expect(modal.locator('.cancelled-notice')).toContainText(
-      'This card is Cancelled and will not move forward.',
-    );
+    await expect(
+      modal.locator('select[data-testid="status-select"]'),
+    ).toHaveValue('cancelled');
+    await expect(
+      modal.locator('[data-testid="cancelled-notice"]'),
+    ).toContainText('This card is Cancelled and will not move forward.');
     await expect(
       modal.getByRole('button', { name: 'Cancel Card' }),
     ).toHaveCount(0);
@@ -218,25 +222,31 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await modal.getByRole('button', { name: 'Close card modal' }).click();
 
     // Card is now in Cancelled column with cancelled styling and no conflict highlight/button/badge
-    const cancelledCard = cancelledCol.locator('.card', {
+    const cancelledCard = cancelledCol.locator('[data-testid="card"]', {
       hasText: 'Drop legacy migration',
     });
     await expect(cancelledCard).toBeVisible();
-    await expect(cancelledCard).toHaveClass(/card-cancelled/);
-    await expect(cancelledCard).not.toHaveClass(/card-conflict/);
-    await expect(cancelledCard.locator('.card-pr-status-conflict')).toHaveCount(
-      0,
-    );
-    await expect(cancelledCard.locator('button.card-resolve-btn')).toHaveCount(
-      0,
-    );
+    await expect(cancelledCard).toHaveAttribute('data-cancelled', 'true');
+    await expect(cancelledCard).not.toHaveAttribute('data-conflict', 'true');
+    await expect(
+      cancelledCard.locator(
+        '[data-testid="card-pr-status"][data-tone="conflict"]',
+      ),
+    ).toHaveCount(0);
+    await expect(
+      cancelledCard.locator('button[data-testid="card-resolve-btn"]'),
+    ).toHaveCount(0);
 
     // Reopen card by changing status column back to Triage
-    await cancelledCard.locator('.card-title').click();
+    await cancelledCard.locator('[data-testid="card-title"]').click();
     await expect(modal).toBeVisible();
-    await modal.locator('select.select').selectOption('triage');
+    await modal
+      .locator('select[data-testid="status-select"]')
+      .selectOption('triage');
 
-    await expect(modal.locator('.cancelled-notice')).toHaveCount(0);
+    await expect(modal.locator('[data-testid="cancelled-notice"]')).toHaveCount(
+      0,
+    );
     await expect(
       modal.getByRole('button', { name: 'Cancel Card' }),
     ).toBeVisible();
@@ -246,7 +256,9 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
 
     await modal.getByRole('button', { name: 'Close card modal' }).click();
     await expect(
-      triageCol.locator('.card', { hasText: 'Drop legacy migration' }),
+      triageCol.locator('[data-testid="card"]', {
+        hasText: 'Drop legacy migration',
+      }),
     ).toBeVisible();
   });
 
@@ -280,8 +292,8 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await page.goto(srv.baseUrl);
 
     const columnByTitle = (title: string) =>
-      page.locator('section.column').filter({
-        has: page.locator('.column-title', { hasText: title }),
+      page.locator('section[data-testid="column"]').filter({
+        has: page.locator('[data-testid="column-title"]', { hasText: title }),
       });
 
     const todoCol = columnByTitle('TODO');
@@ -289,21 +301,27 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     const cancelledCol = columnByTitle('Cancelled');
 
     // Start the agent via modal
-    await todoCol.locator('.card', { hasText: 'Cancel mid-run task' }).click();
-    const modal = page.locator('.modal');
+    await todoCol
+      .locator('[data-testid="card"]', { hasText: 'Cancel mid-run task' })
+      .click();
+    const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
     await expect(
       modal.getByRole('button', { name: 'Kill Agent' }),
     ).toBeVisible();
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Cancel mid-run task' }),
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Cancel mid-run task',
+      }),
     ).toBeVisible();
 
     // Cancel the card while the agent is actively running
     await modal.getByRole('button', { name: 'Cancel Card' }).click();
 
-    await expect(modal.locator('select.select')).toHaveValue('cancelled');
-    await expect(modal.locator('.comments')).toContainText(
+    await expect(
+      modal.locator('select[data-testid="status-select"]'),
+    ).toHaveValue('cancelled');
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'Agent stopped because card was moved to Cancelled.',
     );
     await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
@@ -312,20 +330,22 @@ test.describe('Cancelled status column & workflow (Playwright E2E)', () => {
     await modal.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      cancelledCol.locator('.card', { hasText: 'Cancel mid-run task' }),
+      cancelledCol.locator('[data-testid="card"]', {
+        hasText: 'Cancel mid-run task',
+      }),
     ).toBeVisible();
 
     // Create a new card directly in Cancelled via New Card modal
     await page.getByRole('button', { name: 'New Card' }).click();
-    const newCardModal = page.locator('.modal');
+    const newCardModal = page.locator('[data-testid="modal"]');
     await newCardModal.getByLabel('Title').fill('Parked idea');
     await newCardModal.getByLabel('Initial Column').selectOption('cancelled');
     await newCardModal.getByRole('button', { name: 'Create Card' }).click();
 
-    const parkedCard = cancelledCol.locator('.card', {
+    const parkedCard = cancelledCol.locator('[data-testid="card"]', {
       hasText: 'Parked idea',
     });
     await expect(parkedCard).toBeVisible();
-    await expect(parkedCard).toHaveClass(/card-cancelled/);
+    await expect(parkedCard).toHaveAttribute('data-cancelled', 'true');
   });
 });

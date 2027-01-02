@@ -155,34 +155,36 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     // Both cards should be visible with their repo badges.
     await expect(
-      page.locator('.card', { hasText: 'Build navbar' }),
+      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }),
     ).toBeVisible();
     await expect(
       page
-        .locator('.card', { hasText: 'Build navbar' })
-        .locator('.card-repo-badge'),
+        .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('frontend-app');
     await expect(
-      page.locator('.card', { hasText: 'Add health endpoint' }),
+      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }),
     ).toBeVisible();
     await expect(
       page
-        .locator('.card', { hasText: 'Add health endpoint' })
-        .locator('.card-repo-badge'),
+        .locator('[data-testid="card"]', { hasText: 'Add health endpoint' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('Backend API');
 
     // Filter board to Backend API only.
     await repoFilter.selectOption({ label: 'Backend API' });
     await expect(
-      page.locator('.card', { hasText: 'Add health endpoint' }),
+      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }),
     ).toBeVisible();
     await expect(
-      page.locator('.card', { hasText: 'Build navbar' }),
+      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }),
     ).toHaveCount(0);
 
     // Switch back to All Repos and reassign "Build navbar" to Backend API in CardModal.
     await repoFilter.selectOption('all');
-    await page.locator('.card', { hasText: 'Build navbar' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+      .click();
     await page
       .locator('#card-detail-repo')
       .selectOption({ label: 'Backend API' });
@@ -190,8 +192,8 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     await expect(
       page
-        .locator('.card', { hasText: 'Build navbar' })
-        .locator('.card-repo-badge'),
+        .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('Backend API');
   } finally {
     await server.close();

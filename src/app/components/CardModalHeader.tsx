@@ -4,7 +4,7 @@ import { RefreshCw, X } from 'lucide-react';
 import type { Card } from '../../shared/types';
 import type { CardStatusBadge } from '../resolve-conflict/resolve-conflict';
 
-import { CardKeyBadge } from './CardKeyBadge';
+import { CardKeyBadge } from './CardKeyBadge/CardKeyBadge';
 
 interface CardModalHeaderProps {
   card: Pick<Card, 'id' | 'key' | 'title'>;
