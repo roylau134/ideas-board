@@ -148,7 +148,11 @@ export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
     }
 
     // Table
-    if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+    if (
+      trimmed.includes('|') &&
+      i + 1 < lines.length &&
+      isTableSeparator(lines[i + 1])
+    ) {
       const headers = splitTableRow(trimmed);
       i += 2;
       const rows: string[][] = [];

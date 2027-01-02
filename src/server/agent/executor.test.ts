@@ -3,9 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it, mock } from 'node:test';
+
 import type { ColumnId } from '../../shared/types.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-exec-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-agent-exec-test-'),
+);
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('../store.js');
@@ -20,12 +23,20 @@ const {
 const createdCardIds: string[] = [];
 
 function createTestCard(column?: ColumnId) {
-  const card = store.createCard({ title: 'Test card', description: 'desc', column });
+  const card = store.createCard({
+    title: 'Test card',
+    description: 'desc',
+    column,
+  });
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
 }
 
-async function waitFor(predicate: () => boolean, timeoutMs = 5000, label = 'condition'): Promise<void> {
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 5000,
+  label = 'condition',
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
@@ -83,7 +94,8 @@ describe('stopAgentForCard', () => {
 
   it('kills a running agent process cleanly and records stop comment', async () => {
     store.updateConfig({
-      agentCommand: "node -e console.log('AGENT_'+'ALIVE');setInterval(()=>{},1000)",
+      agentCommand:
+        "node -e console.log('AGENT_'+'ALIVE');setInterval(()=>{},1000)",
     });
     const card = createTestCard('todo');
     const runPromise = runAgentForCard(card.id);
@@ -91,14 +103,19 @@ describe('stopAgentForCard', () => {
     await waitFor(
       () =>
         isAgentRunning(card.id) &&
-        (store.getCard(card.id)?.comments.some((c) => c.text.includes('AGENT_ALIVE')) ?? false),
+        (store
+          .getCard(card.id)
+          ?.comments.some((c) => c.text.includes('AGENT_ALIVE')) ??
+          false),
       3000,
       'agent to start running',
     );
     assert.equal(store.getCard(card.id)?.column, 'in_progress');
     assert.equal(store.getCard(card.id)?.agentStatus, 'running');
 
-    const stopped = stopAgentForCard(card.id, { reason: 'Stopped during test.' });
+    const stopped = stopAgentForCard(card.id, {
+      reason: 'Stopped during test.',
+    });
     assert.equal(stopped, true);
 
     await runPromise;
@@ -122,7 +139,10 @@ describe('stopAgentForCard', () => {
     await waitFor(
       () =>
         isAgentRunning(card.id) &&
-        (store.getCard(card.id)?.comments.some((c) => c.text.includes('SIG_READY')) ?? false),
+        (store
+          .getCard(card.id)
+          ?.comments.some((c) => c.text.includes('SIG_READY')) ??
+          false),
       3000,
       'stubborn agent to install SIGTERM handler',
     );
@@ -136,11 +156,17 @@ describe('stopAgentForCard', () => {
 
     await runPromise;
 
-    assert.ok(Date.now() - startedAt >= 80, 'expected SIGKILL escalation delay');
+    assert.ok(
+      Date.now() - startedAt >= 80,
+      'expected SIGKILL escalation delay',
+    );
     assert.equal(isAgentRunning(card.id), false);
     const updated = store.getCard(card.id);
     assert.equal(updated?.agentStatus, 'idle');
-    assert.match(updated?.comments.at(-1)?.text ?? '', /Force killed stubborn agent\./);
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /Force killed stubborn agent\./,
+    );
   });
 
   it('does not recreate or fail when a running card is deleted before exit', async () => {
@@ -209,19 +235,28 @@ describe('card progress tracking and heartbeats', () => {
     assert.match(updated.agentProgress.initialPrompt, /Task Title: Test card/);
     assert.match(updated.agentProgress.initialPrompt, /Task Description:/);
     assert.ok(
-      updated.agentProgress.recentSteps.some((s) => s.includes('run_command: npm test')),
+      updated.agentProgress.recentSteps.some((s) =>
+        s.includes('run_command: npm test'),
+      ),
       `expected tool step in ${JSON.stringify(updated.agentProgress.recentSteps)}`,
     );
 
     const progressLog = updated.comments[0]?.text ?? '';
     assert.match(progressLog, /Session started \(Gemini Neon\)/);
     assert.match(progressLog, /🔧 run_command: npm test/);
-    assert.match(progressLog, /PR_URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/42/);
+    assert.match(
+      progressLog,
+      /PR_URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/42/,
+    );
   });
 
   it('updates heartbeat status while a silent agent is running and clears it on exit', async () => {
     const quietScript = path.join(tempDir, 'quiet-agent.mjs');
-    fs.writeFileSync(quietScript, 'setTimeout(() => process.exit(0), 220);\n', 'utf8');
+    fs.writeFileSync(
+      quietScript,
+      'setTimeout(() => process.exit(0), 220);\n',
+      'utf8',
+    );
     store.updateConfig({ agentCommand: `node ${quietScript}` });
 
     const card = createTestCard('todo');
@@ -245,8 +280,16 @@ describe('card progress tracking and heartbeats', () => {
     await runAgentForCard(card.id, { heartbeatIntervalMs: 45 });
     unsubscribe();
 
-    assert.equal(heartbeatUpdated, true, 'expected heartbeat timestamp to advance');
-    assert.equal(sawHeartbeatFooter, true, 'expected live heartbeat footer in progress comment');
+    assert.equal(
+      heartbeatUpdated,
+      true,
+      'expected heartbeat timestamp to advance',
+    );
+    assert.equal(
+      sawHeartbeatFooter,
+      true,
+      'expected live heartbeat footer in progress comment',
+    );
 
     const finalCard = store.getCard(card.id);
     assert.equal(finalCard?.agentProgress?.phase, 'completed');
@@ -256,7 +299,9 @@ describe('card progress tracking and heartbeats', () => {
   it('marks agentProgress phase as stopped when killed and error on non-zero exit', async () => {
     store.updateConfig({ agentCommand: 'node -e setInterval(()=>{},1000)' });
     const killedCard = createTestCard('todo');
-    const runPromise = runAgentForCard(killedCard.id, { heartbeatIntervalMs: 0 });
+    const runPromise = runAgentForCard(killedCard.id, {
+      heartbeatIntervalMs: 0,
+    });
     await waitFor(() => isAgentRunning(killedCard.id), 3000, 'agent to start');
     stopAgentForCard(killedCard.id, { reason: 'Stopped for test' });
     await runPromise;
@@ -272,7 +317,10 @@ describe('card progress tracking and heartbeats', () => {
     const failedState = store.getCard(failingCard.id);
     assert.equal(failedState?.agentStatus, 'error');
     assert.equal(failedState?.agentProgress?.phase, 'error');
-    assert.match(failedState?.agentProgress?.currentActivity ?? '', /Exited with code 3/);
+    assert.match(
+      failedState?.agentProgress?.currentActivity ?? '',
+      /Exited with code 3/,
+    );
   });
 
   it('captures PR_URL from agent output even across truncation and triggers ready-for-review hook', async () => {
@@ -323,7 +371,10 @@ describe('card progress tracking and heartbeats', () => {
     assert.equal(updated.column, 'in_progress');
     assert.equal(updated.agentStatus, 'error');
     assert.equal(updated.agentProgress?.phase, 'error');
-    assert.match(updated.comments.at(-1)?.text ?? '', /headless tool permission denial/);
+    assert.match(
+      updated.comments.at(-1)?.text ?? '',
+      /headless tool permission denial/,
+    );
   });
 });
 

@@ -1,11 +1,13 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
+
 import { resolveCardRepo } from '../../shared/repos';
 import type { ColumnId } from '../../shared/types';
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useCardDrag } from '../context/CardDragContext/CardDragContext';
 import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
+
 import { BoardCard } from './BoardCard';
 
 interface BoardColumnProps {
@@ -34,7 +36,9 @@ export function BoardColumn({ column }: BoardColumnProps) {
   const showRepoBadge = repos.length > 1;
   const requirePlanApproval = Boolean(state.config.requirePlanApproval);
   const untrackedCount =
-    column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
+    column.id === 'pr_review'
+      ? cards.filter((c) => isCardMissingPrLink(c)).length
+      : 0;
   const isTodoPaused = column.id === 'todo' && pickupDisplay.paused;
   const isCancelledCol = column.id === 'cancelled';
   const isPlanReviewCol = column.id === 'plan_review';
@@ -54,8 +58,14 @@ export function BoardColumn({ column }: BoardColumnProps) {
     >
       <div className="column-header" title={column.description}>
         <span className="column-title">
-          {isCancelledCol && <Ban size={13} className="column-title-icon" aria-hidden="true" />}
-          <Text size="small" weight="strong" tone={isCancelledCol ? 'secondary' : 'neutral'}>
+          {isCancelledCol && (
+            <Ban size={13} className="column-title-icon" aria-hidden="true" />
+          )}
+          <Text
+            size="small"
+            weight="strong"
+            tone={isCancelledCol ? 'secondary' : 'neutral'}
+          >
             {column.title}
           </Text>
         </span>
@@ -77,7 +87,9 @@ export function BoardColumn({ column }: BoardColumnProps) {
             <button
               type="button"
               className={`column-plan-btn ${planReviewDisplay.enabled ? 'active' : ''}`}
-              onClick={() => void togglePlanApproval(!planReviewDisplay.enabled)}
+              onClick={() =>
+                void togglePlanApproval(!planReviewDisplay.enabled)
+              }
               disabled={togglingPlanApproval}
               title={planReviewDisplay.headerButtonTitle}
               aria-pressed={planReviewDisplay.enabled}
@@ -130,7 +142,11 @@ export function BoardColumn({ column }: BoardColumnProps) {
           <BoardCard
             key={card.id}
             card={card}
-            repoName={showRepoBadge ? resolveCardRepo(card, state.config).name : undefined}
+            repoName={
+              showRepoBadge
+                ? resolveCardRepo(card, state.config).name
+                : undefined
+            }
           />
         ))}
       </div>

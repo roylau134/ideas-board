@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw } from 'lucide-react';
+
 import { useBoard } from '../context/BoardContext/BoardContext';
 
 export function StatusBanners() {
@@ -36,7 +37,8 @@ export function StatusBanners() {
           <Alert tone="caution">
             <div className="sync-banner-row">
               <Text size="small">
-                <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
+                <Strong>LLM auto-pickup paused:</Strong>{' '}
+                {pickupDisplay.bannerText}
               </Text>
               <Box flexShrink={0}>
                 <Button
@@ -61,7 +63,8 @@ export function StatusBanners() {
           <Alert tone="critical">
             <div className="sync-banner-row">
               <Text size="small">
-                <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
+                <Strong>PR auto-sync error:</Strong>{' '}
+                {refreshDisplay.errorSummary}
               </Text>
               <Box flexShrink={0}>
                 <Button

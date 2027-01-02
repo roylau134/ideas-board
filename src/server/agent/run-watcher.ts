@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+
 import { DEFAULT_HEARTBEAT_INTERVAL_MS } from '../../shared/progress.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
+
 import {
   isProcessAlive,
   readJsonSafe,
@@ -43,11 +45,15 @@ export interface AttachToRunParams {
   heartbeatIntervalMs?: number;
 }
 
-export function attachToRun(params: AttachToRunParams): 'running' | 'finalized' {
+export function attachToRun(
+  params: AttachToRunParams,
+): 'running' | 'finalized' {
   const { spec, runDir, tracker, isReattach } = params;
   const { cardId } = spec;
   const startedAtMs = Date.parse(spec.startedAt) || Date.now();
-  const heartbeatIntervalMs = resolveHeartbeatIntervalMs(params.heartbeatIntervalMs);
+  const heartbeatIntervalMs = resolveHeartbeatIntervalMs(
+    params.heartbeatIntervalMs,
+  );
 
   const runnerFile = path.join(runDir, 'runner.json');
   const outputFile = path.join(runDir, 'output.ndjson');
@@ -107,11 +113,19 @@ export function attachToRun(params: AttachToRunParams): 'running' | 'finalized' 
     const meta = readJsonSafe<RunnerMeta>(runnerFile);
     if (!meta) return false;
     let changed = false;
-    if (typeof meta.runnerPid === 'number' && meta.runnerPid > 0 && runnerPid !== meta.runnerPid) {
+    if (
+      typeof meta.runnerPid === 'number' &&
+      meta.runnerPid > 0 &&
+      runnerPid !== meta.runnerPid
+    ) {
       runnerPid = meta.runnerPid;
       changed = true;
     }
-    if (typeof meta.childPid === 'number' && meta.childPid > 0 && childPid !== meta.childPid) {
+    if (
+      typeof meta.childPid === 'number' &&
+      meta.childPid > 0 &&
+      childPid !== meta.childPid
+    ) {
       childPid = meta.childPid;
       changed = true;
     }
@@ -143,7 +157,7 @@ export function attachToRun(params: AttachToRunParams): 'running' | 'finalized' 
 
     const bytesToRead = size - outputOffset;
     const buffer = Buffer.allocUnsafe(bytesToRead);
-    let bytesRead = 0;
+    let bytesRead: number;
     let fd: number | undefined;
     try {
       fd = fs.openSync(outputFile, 'r');
@@ -284,7 +298,8 @@ export function attachToRun(params: AttachToRunParams): 'running' | 'finalized' 
     stop(stopOptions) {
       if (finalized || detached) return;
       const reason = stopOptions?.reason ?? 'Agent stopped by user.';
-      const forceKillAfterMs = stopOptions?.forceKillAfterMs ?? DEFAULT_FORCE_KILL_MS;
+      const forceKillAfterMs =
+        stopOptions?.forceKillAfterMs ?? DEFAULT_FORCE_KILL_MS;
 
       if (!stoppedCards.has(cardId)) {
         stoppedCards.set(cardId, reason);
@@ -360,12 +375,8 @@ export function attachToRun(params: AttachToRunParams): 'running' | 'finalized' 
   pollTimer = setInterval(tick, RUN_POLL_INTERVAL_MS);
 
   try {
-    fsWatcher = fs.watch(runDir, () => {
-      scheduleImmediateTick();
-    });
-    fsWatcher.on('error', () => {
-      // Fall back silently to pollTimer.
-    });
+    fsWatcher = fs.watch(runDir, () => scheduleImmediateTick());
+    fsWatcher.on('error', () => {});
   } catch {
     // Poll timer drives everything reliably even if fs.watch is unavailable.
   }

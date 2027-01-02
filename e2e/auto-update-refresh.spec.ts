@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -47,7 +48,9 @@ async function startTestServer(options?: {
   initialCards?: Array<Record<string, unknown>>;
   initialPrs?: Array<Record<string, unknown>>;
 }): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-refresh-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-refresh-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   const fixtureFile = path.join(tempDir, 'gh-prs.json');
 
@@ -78,7 +81,11 @@ async function startTestServer(options?: {
     { mode: 0o755 },
   );
 
-  fs.writeFileSync(fixtureFile, JSON.stringify(options?.initialPrs ?? []), 'utf8');
+  fs.writeFileSync(
+    fixtureFile,
+    JSON.stringify(options?.initialPrs ?? []),
+    'utf8',
+  );
   fs.writeFileSync(
     dataFile,
     JSON.stringify(
@@ -190,7 +197,8 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
 
     await expect(control).toHaveClass(/refresh-active/);
     await expect(control.locator('.refresh-label')).toHaveText(/^\d+s$/);
-    const labelText = (await control.locator('.refresh-label').textContent())?.trim() ?? '';
+    const labelText =
+      (await control.locator('.refresh-label').textContent())?.trim() ?? '';
     const seconds = Number.parseInt(labelText, 10);
     expect(seconds).toBeGreaterThan(5);
     expect(seconds).toBeLessThanOrEqual(30);
@@ -218,7 +226,8 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
         {
           id: 'card_rhs_sync',
           title: 'Merged PR via RHS refresh',
-          description: 'Moves to Done when merged RHS refresh control is clicked',
+          description:
+            'Moves to Done when merged RHS refresh control is clicked',
           column: 'pr_review',
           prUrl: 'https://github.com/acme/ideas-board/pull/301',
           agentStatus: 'idle',
@@ -254,7 +263,9 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
       });
 
     await expect(
-      columnByTitle('PR Review').locator('.card-title', { hasText: 'Merged PR via RHS refresh' }),
+      columnByTitle('PR Review').locator('.card-title', {
+        hasText: 'Merged PR via RHS refresh',
+      }),
     ).toBeVisible();
 
     // Pause auto-refresh via integrated toggle button
@@ -263,7 +274,10 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     await expect(control).toHaveClass(/refresh-paused/);
     await expect(control.locator('.refresh-label')).toHaveText('Paused');
     await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(toggleBtn).toHaveAttribute('aria-label', 'Resume auto-refresh');
+    await expect(toggleBtn).toHaveAttribute(
+      'aria-label',
+      'Resume auto-refresh',
+    );
 
     // Mark PR #301 merged on GitHub, then click the main refresh button even while paused
     fs.writeFileSync(
@@ -286,7 +300,9 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     await triggerBtn.click();
 
     await expect(
-      columnByTitle('Done').locator('.card-title', { hasText: 'Merged PR via RHS refresh' }),
+      columnByTitle('Done').locator('.card-title', {
+        hasText: 'Merged PR via RHS refresh',
+      }),
     ).toBeVisible({ timeout: 5000 });
     await expect(page.locator('.sync-banner-success')).toContainText(
       'Auto-synced: moved 1 merged PR to Done.',
@@ -298,7 +314,8 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     await expect(toggleBtn).toHaveAttribute('aria-label', 'Pause auto-refresh');
     await expect(control).toHaveClass(/refresh-active/);
     await expect(control.locator('.refresh-label')).toHaveText(/^\d+s$/);
-    const resumedLabel = (await control.locator('.refresh-label').textContent())?.trim() ?? '';
+    const resumedLabel =
+      (await control.locator('.refresh-label').textContent())?.trim() ?? '';
     expect(Number.parseInt(resumedLabel, 10)).toBeGreaterThan(5);
     expect(Number.parseInt(resumedLabel, 10)).toBeLessThanOrEqual(30);
   });

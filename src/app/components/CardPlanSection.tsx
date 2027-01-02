@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardList,
@@ -9,6 +8,8 @@ import {
   Save,
   X,
 } from 'lucide-react';
+import { useRef, useState } from 'react';
+
 import { normalizePlanContent } from '../../shared/plan';
 import { isTerminalColumn, type Card } from '../../shared/types';
 import {
@@ -17,6 +18,7 @@ import {
   updateCardPlanApi,
   uploadCardAttachmentApi,
 } from '../api/boardApi';
+
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardPlanSectionProps {
@@ -40,17 +42,10 @@ export function CardPlanSection({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  useEffect(() => {
-    setApprovingPlan(false);
-    setDraftingPlan(false);
-    setIsEditing(false);
-    setEditorTab('write');
-    setSavingPlan(false);
-    setUploadingImage(false);
-  }, [card.id]);
-
   const { plan } = card;
-  const normalizedPlanContent = plan?.content ? normalizePlanContent(plan.content) : '';
+  const normalizedPlanContent = plan?.content
+    ? normalizePlanContent(plan.content)
+    : '';
   const isPlanReview = card.column === 'plan_review';
 
   if (!plan && !isPlanReview) {
@@ -145,7 +140,9 @@ export function CardPlanSection({
       if (!result.ok && result.error) onActionError(result.error);
     } catch {
       onActionError(
-        kind === 'approve' ? 'Failed to approve plan.' : 'Failed to start planning.',
+        kind === 'approve'
+          ? 'Failed to approve plan.'
+          : 'Failed to start planning.',
       );
     } finally {
       setBusy(false);
@@ -214,7 +211,11 @@ export function CardPlanSection({
               disabled={uploadingImage || savingPlan}
               title="Attach a screenshot image to the plan"
             >
-              {uploadingImage ? <RefreshCw size={12} className="spin" /> : <ImagePlus size={12} />}
+              {uploadingImage ? (
+                <RefreshCw size={12} className="spin" />
+              ) : (
+                <ImagePlus size={12} />
+              )}
               {uploadingImage ? 'Uploading...' : 'Attach Screenshot'}
             </button>
             <input
@@ -239,7 +240,9 @@ export function CardPlanSection({
               onChange={(e) => setDraftContent(e.target.value)}
               onPaste={(e) => {
                 const items = Array.from(e.clipboardData?.items ?? []);
-                const imageItem = items.find((item) => item.type.startsWith('image/'));
+                const imageItem = items.find((item) =>
+                  item.type.startsWith('image/'),
+                );
                 const file = imageItem?.getAsFile();
                 if (file) {
                   e.preventDefault();
@@ -263,7 +266,11 @@ export function CardPlanSection({
               onClick={() => void handleSavePlan()}
               disabled={savingPlan || uploadingImage}
             >
-              {savingPlan ? <RefreshCw size={13} className="spin" /> : <Save size={13} />}
+              {savingPlan ? (
+                <RefreshCw size={13} className="spin" />
+              ) : (
+                <Save size={13} />
+              )}
               {savingPlan ? 'Saving...' : 'Save Plan'}
             </button>
             <button
@@ -278,11 +285,15 @@ export function CardPlanSection({
           </div>
         </div>
       ) : normalizedPlanContent ? (
-        <MarkdownRenderer content={normalizedPlanContent} className="plan-content" />
+        <MarkdownRenderer
+          content={normalizedPlanContent}
+          className="plan-content"
+        />
       ) : (
         <div className="plan-empty">
-          No plan drafted yet. Click <strong>Draft Plan</strong> to ask the LLM to propose an
-          implementation plan, or click <strong>Edit</strong> to write one yourself.
+          No plan drafted yet. Click <strong>Draft Plan</strong> to ask the LLM
+          to propose an implementation plan, or click <strong>Edit</strong> to
+          write one yourself.
         </div>
       )}
 

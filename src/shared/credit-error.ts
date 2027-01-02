@@ -73,7 +73,9 @@ function parseAgyError(output: string): DetectedCreditError | null {
   return null;
 }
 
-function parseJsonStreamCreditError(output: string): DetectedCreditError | null {
+function parseJsonStreamCreditError(
+  output: string,
+): DetectedCreditError | null {
   const lines = output.split(/\r?\n/);
   for (const line of lines) {
     const trimmed = line.trim();
@@ -83,28 +85,36 @@ function parseJsonStreamCreditError(output: string): DetectedCreditError | null 
       const type = typeof parsed.type === 'string' ? parsed.type : '';
       const isErrorEvent =
         type === 'error' ||
-        (type === 'result' && Boolean(parsed.is_error || parsed.status === 'error'));
+        (type === 'result' &&
+          Boolean(parsed.is_error || parsed.status === 'error'));
       if (!isErrorEvent) continue;
 
-      const nested = parsed.error as Record<string, unknown> | string | undefined;
+      const nested = parsed.error as
+        Record<string, unknown> | string | undefined;
       const candidate =
         (typeof parsed.short_error === 'string' && parsed.short_error) ||
         (typeof parsed.message === 'string' && parsed.message) ||
         (typeof parsed.result === 'string' && parsed.result) ||
         (typeof nested === 'string' && nested) ||
-        (nested && typeof nested === 'object' && typeof nested.message === 'string'
+        (nested &&
+        typeof nested === 'object' &&
+        typeof nested.message === 'string'
           ? nested.message
           : '');
       const status =
         typeof parsed.status === 'string'
           ? parsed.status
-          : nested && typeof nested === 'object' && typeof nested.status === 'string'
+          : nested &&
+              typeof nested === 'object' &&
+              typeof nested.status === 'string'
             ? nested.status
             : '';
       const code =
         typeof parsed.error_code === 'number'
           ? parsed.error_code
-          : nested && typeof nested === 'object' && typeof nested.code === 'number'
+          : nested &&
+              typeof nested === 'object' &&
+              typeof nested.code === 'number'
             ? nested.code
             : undefined;
 
@@ -113,7 +123,8 @@ function parseJsonStreamCreditError(output: string): DetectedCreditError | null 
         code === 429 ||
         OUT_OF_CREDIT_PATTERNS.some((p) => p.test(candidate))
       ) {
-        const message = candidate.trim() || 'Quota exhausted (RESOURCE_EXHAUSTED).';
+        const message =
+          candidate.trim() || 'Quota exhausted (RESOURCE_EXHAUSTED).';
         return {
           message,
           resetHint: extractResetHint(message) ?? extractResetHint(output),
@@ -143,7 +154,8 @@ export function detectOutOfCredit(output: string): DetectedCreditError | null {
         .find((line) => pattern.test(line))
         ?.trim();
       return {
-        message: matchedLine || 'Agent ran out of credit or reached its quota limit.',
+        message:
+          matchedLine || 'Agent ran out of credit or reached its quota limit.',
         resetHint: extractResetHint(cleaned),
       };
     }
@@ -158,7 +170,8 @@ function findLatestAgentRunOutput(card: Pick<Card, 'comments'>): string | null {
     if (comment.author === 'user') continue;
     const text = comment.text.trim();
     if (text.startsWith('⚠️ Agent exited with')) continue;
-    if (text.startsWith('❌') || text.startsWith('🛑') || text.startsWith('✅')) return null;
+    if (text.startsWith('❌') || text.startsWith('🛑') || text.startsWith('✅'))
+      return null;
     if (comment.author === 'system') continue;
 
     const firstNewline = comment.text.indexOf('\n');
@@ -201,7 +214,10 @@ export function isCardOutOfCredit(
 }
 
 export function getCardAction(
-  card: Pick<Card, 'column' | 'agentStatus' | 'creditError' | 'comments' | 'updatedAt'>,
+  card: Pick<
+    Card,
+    'column' | 'agentStatus' | 'creditError' | 'comments' | 'updatedAt'
+  >,
 ): CardAction {
   if (card.column === 'cancelled') {
     return {

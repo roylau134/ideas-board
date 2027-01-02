@@ -1,5 +1,6 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
 import {
   DEFAULT_AGENT_COMMAND,
   extractCliBinaryName,
@@ -16,7 +17,10 @@ describe('cli-args helpers', () => {
 
   it('extracts normalized CLI binary name from commands and paths', () => {
     assert.equal(extractCliBinaryName('agy -p'), 'agy');
-    assert.equal(extractCliBinaryName('/usr/local/bin/agy --sandbox -p'), 'agy');
+    assert.equal(
+      extractCliBinaryName('/usr/local/bin/agy --sandbox -p'),
+      'agy',
+    );
     assert.equal(extractCliBinaryName('C:\\tools\\claude.exe -p'), 'claude');
     assert.equal(extractCliBinaryName('   '), '');
   });
@@ -54,7 +58,9 @@ Available subcommands:
     assert.equal(continueOpt.label, '-c, --continue');
     assert.deepEqual(continueOpt.aliases, ['--continue']);
 
-    const skipPerm = parsed.find((o) => o.flag === '--dangerously-skip-permissions');
+    const skipPerm = parsed.find(
+      (o) => o.flag === '--dangerously-skip-permissions',
+    );
     assert.ok(skipPerm);
     assert.equal(skipPerm.label, '--dangerously-skip-permissions');
     assert.equal(
@@ -85,7 +91,10 @@ Options:
     });
     assert.equal(parsed[1].flag, '--dangerously-skip-permissions');
     assert.equal(parsed[2].flag, '--output-format');
-    assert.equal(parsed[2].description, 'Output format (text, json, stream-json)');
+    assert.equal(
+      parsed[2].description,
+      'Output format (text, json, stream-json)',
+    );
   });
 
   it('detects enabled flags including aliases', () => {
@@ -123,7 +132,10 @@ Options:
     const withoutPrint = toggleCliArg(withSkip, printOpt, false);
     assert.equal(withoutPrint, 'agy --dangerously-skip-permissions');
 
-    assert.equal(toggleCliArg('agy --print --sandbox', printOpt, false), 'agy --sandbox');
+    assert.equal(
+      toggleCliArg('agy --print --sandbox', printOpt, false),
+      'agy --sandbox',
+    );
 
     const withPrintAgain = toggleCliArg(withoutPrint, printOpt, true);
     assert.equal(withPrintAgain, 'agy --dangerously-skip-permissions -p');

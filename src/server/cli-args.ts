@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+
 import {
   extractCliBinaryName,
   parseCliHelpOutput,
@@ -42,12 +43,17 @@ export function defaultHelpCommandRunner(
       },
       (err, stdout, stderr) => {
         if (!err) {
-          resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), exitCode: 0 });
+          resolve({
+            stdout: String(stdout ?? ''),
+            stderr: String(stderr ?? ''),
+            exitCode: 0,
+          });
           return;
         }
-        const code = typeof (err as { code?: unknown }).code === 'number'
-          ? (err as { code: number }).code
-          : null;
+        const code =
+          typeof (err as { code?: unknown }).code === 'number'
+            ? (err as { code: number }).code
+            : null;
         resolve({
           stdout: String(stdout ?? ''),
           stderr: String(stderr ?? ''),

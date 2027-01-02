@@ -1,12 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import type { Card } from '../../shared/types.js';
 import { getDataFilePath, store } from '../store.js';
+
 import { activeRuns } from './state.js';
 import type { AgentRunSpec, RunnerMeta } from './types.js';
 
-export const RUNNER_SCRIPT_PATH = fileURLToPath(new URL('../agent-runner.mjs', import.meta.url));
+export const RUNNER_SCRIPT_PATH = fileURLToPath(
+  new URL('../agent-runner.mjs', import.meta.url),
+);
 
 export function getRunsDir(): string {
   return (
@@ -51,7 +55,10 @@ export function isProcessAlive(pid: number | null | undefined): boolean {
   }
 }
 
-export function signalProcessGroupOrPid(pid: number, signal: NodeJS.Signals): void {
+export function signalProcessGroupOrPid(
+  pid: number,
+  signal: NodeJS.Signals,
+): void {
   if (process.platform !== 'win32') {
     try {
       process.kill(-pid, signal);
@@ -72,20 +79,25 @@ export function createRunId(cardId: string): string {
   return `run_${safeCardId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function findPersistedSpecForCard(card: Card): { runDir: string; spec: AgentRunSpec } | null {
+export function findPersistedSpecForCard(
+  card: Card,
+): { runDir: string; spec: AgentRunSpec } | null {
   const runsDir = getRunsDir();
   if (!fs.existsSync(runsDir)) return null;
 
   const runId = card.agentProgress?.runId;
   if (runId) {
     const directDir = path.join(runsDir, runId);
-    const directSpec = readJsonSafe<AgentRunSpec>(path.join(directDir, 'spec.json'));
+    const directSpec = readJsonSafe<AgentRunSpec>(
+      path.join(directDir, 'spec.json'),
+    );
     if (directSpec && directSpec.cardId === card.id) {
       return { runDir: directDir, spec: directSpec };
     }
   }
 
-  let best: { runDir: string; spec: AgentRunSpec; startedMs: number } | null = null;
+  let best: { runDir: string; spec: AgentRunSpec; startedMs: number } | null =
+    null;
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(runsDir, { withFileTypes: true });
@@ -96,7 +108,9 @@ export function findPersistedSpecForCard(card: Card): { runDir: string; spec: Ag
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const candidateDir = path.join(runsDir, entry.name);
-    const spec = readJsonSafe<AgentRunSpec>(path.join(candidateDir, 'spec.json'));
+    const spec = readJsonSafe<AgentRunSpec>(
+      path.join(candidateDir, 'spec.json'),
+    );
     if (!spec || spec.cardId !== card.id) continue;
     const startedMs = Date.parse(spec.startedAt) || 0;
     if (!best || startedMs > best.startedMs) {
@@ -133,9 +147,12 @@ export function cleanupOrphanedRunDirs(): void {
     if (card && card.agentStatus === 'running') {
       continue;
     }
-    const runnerMeta = readJsonSafe<RunnerMeta>(path.join(runDir, 'runner.json'));
+    const runnerMeta = readJsonSafe<RunnerMeta>(
+      path.join(runDir, 'runner.json'),
+    );
     const alive =
-      isProcessAlive(runnerMeta?.runnerPid) || isProcessAlive(runnerMeta?.childPid);
+      isProcessAlive(runnerMeta?.runnerPid) ||
+      isProcessAlive(runnerMeta?.childPid);
     if (!alive) {
       removeRunDirSafe(runDir);
     }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -42,7 +43,9 @@ async function waitForServer(baseUrl: string): Promise<void> {
 }
 
 async function startTestServer(): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-concurrency-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-concurrency-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -180,16 +183,22 @@ const timer = setInterval(() => {
     await todoCol.locator('.card', { hasText: 'e2e-card-1' }).click();
     const cardModal = page.locator('.modal');
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(cardModal.getByRole('button', { name: 'Kill Agent' })).toBeVisible();
+    await expect(
+      cardModal.getByRole('button', { name: 'Kill Agent' }),
+    ).toBeVisible();
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(inProgressCol.locator('.column-count')).toHaveText('1/1 max');
-    await expect(inProgressCol.locator('.card', { hasText: 'e2e-card-1' })).toBeVisible();
+    await expect(
+      inProgressCol.locator('.card', { hasText: 'e2e-card-1' }),
+    ).toBeVisible();
 
     // Start card 2 while card 1 is running -> card 2 stays queued in TODO
     await todoCol.locator('.card', { hasText: 'e2e-card-2' }).click();
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(cardModal.getByRole('button', { name: 'Cancel Queue' })).toBeVisible();
+    await expect(
+      cardModal.getByRole('button', { name: 'Cancel Queue' }),
+    ).toBeVisible();
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
     const queuedCard2 = todoCol.locator('.card', { hasText: 'e2e-card-2' });
@@ -203,14 +212,28 @@ const timer = setInterval(() => {
     await settingsModal.getByRole('button', { name: 'Save Settings' }).click();
 
     await expect(inProgressCol.locator('.column-count')).toHaveText('2/2 max');
-    await expect(inProgressCol.locator('.card', { hasText: 'e2e-card-2' })).toBeVisible();
+    await expect(
+      inProgressCol.locator('.card', { hasText: 'e2e-card-2' }),
+    ).toBeVisible();
 
     // Release both workers -> both finish cleanly in PR Review and count returns to 0/2 max
-    fs.writeFileSync(path.join(srv.tempDir, 'e2e-card-1.release'), 'ok', 'utf8');
-    fs.writeFileSync(path.join(srv.tempDir, 'e2e-card-2.release'), 'ok', 'utf8');
+    fs.writeFileSync(
+      path.join(srv.tempDir, 'e2e-card-1.release'),
+      'ok',
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(srv.tempDir, 'e2e-card-2.release'),
+      'ok',
+      'utf8',
+    );
 
-    await expect(prReviewCol.locator('.card', { hasText: 'e2e-card-1' })).toBeVisible();
-    await expect(prReviewCol.locator('.card', { hasText: 'e2e-card-2' })).toBeVisible();
+    await expect(
+      prReviewCol.locator('.card', { hasText: 'e2e-card-1' }),
+    ).toBeVisible();
+    await expect(
+      prReviewCol.locator('.card', { hasText: 'e2e-card-2' }),
+    ).toBeVisible();
     await expect(inProgressCol.locator('.column-count')).toHaveText('0/2 max');
   });
 });

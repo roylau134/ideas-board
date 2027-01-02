@@ -3,13 +3,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
+
 import type { Card } from '../shared/types.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-pr-sync-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-pr-sync-test-'),
+);
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('./store.js');
-const { countPrTracking, extractPrUrl, syncMergedPrs } = await import('./pr-sync.js');
+const { countPrTracking, extractPrUrl, syncMergedPrs } =
+  await import('./pr-sync.js');
 
 const createdCardIds: string[] = [];
 
@@ -42,7 +46,11 @@ describe('PR merge sync engine', () => {
 
   it('moves merged PR cards to done, backfills prUrl, and batches lookups per repo', async () => {
     const mergedCard = createTestCard({ column: 'pr_review' });
-    store.addComment(mergedCard.id, 'agent', 'PR_URL: https://github.com/acme/app/pull/5');
+    store.addComment(
+      mergedCard.id,
+      'agent',
+      'PR_URL: https://github.com/acme/app/pull/5',
+    );
 
     const openCard = createTestCard({
       column: 'request_ai_update',
@@ -82,14 +90,26 @@ describe('PR merge sync engine', () => {
     assert.deepEqual(calledRepos, ['acme/app']);
     assert.equal(result.checkedRepos, 1);
     assert.deepEqual(result.updatedPrUrlCardIds, [mergedCard.id]);
-    assert.deepEqual(result.mergedCardIds.sort(), [mergedCard.id, runningMergedCard.id].sort());
-    assert.deepEqual(stoppedIds.sort(), [mergedCard.id, runningMergedCard.id].sort());
+    assert.deepEqual(
+      result.mergedCardIds.sort(),
+      [mergedCard.id, runningMergedCard.id].sort(),
+    );
+    assert.deepEqual(
+      stoppedIds.sort(),
+      [mergedCard.id, runningMergedCard.id].sort(),
+    );
     assert.deepEqual(result.errors, []);
 
     assert.equal(store.getCard(mergedCard.id)?.column, 'done');
-    assert.equal(store.getCard(mergedCard.id)?.prUrl, 'https://github.com/acme/app/pull/5');
+    assert.equal(
+      store.getCard(mergedCard.id)?.prUrl,
+      'https://github.com/acme/app/pull/5',
+    );
     assert.equal(store.getCard(mergedCard.id)?.agentStatus, 'idle');
-    assert.match(store.getCard(mergedCard.id)?.comments.at(-1)?.text ?? '', /PR #5 is merged/);
+    assert.match(
+      store.getCard(mergedCard.id)?.comments.at(-1)?.text ?? '',
+      /PR #5 is merged/,
+    );
 
     assert.equal(store.getCard(runningMergedCard.id)?.column, 'done');
     assert.equal(store.getCard(runningMergedCard.id)?.agentStatus, 'idle');
@@ -132,8 +152,12 @@ describe('PR merge sync engine', () => {
   });
 
   it('continues syncing other repos when one repo lookup fails', async () => {
-    const failingCard = createTestCard({ prUrl: 'https://github.com/acme/failing/pull/1' });
-    const okCard = createTestCard({ prUrl: 'https://github.com/acme/ok/pull/2' });
+    const failingCard = createTestCard({
+      prUrl: 'https://github.com/acme/failing/pull/1',
+    });
+    const okCard = createTestCard({
+      prUrl: 'https://github.com/acme/ok/pull/2',
+    });
 
     const result = await syncMergedPrs({
       store,
@@ -156,7 +180,9 @@ describe('PR merge sync engine', () => {
   });
 
   it('does not recreate a card deleted while fetchMerged is in flight', async () => {
-    const card = createTestCard({ prUrl: 'https://github.com/acme/race/pull/3' });
+    const card = createTestCard({
+      prUrl: 'https://github.com/acme/race/pull/3',
+    });
     const stoppedIds: string[] = [];
 
     const result = await syncMergedPrs({
@@ -181,11 +207,21 @@ describe('PR merge sync engine', () => {
       prUrl: 'https://github.com/acme/app/pull/10',
     });
     const trackedFromComment = createTestCard({ column: 'pr_review' });
-    store.addComment(trackedFromComment.id, 'agent', 'PR_URL: https://github.com/acme/app/pull/11');
+    store.addComment(
+      trackedFromComment.id,
+      'agent',
+      'PR_URL: https://github.com/acme/app/pull/11',
+    );
     createTestCard({ column: 'pr_review' });
     createTestCard({ column: 'todo' });
-    createTestCard({ column: 'done', prUrl: 'https://github.com/acme/app/pull/12' });
-    createTestCard({ column: 'cancelled', prUrl: 'https://github.com/acme/app/pull/13' });
+    createTestCard({
+      column: 'done',
+      prUrl: 'https://github.com/acme/app/pull/12',
+    });
+    createTestCard({
+      column: 'cancelled',
+      prUrl: 'https://github.com/acme/app/pull/13',
+    });
 
     assert.deepEqual(countPrTracking(store.getState().cards), {
       trackedPrCards: 2,
@@ -225,7 +261,10 @@ describe('PR merge sync engine', () => {
       fetchPrStates: async () =>
         new Map([
           [44, { number: 44, state: 'merged', headRefName: 'feat/shorthand' }],
-          [45, { number: 45, state: 'merged', headRefName: 'feat/auto-move-pr' }],
+          [
+            45,
+            { number: 45, state: 'merged', headRefName: 'feat/auto-move-pr' },
+          ],
         ]),
     });
 
@@ -277,11 +316,20 @@ describe('PR merge sync engine', () => {
     assert.deepEqual(first.statusUpdatedCardIds, [conflictCard.id]);
     assert.equal(store.getCard(closedCard.id)?.column, 'triage');
     assert.equal(store.getCard(closedCard.id)?.prStatus?.state, 'closed');
-    assert.match(store.getCard(closedCard.id)?.comments.at(-1)?.text ?? '', /closed without merging/);
+    assert.match(
+      store.getCard(closedCard.id)?.comments.at(-1)?.text ?? '',
+      /closed without merging/,
+    );
 
     assert.equal(store.getCard(conflictCard.id)?.column, 'pr_review');
-    assert.equal(store.getCard(conflictCard.id)?.prStatus?.mergeable, 'conflicting');
-    assert.equal(store.getCard(conflictCard.id)?.prStatus?.reviewDecision, 'changes_requested');
+    assert.equal(
+      store.getCard(conflictCard.id)?.prStatus?.mergeable,
+      'conflicting',
+    );
+    assert.equal(
+      store.getCard(conflictCard.id)?.prStatus?.reviewDecision,
+      'changes_requested',
+    );
 
     store.updateCard(closedCard.id, { column: 'pr_review' });
     const second = await syncMergedPrs({
@@ -305,7 +353,9 @@ describe('PR merge sync engine', () => {
     assert.deepEqual(second.closedCardIds, []);
     assert.equal(store.getCard(closedCard.id)?.column, 'pr_review');
 
-    store.updateCard(conflictCard.id, { prUrl: 'https://github.com/acme/app/pull/62' });
+    store.updateCard(conflictCard.id, {
+      prUrl: 'https://github.com/acme/app/pull/62',
+    });
     assert.equal(store.getCard(conflictCard.id)?.prStatus, undefined);
   });
 
@@ -361,7 +411,11 @@ describe('PR merge sync engine', () => {
       column: 'pr_review',
     });
     createdCardIds.push(card.id);
-    store.addComment(card.id, 'user', 'Also see https://github.com/acme/app/pull/43');
+    store.addComment(
+      card.id,
+      'user',
+      'Also see https://github.com/acme/app/pull/43',
+    );
     store.addComment(
       card.id,
       'agent',
@@ -458,7 +512,9 @@ describe('PR merge sync engine', () => {
 
     store.updateConfig({
       repoPath: tempDir,
-      repos: [{ id: 'default', name: 'ideas-board', path: tempDir, prompt: '' }],
+      repos: [
+        { id: 'default', name: 'ideas-board', path: tempDir, prompt: '' },
+      ],
       defaultRepoId: 'default',
     });
 
@@ -470,7 +526,10 @@ describe('PR merge sync engine', () => {
         calledRepos.push(ownerRepo);
         return new Map([
           [71, { number: 71, state: 'open', headRefName: 'fix/idea-71' }],
-          [72, { number: 72, state: 'open', headRefName: 'fix/idea-71-real-pr' }],
+          [
+            72,
+            { number: 72, state: 'open', headRefName: 'fix/idea-71-real-pr' },
+          ],
         ]);
       },
     });
@@ -542,8 +601,14 @@ describe('PR merge sync engine', () => {
 
     assert.deepEqual(calledRepos.sort(), ['org/repo-a', 'org/repo-b']);
     assert.deepEqual(result.errors, []);
-    assert.equal(store.getCard(cardA.id)?.prUrl, 'https://github.com/org/repo-a/pull/10');
-    assert.equal(store.getCard(cardB.id)?.prUrl, 'https://github.com/org/repo-b/pull/20');
+    assert.equal(
+      store.getCard(cardA.id)?.prUrl,
+      'https://github.com/org/repo-a/pull/10',
+    );
+    assert.equal(
+      store.getCard(cardB.id)?.prUrl,
+      'https://github.com/org/repo-b/pull/20',
+    );
     assert.equal(store.getCard(cardBMismatch.id)?.prUrl, undefined);
     assert.equal(result.trackedPrCards, 2);
     assert.equal(result.untrackedPrReviewCards, 0);

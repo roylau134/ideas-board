@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -42,7 +43,9 @@ async function waitForServer(baseUrl: string): Promise<void> {
 }
 
 async function startTestServer(): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-cli-args-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-cli-args-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -105,7 +108,9 @@ test.describe('CLI default -p and Settings CLI arguments auto-fetch checklist', 
   }) => {
     // 1. Fresh state defaults to `agy -p`
     const stateRes = await fetch(`${server.baseUrl}/api/state`);
-    const initialState = (await stateRes.json()) as { config: { agentCommand: string } };
+    const initialState = (await stateRes.json()) as {
+      config: { agentCommand: string };
+    };
     expect(initialState.config.agentCommand).toBe('agy -p');
 
     // Create a stub CLI script to test dynamic --help fetching for any CLI binary
@@ -134,11 +139,15 @@ EOF
     // 2. Point to stub CLI to verify dynamic --help fetching (deterministic across environments)
     await cmdInput.fill(`${stubCliPath} -p`);
 
-    const argsGroup = page.getByRole('group', { name: 'Available my-agent-cli CLI arguments' });
+    const argsGroup = page.getByRole('group', {
+      name: 'Available my-agent-cli CLI arguments',
+    });
     await expect(argsGroup).toBeVisible();
 
     const printCheckbox = argsGroup
-      .locator('label', { has: page.locator('code', { hasText: /^-p, --print$/ }) })
+      .locator('label', {
+        has: page.locator('code', { hasText: /^-p, --print$/ }),
+      })
       .locator('input[type="checkbox"]');
     const skipPermCheckbox = argsGroup
       .locator('label', { hasText: '--dangerously-skip-permissions' })
@@ -154,7 +163,9 @@ EOF
 
     // 3. Checking flags updates the command while keeping -p at the end
     await skipPermCheckbox.check();
-    await expect(cmdInput).toHaveValue(`${stubCliPath} --dangerously-skip-permissions -p`);
+    await expect(cmdInput).toHaveValue(
+      `${stubCliPath} --dangerously-skip-permissions -p`,
+    );
 
     await sandboxCheckbox.check();
     await expect(cmdInput).toHaveValue(
@@ -176,13 +187,17 @@ EOF
 
     // 5. Unchecking -p removes it from the command
     await printCheckbox.uncheck();
-    await expect(cmdInput).toHaveValue(`${stubCliPath} --dangerously-skip-permissions --sandbox`);
+    await expect(cmdInput).toHaveValue(
+      `${stubCliPath} --dangerously-skip-permissions --sandbox`,
+    );
 
     // 6. Optional screenshot capture with real `agy -p` if requested
     const screenshotPath = process.env.CAPTURE_CLI_ARGS_SCREENSHOT;
     if (screenshotPath) {
       await cmdInput.fill('agy --dangerously-skip-permissions -p');
-      const agyGroup = page.getByRole('group', { name: 'Available agy CLI arguments' });
+      const agyGroup = page.getByRole('group', {
+        name: 'Available agy CLI arguments',
+      });
       await expect(agyGroup.locator('.cli-arg-item').first()).toBeVisible();
       await page.locator('.modal').screenshot({ path: screenshotPath });
     }

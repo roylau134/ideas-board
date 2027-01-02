@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
+
 import {
   canResolveConflict,
   COLUMNS,
@@ -10,7 +11,9 @@ import {
   type ColumnId,
 } from '../shared/types.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-agent-test-'),
+);
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('./store.js');
@@ -28,7 +31,11 @@ const {
 const createdCardIds: string[] = [];
 
 function createTestCard(column?: ColumnId, prUrl?: string) {
-  const card = store.createCard({ title: 'Test card', description: 'desc', column });
+  const card = store.createCard({
+    title: 'Test card',
+    description: 'desc',
+    column,
+  });
   if (prUrl !== undefined) {
     store.updateCard(card.id, { prUrl });
   }
@@ -61,11 +68,17 @@ describe('resolve conflict helpers and runner', () => {
     assert.equal(canResolveConflict({ column: 'pr_review' }), true);
     assert.equal(canResolveConflict({ column: 'request_ai_update' }), true);
     assert.equal(
-      canResolveConflict({ column: 'todo', prUrl: 'https://github.com/org/repo/pull/42' }),
+      canResolveConflict({
+        column: 'todo',
+        prUrl: 'https://github.com/org/repo/pull/42',
+      }),
       true,
     );
     assert.equal(
-      canResolveConflict({ column: 'done', prUrl: 'https://github.com/org/repo/pull/99' }),
+      canResolveConflict({
+        column: 'done',
+        prUrl: 'https://github.com/org/repo/pull/99',
+      }),
       true,
     );
     assert.equal(canResolveConflict({ column: 'triage' }), false);
@@ -74,7 +87,10 @@ describe('resolve conflict helpers and runner', () => {
     assert.equal(canResolveConflict({ column: 'done' }), false);
     assert.equal(canResolveConflict({ column: 'cancelled' }), false);
     assert.equal(
-      canResolveConflict({ column: 'cancelled', prUrl: 'https://github.com/org/repo/pull/99' }),
+      canResolveConflict({
+        column: 'cancelled',
+        prUrl: 'https://github.com/org/repo/pull/99',
+      }),
       false,
     );
   });
@@ -112,15 +128,27 @@ describe('resolve conflict helpers and runner', () => {
   });
 
   it('resolves agent task mode correctly', () => {
-    assert.equal(resolveAgentTaskMode({ column: 'pr_review' }, 'resolve_conflict'), 'resolve_conflict');
-    assert.equal(resolveAgentTaskMode({ column: 'request_ai_update' }, 'resolve_conflict'), 'resolve_conflict');
-    assert.equal(resolveAgentTaskMode({ column: 'request_ai_update' }), 'update');
+    assert.equal(
+      resolveAgentTaskMode({ column: 'pr_review' }, 'resolve_conflict'),
+      'resolve_conflict',
+    );
+    assert.equal(
+      resolveAgentTaskMode({ column: 'request_ai_update' }, 'resolve_conflict'),
+      'resolve_conflict',
+    );
+    assert.equal(
+      resolveAgentTaskMode({ column: 'request_ai_update' }),
+      'update',
+    );
     assert.equal(resolveAgentTaskMode({ column: 'todo' }), 'implement');
     assert.equal(resolveAgentTaskMode({ column: 'pr_review' }), 'implement');
   });
 
   it('builds a conflict-resolution prompt including PR URL when present', () => {
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/7',
+    );
     const prompt = buildPrompt(card, 'Run npm test', 'resolve_conflict');
     assert.match(prompt, /Repository Context:\nRun npm test/);
     assert.match(prompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/7/);
@@ -145,7 +173,10 @@ describe('resolve conflict helpers and runner', () => {
       '',
       'resolve_conflict',
     );
-    assert.match(promptCommentPr, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/88/);
+    assert.match(
+      promptCommentPr,
+      /PR URL: https:\/\/github\.com\/org\/repo\/pull\/88/,
+    );
 
     const updateCard = createTestCard('request_ai_update');
     assert.match(buildPrompt(updateCard, ''), /Apply the requested updates/);
@@ -170,11 +201,16 @@ describe('resolve conflict helpers and runner', () => {
     assert.match(continuePrompt, /pr-screenshots/);
     assert.match(continuePrompt, /\?raw=true/);
 
-    const implementRunContinuePrompt = buildPrompt(todoCard, '', 'implement', { runMode: 'continue' });
+    const implementRunContinuePrompt = buildPrompt(todoCard, '', 'implement', {
+      runMode: 'continue',
+    });
     assert.match(implementRunContinuePrompt, /pr-screenshots/);
     assert.match(implementRunContinuePrompt, /\?raw=true/);
 
-    const conflictCard = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const conflictCard = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/7',
+    );
     const conflictPrompt = buildPrompt(conflictCard, '', 'resolve_conflict');
     assert.doesNotMatch(conflictPrompt, /pr-screenshots/);
     assert.doesNotMatch(conflictPrompt, /\?raw=true/);
@@ -182,8 +218,14 @@ describe('resolve conflict helpers and runner', () => {
 
   it('enforces append-only new commits and merge-only base sync across all non-plan modes (run & continue), and omits it in plan mode', () => {
     const todoCard = createTestCard('todo');
-    const prCard = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
-    const updateCard = createTestCard('request_ai_update', 'https://github.com/org/repo/pull/8');
+    const prCard = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/7',
+    );
+    const updateCard = createTestCard(
+      'request_ai_update',
+      'https://github.com/org/repo/pull/8',
+    );
 
     const nonPlanCases: Array<{
       card: ReturnType<typeof createTestCard>;
@@ -202,45 +244,104 @@ describe('resolve conflict helpers and runner', () => {
 
     for (const { card, mode, runMode } of nonPlanCases) {
       const prompt = buildPrompt(card, '', mode, { runMode });
-      assert.match(prompt, /Git History Policy \(strict\):/, `${mode}/${runMode} should include Git History Policy`);
-      assert.match(prompt, /new commit/i, `${mode}/${runMode} should require new commits`);
-      assert.match(prompt, /do NOT amend/i, `${mode}/${runMode} should forbid amending`);
-      assert.match(prompt, /No rebase at all/i, `${mode}/${runMode} should forbid rebasing`);
-      assert.match(prompt, /always use `git merge`/i, `${mode}/${runMode} should require git merge`);
-      assert.match(prompt, /`main`\/`master`/, `${mode}/${runMode} should mention main/master`);
-      assert.doesNotMatch(prompt, /merge or rebase|rebase onto/i, `${mode}/${runMode} must not suggest rebasing`);
+      assert.match(
+        prompt,
+        /Git History Policy \(strict\):/,
+        `${mode}/${runMode} should include Git History Policy`,
+      );
+      assert.match(
+        prompt,
+        /new commit/i,
+        `${mode}/${runMode} should require new commits`,
+      );
+      assert.match(
+        prompt,
+        /do NOT amend/i,
+        `${mode}/${runMode} should forbid amending`,
+      );
+      assert.match(
+        prompt,
+        /No rebase at all/i,
+        `${mode}/${runMode} should forbid rebasing`,
+      );
+      assert.match(
+        prompt,
+        /always use `git merge`/i,
+        `${mode}/${runMode} should require git merge`,
+      );
+      assert.match(
+        prompt,
+        /`main`\/`master`/,
+        `${mode}/${runMode} should mention main/master`,
+      );
+      assert.doesNotMatch(
+        prompt,
+        /merge or rebase|rebase onto/i,
+        `${mode}/${runMode} must not suggest rebasing`,
+      );
     }
 
     for (const runMode of ['run', 'continue'] as const) {
       const planPrompt = buildPrompt(todoCard, '', 'plan', { runMode });
-      assert.doesNotMatch(planPrompt, /Git History Policy \(strict\):/, `plan/${runMode} should omit Git History Policy`);
-      assert.doesNotMatch(planPrompt, /merge or rebase|rebase onto/i, `plan/${runMode} must not suggest rebasing`);
+      assert.doesNotMatch(
+        planPrompt,
+        /Git History Policy \(strict\):/,
+        `plan/${runMode} should omit Git History Policy`,
+      );
+      assert.doesNotMatch(
+        planPrompt,
+        /merge or rebase|rebase onto/i,
+        `plan/${runMode} must not suggest rebasing`,
+      );
     }
   });
 
   it('does not add pre-PR merge conflict check ceremony to prompts (server guards PR conflicts instead)', () => {
     const todoCard = createTestCard('todo');
     const implementPrompt = buildPrompt(todoCard, '', 'implement');
-    assert.doesNotMatch(implementPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.doesNotMatch(
+      implementPrompt,
+      /Before PR Creation \/ Push \(Merge Conflict Check\):/,
+    );
 
     const updateCard = createTestCard('request_ai_update');
     const updatePrompt = buildPrompt(updateCard, '', 'update');
-    assert.doesNotMatch(updatePrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.doesNotMatch(
+      updatePrompt,
+      /Before PR Creation \/ Push \(Merge Conflict Check\):/,
+    );
 
     const continueCard = createTestCard('pr_review');
     const continuePrompt = buildPrompt(continueCard, '', 'continue');
-    assert.doesNotMatch(continuePrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.doesNotMatch(
+      continuePrompt,
+      /Before PR Creation \/ Push \(Merge Conflict Check\):/,
+    );
     assert.match(continuePrompt, /do NOT rebase or force-push/);
 
-    const implementRunContinuePrompt = buildPrompt(todoCard, '', 'implement', { runMode: 'continue' });
-    assert.doesNotMatch(implementRunContinuePrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    const implementRunContinuePrompt = buildPrompt(todoCard, '', 'implement', {
+      runMode: 'continue',
+    });
+    assert.doesNotMatch(
+      implementRunContinuePrompt,
+      /Before PR Creation \/ Push \(Merge Conflict Check\):/,
+    );
 
     const planPrompt = buildPrompt(todoCard, '', 'plan');
-    assert.doesNotMatch(planPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.doesNotMatch(
+      planPrompt,
+      /Before PR Creation \/ Push \(Merge Conflict Check\):/,
+    );
 
-    const conflictCard = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const conflictCard = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/7',
+    );
     const conflictPrompt = buildPrompt(conflictCard, '', 'resolve_conflict');
-    assert.doesNotMatch(conflictPrompt, /Before PR Creation \/ Push \(Merge Conflict Check\):/);
+    assert.doesNotMatch(
+      conflictPrompt,
+      /Before PR Creation \/ Push \(Merge Conflict Check\):/,
+    );
     assert.match(conflictPrompt, /always use `git merge`/);
   });
 
@@ -254,7 +355,10 @@ describe('resolve conflict helpers and runner', () => {
     );
     store.updateConfig({ agentCommand: `node ${captureScript}` });
 
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/12');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/12',
+    );
     const transitions: string[] = [];
     const unsubscribe = store.subscribe((state) => {
       const updated = state.cards.find((c) => c.id === card.id);
@@ -273,10 +377,16 @@ describe('resolve conflict helpers and runner', () => {
     const updated = store.getCard(card.id);
     assert.equal(updated?.agentStatus, 'idle');
     assert.match(updated?.comments[0]?.text ?? '', /Resolving merge conflicts/);
-    assert.match(updated?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /Merge conflicts resolved \(exit 0\)/,
+    );
 
     const capturedPrompt = fs.readFileSync(promptOutFile, 'utf8');
-    assert.match(capturedPrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/12/);
+    assert.match(
+      capturedPrompt,
+      /PR URL: https:\/\/github\.com\/org\/repo\/pull\/12/,
+    );
     assert.match(capturedPrompt, /Resolve any merge conflicts/);
   });
 
@@ -301,11 +411,17 @@ describe('resolve conflict helpers and runner', () => {
     const updated = store.getCard(card.id);
     assert.equal(updated?.column, 'pr_review');
     assert.equal(updated?.agentStatus, 'error');
-    assert.match(updated?.comments.at(-1)?.text ?? '', /invalid or missing local repo path/);
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /invalid or missing local repo path/,
+    );
   });
 
   it('records error without wedging when agentCommand is empty', async () => {
-    assert.match(validateAgentCommand('   ') ?? '', /agent CLI command is empty/i);
+    assert.match(
+      validateAgentCommand('   ') ?? '',
+      /agent CLI command is empty/i,
+    );
     assert.equal(validateAgentCommand('agy -p'), null);
 
     store.updateConfig({ agentCommand: '   ' });
@@ -317,13 +433,23 @@ describe('resolve conflict helpers and runner', () => {
     const updated = store.getCard(card.id);
     assert.equal(updated?.column, 'pr_review');
     assert.equal(updated?.agentStatus, 'error');
-    assert.match(updated?.comments.at(-1)?.text ?? '', /agent CLI command is empty/i);
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /agent CLI command is empty/i,
+    );
   });
 
   it('cancels pending scheduled run and ignores duplicate concurrent calls', async () => {
     const slowScript = path.join(tempDir, 'slow-agent.mjs');
-    fs.writeFileSync(slowScript, 'setTimeout(() => process.exit(0), 250);\n', 'utf8');
-    store.updateConfig({ agentCommand: `node ${slowScript}`, autoPickDelaySec: 60 });
+    fs.writeFileSync(
+      slowScript,
+      'setTimeout(() => process.exit(0), 250);\n',
+      'utf8',
+    );
+    store.updateConfig({
+      agentCommand: `node ${slowScript}`,
+      autoPickDelaySec: 60,
+    });
 
     const card = createTestCard('request_ai_update');
     scheduleCardIfEligible(card.id);
@@ -371,16 +497,39 @@ describe('out-of-credit handling and continue flow', () => {
     assert.match(runPrompt, /Implement this task on a branch/);
     assert.doesNotMatch(runPrompt, /ran out of credit/);
     assert.match(continuePrompt, /ran out of credit\/quota/);
-    assert.match(continuePrompt, /continue from where the previous run stopped/i);
+    assert.match(
+      continuePrompt,
+      /continue from where the previous run stopped/i,
+    );
 
-    const updateCard = store.updateCard(card.id, { column: 'request_ai_update' })!;
-    const continueUpdatePrompt = buildPrompt(updateCard, 'repo ctx', undefined, 'continue');
-    assert.match(continueUpdatePrompt, /continue applying the requested updates/i);
+    const updateCard = store.updateCard(card.id, {
+      column: 'request_ai_update',
+    })!;
+    const continueUpdatePrompt = buildPrompt(
+      updateCard,
+      'repo ctx',
+      undefined,
+      'continue',
+    );
+    assert.match(
+      continueUpdatePrompt,
+      /continue applying the requested updates/i,
+    );
 
-    const conflictPrompt = buildPrompt(card, 'repo ctx', 'resolve_conflict', 'continue');
+    const conflictPrompt = buildPrompt(
+      card,
+      'repo ctx',
+      'resolve_conflict',
+      'continue',
+    );
     assert.match(conflictPrompt, /continue resolving the merge conflicts/i);
 
-    const commentResumePrompt = buildPrompt(card, 'repo ctx', 'continue', 'continue');
+    const commentResumePrompt = buildPrompt(
+      card,
+      'repo ctx',
+      'continue',
+      'continue',
+    );
     assert.match(commentResumePrompt, /ran out of credit\/quota/);
     assert.match(commentResumePrompt, /continue addressing the user comment/i);
 
@@ -427,7 +576,10 @@ describe('out-of-credit handling and continue flow', () => {
     assert.equal(updated?.agentProgress?.phase, 'out_of_credit');
     assert.equal(updated?.creditError?.resetHint, 'Resets in 10h17m59s.');
     assert.match(updated?.creditError?.message ?? '', /RESOURCE_EXHAUSTED/);
-    assert.match(updated?.comments.at(-1)?.text ?? '', /Click \*\*Continue\*\*/);
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /Click \*\*Continue\*\*/,
+    );
     assert.doesNotMatch(updated?.comments.at(-1)?.text ?? '', /and retry\./);
   });
 
@@ -438,7 +590,10 @@ describe('out-of-credit handling and continue flow', () => {
       `console.error(${JSON.stringify(agyErrorLine)});\nprocess.exit(3);\n`,
       'utf8',
     );
-    const promptCapturePath = path.join(tempDir, 'captured-credit-continue-prompt.txt');
+    const promptCapturePath = path.join(
+      tempDir,
+      'captured-credit-continue-prompt.txt',
+    );
     const continueScript = path.join(tempDir, 'continue-pass.mjs');
     fs.writeFileSync(
       continueScript,
@@ -447,10 +602,16 @@ describe('out-of-credit handling and continue flow', () => {
     );
 
     store.updateConfig({ agentCommand: `node ${quotaScript}` });
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/7');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/7',
+    );
     await runAgentForCard(card.id, { mode: 'resolve_conflict' });
     assert.equal(store.getCard(card.id)?.agentStatus, 'out_of_credit');
-    assert.equal(store.getCard(card.id)?.agentProgress?.mode, 'resolve_conflict');
+    assert.equal(
+      store.getCard(card.id)?.agentProgress?.mode,
+      'resolve_conflict',
+    );
 
     store.updateConfig({ agentCommand: `node ${continueScript}` });
     await runAgentForCard(card.id, { runMode: 'continue' });
@@ -476,7 +637,11 @@ describe('out-of-credit handling and continue flow', () => {
       'utf8',
     );
     const genericErrScript = path.join(tempDir, 'quota-then-err-2.mjs');
-    fs.writeFileSync(genericErrScript, 'console.error("build failed"); process.exit(1);\n', 'utf8');
+    fs.writeFileSync(
+      genericErrScript,
+      'console.error("build failed"); process.exit(1);\n',
+      'utf8',
+    );
 
     store.updateConfig({ agentCommand: `node ${quotaScript}` });
     const card = createTestCard('todo');
@@ -532,29 +697,65 @@ describe('continue from user comment mode', () => {
   });
 
   it('resolves continue task mode explicitly regardless of column', () => {
-    assert.equal(resolveAgentTaskMode({ column: 'pr_review' }, 'continue'), 'continue');
-    assert.equal(resolveAgentTaskMode({ column: 'triage' }, 'continue'), 'continue');
-    assert.equal(resolveAgentTaskMode({ column: 'todo' }, 'continue'), 'continue');
-    assert.equal(resolveAgentTaskMode({ column: 'request_ai_update' }, 'continue'), 'continue');
+    assert.equal(
+      resolveAgentTaskMode({ column: 'pr_review' }, 'continue'),
+      'continue',
+    );
+    assert.equal(
+      resolveAgentTaskMode({ column: 'triage' }, 'continue'),
+      'continue',
+    );
+    assert.equal(
+      resolveAgentTaskMode({ column: 'todo' }, 'continue'),
+      'continue',
+    );
+    assert.equal(
+      resolveAgentTaskMode({ column: 'request_ai_update' }, 'continue'),
+      'continue',
+    );
   });
 
   it('builds a continue prompt highlighting the specified user comment', () => {
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/21');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/21',
+    );
     const firstUser = store.addComment(card.id, 'user', 'Initial feedback')!;
     const agentNote = store.addComment(card.id, 'agent', 'Agent note')!;
-    const secondUser = store.addComment(card.id, 'user', 'Add a small Continue button')!;
+    const secondUser = store.addComment(
+      card.id,
+      'user',
+      'Add a small Continue button',
+    )!;
 
     const latestCard = store.getCard(card.id)!;
-    const targetedPrompt = buildPrompt(latestCard, 'Cover changes with tests', 'continue', {
-      triggerCommentId: firstUser.id,
-    });
-    assert.match(targetedPrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/21/);
-    assert.match(targetedPrompt, /User Comment to Continue From:\nInitial feedback/);
-    assert.match(targetedPrompt, /Continue working on this task by addressing the user comment above/);
+    const targetedPrompt = buildPrompt(
+      latestCard,
+      'Cover changes with tests',
+      'continue',
+      {
+        triggerCommentId: firstUser.id,
+      },
+    );
+    assert.match(
+      targetedPrompt,
+      /PR URL: https:\/\/github\.com\/org\/repo\/pull\/21/,
+    );
+    assert.match(
+      targetedPrompt,
+      /User Comment to Continue From:\nInitial feedback/,
+    );
+    assert.match(
+      targetedPrompt,
+      /Continue working on this task by addressing the user comment above/,
+    );
 
     // Falls back to latest user comment when triggerCommentId is omitted
     const fallbackPrompt = buildPrompt(latestCard, '', 'continue');
-    assert.match(fallbackPrompt, /User Comment to Continue From:\nAdd a small Continue button/);
+    assert.match(
+      fallbackPrompt,
+      /User Comment to Continue From:\nAdd a small Continue button/,
+    );
 
     // Does not treat an agent comment ID as a user trigger comment
     const agentIdPrompt = buildPrompt(latestCard, '', 'continue', {
@@ -565,16 +766,25 @@ describe('continue from user comment mode', () => {
   });
 
   it('runs continue mode with triggerCommentId, passes prompt to agent, and returns to pr_review', async () => {
-    const promptOutFile = path.join(tempDir, 'captured-comment-continue-prompt.txt');
+    const promptOutFile = path.join(
+      tempDir,
+      'captured-comment-continue-prompt.txt',
+    );
     const captureScript = path.join(tempDir, 'capture-continue-agent.mjs');
     fs.writeFileSync(
       captureScript,
       `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(promptOutFile)}, process.argv.at(-1) ?? ''); process.exit(0);`,
       'utf8',
     );
-    store.updateConfig({ agentCommand: `node ${captureScript}`, autoPickDelaySec: 60 });
+    store.updateConfig({
+      agentCommand: `node ${captureScript}`,
+      autoPickDelaySec: 60,
+    });
 
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/35');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/35',
+    );
     const userComment = store.addComment(
       card.id,
       'user',
@@ -601,20 +811,33 @@ describe('continue from user comment mode', () => {
     assert.equal(updated?.agentStatus, 'idle');
     assert.equal(updated?.agentProgress?.mode, 'continue');
     assert.equal(updated?.agentProgress?.phase, 'completed');
-    assert.ok(updated?.comments.some((c) => c.text.includes('Continuing work from comment')));
-    assert.match(updated?.comments.at(-1)?.text ?? '', /Continued work from comment \(exit 0\)/);
+    assert.ok(
+      updated?.comments.some((c) =>
+        c.text.includes('Continuing work from comment'),
+      ),
+    );
+    assert.match(
+      updated?.comments.at(-1)?.text ?? '',
+      /Continued work from comment \(exit 0\)/,
+    );
 
     const capturedPrompt = fs.readFileSync(promptOutFile, 'utf8');
     assert.match(
       capturedPrompt,
       /User Comment to Continue From:\nPlease also add keyboard accessibility to the modal/,
     );
-    assert.match(capturedPrompt, /PR URL: https:\/\/github\.com\/org\/repo\/pull\/35/);
+    assert.match(
+      capturedPrompt,
+      /PR URL: https:\/\/github\.com\/org\/repo\/pull\/35/,
+    );
     assert.match(capturedPrompt, /do NOT rebase or force-push/i);
   });
 
   it('includes conflict-resolution guidance in continue prompts and surfaces conflicting PR status', () => {
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/42');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/42',
+    );
     store.updateCard(card.id, {
       prStatus: {
         number: 42,
@@ -623,34 +846,64 @@ describe('continue from user comment mode', () => {
         checkedAt: new Date().toISOString(),
       },
     });
-    const userComment = store.addComment(card.id, 'user', 'Please fix the typo too')!;
+    const userComment = store.addComment(
+      card.id,
+      'user',
+      'Please fix the typo too',
+    )!;
     const latestCard = store.getCard(card.id)!;
 
     const continuePrompt = buildPrompt(latestCard, '', 'continue', {
       triggerCommentId: userComment.id,
     });
-    assert.match(continuePrompt, /PR Merge Status: Merge conflicts detected against the base branch/);
-    assert.match(continuePrompt, /fetch the latest base branch, merge it into the task branch \(do NOT rebase or force-push/i);
+    assert.match(
+      continuePrompt,
+      /PR Merge Status: Merge conflicts detected against the base branch/,
+    );
+    assert.match(
+      continuePrompt,
+      /fetch the latest base branch, merge it into the task branch \(do NOT rebase or force-push/i,
+    );
     assert.doesNotMatch(continuePrompt, /merge or rebase|rebase onto/i);
 
     const resumeContinuePrompt = buildPrompt(latestCard, '', 'continue', {
       runMode: 'continue',
       triggerCommentId: userComment.id,
     });
-    assert.match(resumeContinuePrompt, /PR Merge Status: Merge conflicts detected against the base branch/);
+    assert.match(
+      resumeContinuePrompt,
+      /PR Merge Status: Merge conflicts detected against the base branch/,
+    );
     assert.match(resumeContinuePrompt, /do NOT rebase or force-push/i);
-    assert.match(resumeContinuePrompt, /resolve all conflict markers cleanly before pushing/i);
+    assert.match(
+      resumeContinuePrompt,
+      /resolve all conflict markers cleanly before pushing/i,
+    );
     assert.doesNotMatch(resumeContinuePrompt, /merge or rebase|rebase onto/i);
 
-    const resumeResolveConflictPrompt = buildPrompt(latestCard, '', 'resolve_conflict', {
-      runMode: 'continue',
-    });
-    assert.match(resumeResolveConflictPrompt, /Always merge the base branch into the task branch \(do NOT rebase or force-push\)/i);
-    assert.doesNotMatch(resumeResolveConflictPrompt, /merge or rebase|rebase onto/i);
+    const resumeResolveConflictPrompt = buildPrompt(
+      latestCard,
+      '',
+      'resolve_conflict',
+      {
+        runMode: 'continue',
+      },
+    );
+    assert.match(
+      resumeResolveConflictPrompt,
+      /Always merge the base branch into the task branch \(do NOT rebase or force-push\)/i,
+    );
+    assert.doesNotMatch(
+      resumeResolveConflictPrompt,
+      /merge or rebase|rebase onto/i,
+    );
 
     // Plan mode does not include PR conflict merge instructions
     const planPrompt = buildPrompt(latestCard, '', 'plan');
-    assert.doesNotMatch(planPrompt, /PR Merge Status: Merge conflicts detected/);
+    assert.doesNotMatch(
+      planPrompt,
+      /PR Merge Status: Merge conflicts detected/,
+    );
 
     // Non-conflicting PR omits the PR Merge Status warning
     store.updateCard(card.id, {
@@ -664,15 +917,24 @@ describe('continue from user comment mode', () => {
     const cleanPrompt = buildPrompt(store.getCard(card.id)!, '', 'continue', {
       triggerCommentId: userComment.id,
     });
-    assert.doesNotMatch(cleanPrompt, /PR Merge Status: Merge conflicts detected/);
+    assert.doesNotMatch(
+      cleanPrompt,
+      /PR Merge Status: Merge conflicts detected/,
+    );
   });
 
   it('allows resolving conflicts cleanly after a continue-with-comment run finishes', async () => {
     const quickScript = path.join(tempDir, 'quick-agent.mjs');
     fs.writeFileSync(quickScript, 'process.exit(0);\n', 'utf8');
-    store.updateConfig({ agentCommand: `node ${quickScript}`, autoPickDelaySec: 60 });
+    store.updateConfig({
+      agentCommand: `node ${quickScript}`,
+      autoPickDelaySec: 60,
+    });
 
-    const card = createTestCard('pr_review', 'https://github.com/org/repo/pull/43');
+    const card = createTestCard(
+      'pr_review',
+      'https://github.com/org/repo/pull/43',
+    );
     const userComment = store.addComment(card.id, 'user', 'Update the copy')!;
 
     await runAgentForCard(card.id, {
@@ -692,7 +954,10 @@ describe('continue from user comment mode', () => {
     assert.equal(afterResolve?.agentStatus, 'idle');
     assert.equal(afterResolve?.agentProgress?.mode, 'resolve_conflict');
     assert.equal(afterResolve?.agentProgress?.phase, 'completed');
-    assert.match(afterResolve?.comments.at(-1)?.text ?? '', /Merge conflicts resolved \(exit 0\)/);
+    assert.match(
+      afterResolve?.comments.at(-1)?.text ?? '',
+      /Merge conflicts resolved \(exit 0\)/,
+    );
   });
 });
 
@@ -710,7 +975,8 @@ describe('AgentProgressTracker PR URL detection', () => {
       type: 'tool_result',
       tool_name: 'read_file',
       status: 'success',
-      output: "store.addComment(id, 'agent', 'PR_URL: https://github.com/acme/app/pull/11');",
+      output:
+        "store.addComment(id, 'agent', 'PR_URL: https://github.com/acme/app/pull/11');",
     });
     tracker.onChunk('stdout', `${toolResultLine}\n`);
     assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
@@ -720,14 +986,18 @@ describe('AgentProgressTracker PR URL detection', () => {
     const resultLine = JSON.stringify({
       type: 'result',
       status: 'success',
-      result: 'Opened PR\nPR_URL: https://github.com/roylau134/ideas-board/pull/99',
+      result:
+        'Opened PR\nPR_URL: https://github.com/roylau134/ideas-board/pull/99',
     });
     tracker.onChunk('stdout', `${resultLine}\n`);
     assert.equal(
       tracker.getDetectedExplicitPrUrl(),
       'https://github.com/roylau134/ideas-board/pull/99',
     );
-    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/roylau134/ideas-board/pull/99');
+    assert.equal(
+      tracker.getDetectedPrUrl(),
+      'https://github.com/roylau134/ideas-board/pull/99',
+    );
   });
 
   it('filters PR URLs by expectedGithubRepo when configured (case-insensitive)', () => {
@@ -741,22 +1011,37 @@ describe('AgentProgressTracker PR URL detection', () => {
 
     // Foreign-repo explicit and bare PR URLs should be ignored
     tracker.onChunk('stdout', 'PR_URL: https://github.com/acme/app/pull/11\n');
-    tracker.onChunk('stdout', 'See https://github.com/other/repo/pull/22 for context\n');
+    tracker.onChunk(
+      'stdout',
+      'See https://github.com/other/repo/pull/22 for context\n',
+    );
     assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
     assert.equal(tracker.getDetectedPrUrl(), undefined);
 
     // Matching-repo bare PR URL (different casing) should be accepted
-    tracker.onChunk('stdout', 'Created https://github.com/RoyLau134/Ideas-Board/pull/99\n');
+    tracker.onChunk(
+      'stdout',
+      'Created https://github.com/RoyLau134/Ideas-Board/pull/99\n',
+    );
     assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
-    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/RoyLau134/Ideas-Board/pull/99');
+    assert.equal(
+      tracker.getDetectedPrUrl(),
+      'https://github.com/RoyLau134/Ideas-Board/pull/99',
+    );
 
     // Matching-repo explicit PR URL should be accepted
-    tracker.onChunk('stdout', 'PR_URL: https://github.com/roylau134/ideas-board/pull/100\n');
+    tracker.onChunk(
+      'stdout',
+      'PR_URL: https://github.com/roylau134/ideas-board/pull/100\n',
+    );
     assert.equal(
       tracker.getDetectedExplicitPrUrl(),
       'https://github.com/roylau134/ideas-board/pull/100',
     );
-    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/roylau134/ideas-board/pull/100');
+    assert.equal(
+      tracker.getDetectedPrUrl(),
+      'https://github.com/roylau134/ideas-board/pull/100',
+    );
   });
 
   it('accepts any valid GitHub PR URL when expectedGithubRepo is omitted', () => {
@@ -768,8 +1053,14 @@ describe('AgentProgressTracker PR URL detection', () => {
     });
 
     tracker.onChunk('stdout', 'PR_URL: https://github.com/acme/app/pull/11\n');
-    assert.equal(tracker.getDetectedExplicitPrUrl(), 'https://github.com/acme/app/pull/11');
-    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/acme/app/pull/11');
+    assert.equal(
+      tracker.getDetectedExplicitPrUrl(),
+      'https://github.com/acme/app/pull/11',
+    );
+    assert.equal(
+      tracker.getDetectedPrUrl(),
+      'https://github.com/acme/app/pull/11',
+    );
   });
 });
 

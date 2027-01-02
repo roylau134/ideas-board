@@ -6,8 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
+import type { Page } from '@playwright/test';
+
 interface MinimalBrowser {
-  newPage(): Promise<any>;
+  newPage(): Promise<Page>;
   close(): Promise<void>;
 }
 
@@ -60,7 +62,10 @@ async function tryLaunchBrowser(): Promise<{
 }> {
   let pw: {
     chromium: {
-      launch(options?: { headless?: boolean; executablePath?: string }): Promise<MinimalBrowser>;
+      launch(options?: {
+        headless?: boolean;
+        executablePath?: string;
+      }): Promise<MinimalBrowser>;
     };
   };
   try {
@@ -76,10 +81,16 @@ async function tryLaunchBrowser(): Promise<{
   } catch {
     const executablePath = findChromeExecutable();
     if (!executablePath) {
-      return { browser: null, skipReason: 'no Chromium or Chrome binary available' };
+      return {
+        browser: null,
+        skipReason: 'no Chromium or Chrome binary available',
+      };
     }
     try {
-      const browser = await pw.chromium.launch({ headless: true, executablePath });
+      const browser = await pw.chromium.launch({
+        headless: true,
+        executablePath,
+      });
       return { browser };
     } catch (err) {
       return {
@@ -239,7 +250,8 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
           {
             id: 'card_conflict_ui',
             title: 'Conflicting PR card',
-            description: 'Should stay in PR Review with Conflicts badge, then move on Check Status',
+            description:
+              'Should stay in PR Review with Conflicts badge, then move on Check Status',
             column: 'pr_review',
             prUrl: 'https://github.com/acme/ideas-board/pull/103',
             agentStatus: 'idle',
@@ -271,7 +283,8 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
           {
             id: 'card_quick_resolve_ui',
             title: 'Quick Resolve Conflict card',
-            description: 'Trigger resolve conflict from the compact button on the card',
+            description:
+              'Trigger resolve conflict from the compact button on the card',
             column: 'pr_review',
             prUrl: 'https://github.com/acme/ideas-board/pull/105',
             agentStatus: 'idle',
@@ -331,51 +344,83 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       const triageCol = columnByTitle('Triage');
 
       // Initial state: all 4 cards start in PR Review
-      await prReviewCol.locator('.card-title', { hasText: 'Merged PR card' }).waitFor();
-      await prReviewCol.locator('.card-title', { hasText: 'Closed PR card' }).waitFor();
-      await prReviewCol.locator('.card-title', { hasText: 'Conflicting PR card' }).waitFor();
-      await prReviewCol.locator('.card-title', { hasText: 'Untracked PR Review card' }).waitFor();
+      await prReviewCol
+        .locator('.card-title', { hasText: 'Merged PR card' })
+        .waitFor();
+      await prReviewCol
+        .locator('.card-title', { hasText: 'Closed PR card' })
+        .waitFor();
+      await prReviewCol
+        .locator('.card-title', { hasText: 'Conflicting PR card' })
+        .waitFor();
+      await prReviewCol
+        .locator('.card-title', { hasText: 'Untracked PR Review card' })
+        .waitFor();
 
       // Click PR Review column Sync button -> auto-moves merged -> Done, closed -> Triage, badges conflict
       await prReviewCol.locator('button.column-sync-btn').click();
 
-      await doneCol.locator('.card-title', { hasText: 'Merged PR card' }).waitFor({ timeout: 5000 });
-      await triageCol.locator('.card-title', { hasText: 'Closed PR card' }).waitFor({ timeout: 5000 });
+      await doneCol
+        .locator('.card-title', { hasText: 'Merged PR card' })
+        .waitFor({ timeout: 5000 });
+      await triageCol
+        .locator('.card-title', { hasText: 'Closed PR card' })
+        .waitFor({ timeout: 5000 });
 
       // Success banner confirms both auto-moves
-      const bannerText = await page.locator('.sync-banner-success').textContent();
+      const bannerText = await page
+        .locator('.sync-banner-success')
+        .textContent();
       assert.match(
         bannerText ?? '',
         /Auto-synced: moved 1 merged PR to Done and moved 1 closed PR to Triage\./,
       );
 
       // Conflicting PR stays in PR Review with red Conflicts status badge, colored card, and compact Resolve Conflict button
-      const conflictCardEl = prReviewCol
-        .locator('.card')
-        .filter({ has: page.locator('.card-title', { hasText: 'Conflicting PR card' }) });
-      assert.equal(await conflictCardEl.locator('.card-pr-status-conflict').textContent(), 'Conflicts');
+      const conflictCardEl = prReviewCol.locator('.card').filter({
+        has: page.locator('.card-title', { hasText: 'Conflicting PR card' }),
+      });
       assert.equal(
-        await conflictCardEl.evaluate((el: Element) => el.classList.contains('card-conflict')),
+        await conflictCardEl.locator('.card-pr-status-conflict').textContent(),
+        'Conflicts',
+      );
+      assert.equal(
+        await conflictCardEl.evaluate((el: Element) =>
+          el.classList.contains('card-conflict'),
+        ),
         true,
       );
       assert.equal(
         await conflictCardEl
           .locator('.card-pr-pill')
-          .evaluate((el: Element) => el.classList.contains('card-pr-pill-conflict')),
+          .evaluate((el: Element) =>
+            el.classList.contains('card-pr-pill-conflict'),
+          ),
         true,
       );
-      assert.equal(await conflictCardEl.locator('button.card-resolve-btn').isVisible(), true);
+      assert.equal(
+        await conflictCardEl.locator('button.card-resolve-btn').isVisible(),
+        true,
+      );
 
       // Healthy Open PR card has Open badge, no conflict coloring, and no card-level Resolve Conflict button
-      const cleanOpenCardEl = prReviewCol
-        .locator('.card')
-        .filter({ has: page.locator('.card-title', { hasText: 'Clean Open PR card' }) });
-      assert.equal(await cleanOpenCardEl.locator('.card-pr-status-open').textContent(), 'Open');
+      const cleanOpenCardEl = prReviewCol.locator('.card').filter({
+        has: page.locator('.card-title', { hasText: 'Clean Open PR card' }),
+      });
       assert.equal(
-        await cleanOpenCardEl.evaluate((el: Element) => el.classList.contains('card-conflict')),
+        await cleanOpenCardEl.locator('.card-pr-status-open').textContent(),
+        'Open',
+      );
+      assert.equal(
+        await cleanOpenCardEl.evaluate((el: Element) =>
+          el.classList.contains('card-conflict'),
+        ),
         false,
       );
-      assert.equal(await cleanOpenCardEl.locator('button.card-resolve-btn').count(), 0);
+      assert.equal(
+        await cleanOpenCardEl.locator('button.card-resolve-btn').count(),
+        0,
+      );
 
       // Conflict badge uses distinct red danger color compared to Open badge
       const conflictBg = await conflictCardEl
@@ -388,9 +433,9 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       assert.match(conflictBg, /239,\s*68,\s*68/);
 
       // Now simulate PR #103 being merged on GitHub, open the card modal, and click Check Status
-      const currentPrs = JSON.parse(fs.readFileSync(fixtureFile, 'utf8')) as Array<
-        Record<string, unknown>
-      >;
+      const currentPrs = JSON.parse(
+        fs.readFileSync(fixtureFile, 'utf8'),
+      ) as Array<Record<string, unknown>>;
       for (const pr of currentPrs) {
         if (pr.number === 103) {
           pr.state = 'MERGED';
@@ -409,15 +454,22 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
         .filter({ hasText: 'PR #103 is merged — auto-moved to Done.' })
         .waitFor({ timeout: 5000 });
       assert.equal(await modal.locator('select.select').inputValue(), 'done');
-      assert.equal(await modal.locator('.card-pr-status-merged').textContent(), 'Merged');
+      assert.equal(
+        await modal.locator('.card-pr-status-merged').textContent(),
+        'Merged',
+      );
 
       await modal.getByRole('button', { name: 'Close card modal' }).click();
-      await doneCol.locator('.card-title', { hasText: 'Conflicting PR card' }).waitFor({ timeout: 5000 });
+      await doneCol
+        .locator('.card-title', { hasText: 'Conflicting PR card' })
+        .waitFor({ timeout: 5000 });
 
       // Open the untracked card without a PR link and click Check Status -> warning feedback
-      const untrackedCardEl = prReviewCol
-        .locator('.card')
-        .filter({ has: page.locator('.card-title', { hasText: 'Untracked PR Review card' }) });
+      const untrackedCardEl = prReviewCol.locator('.card').filter({
+        has: page.locator('.card-title', {
+          hasText: 'Untracked PR Review card',
+        }),
+      });
       await untrackedCardEl.click();
       await modal.waitFor();
       await modal.getByRole('button', { name: 'Check Status' }).click();
@@ -448,22 +500,33 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       const prReviewCol = columnByTitle('PR Review');
       const inProgressCol = columnByTitle('In Progress');
 
-      const quickCardEl = prReviewCol
-        .locator('.card')
-        .filter({ has: page.locator('.card-title', { hasText: 'Quick Resolve Conflict card' }) });
+      const quickCardEl = prReviewCol.locator('.card').filter({
+        has: page.locator('.card-title', {
+          hasText: 'Quick Resolve Conflict card',
+        }),
+      });
       await quickCardEl.waitFor({ timeout: 5000 });
-      assert.equal(await quickCardEl.locator('.card-pr-status-conflict').textContent(), 'Conflicts');
       assert.equal(
-        await quickCardEl.evaluate((el: Element) => el.classList.contains('card-conflict')),
+        await quickCardEl.locator('.card-pr-status-conflict').textContent(),
+        'Conflicts',
+      );
+      assert.equal(
+        await quickCardEl.evaluate((el: Element) =>
+          el.classList.contains('card-conflict'),
+        ),
         true,
       );
 
       // With empty repoPath, clicking the card button surfaces an error banner and does NOT open the modal
       await quickCardEl.locator('button.card-resolve-btn').click();
       const errorBanner = page.locator('.sync-banner-error');
-      await errorBanner.filter({ hasText: 'Resolve conflict failed:' }).waitFor({ timeout: 5000 });
+      await errorBanner
+        .filter({ hasText: 'Resolve conflict failed:' })
+        .waitFor({ timeout: 5000 });
       assert.equal(await page.locator('.modal').count(), 0);
-      await errorBanner.getByRole('button', { name: 'Dismiss resolve conflict error' }).click();
+      await errorBanner
+        .getByRole('button', { name: 'Dismiss resolve conflict error' })
+        .click();
       await errorBanner.waitFor({ state: 'detached', timeout: 5000 });
 
       // Configure a valid repoPath and a short agent command so conflict resolution runs visibly
@@ -483,23 +546,28 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       await quickCardEl.locator('button.card-resolve-btn').click();
       assert.equal(await page.locator('.modal').count(), 0);
 
-      const runningCardEl = inProgressCol
-        .locator('.card')
-        .filter({ has: page.locator('.card-title', { hasText: 'Quick Resolve Conflict card' }) });
+      const runningCardEl = inProgressCol.locator('.card').filter({
+        has: page.locator('.card-title', {
+          hasText: 'Quick Resolve Conflict card',
+        }),
+      });
       await runningCardEl.waitFor({ timeout: 5000 });
       assert.equal(
         await runningCardEl.locator('.status-resolving').textContent(),
         'Resolving conflicts',
       );
-      assert.equal(await runningCardEl.locator('button.card-resolve-btn').count(), 0);
+      assert.equal(
+        await runningCardEl.locator('button.card-resolve-btn').count(),
+        0,
+      );
 
       // Once the agent completes, card returns to PR Review
       await quickCardEl.waitFor({ timeout: 5000 });
 
       // Simulate GitHub reporting conflicts resolved (MERGEABLE + CLEAN) and re-sync -> red highlight & button clear
-      const currentPrs = JSON.parse(fs.readFileSync(fixtureFile, 'utf8')) as Array<
-        Record<string, unknown>
-      >;
+      const currentPrs = JSON.parse(
+        fs.readFileSync(fixtureFile, 'utf8'),
+      ) as Array<Record<string, unknown>>;
       for (const pr of currentPrs) {
         if (pr.number === 105) {
           pr.mergeable = 'MERGEABLE';
@@ -509,12 +577,19 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       fs.writeFileSync(fixtureFile, JSON.stringify(currentPrs), 'utf8');
 
       await prReviewCol.locator('button.column-sync-btn').click();
-      await quickCardEl.locator('.card-pr-status-open').waitFor({ timeout: 5000 });
+      await quickCardEl
+        .locator('.card-pr-status-open')
+        .waitFor({ timeout: 5000 });
       assert.equal(
-        await quickCardEl.evaluate((el: Element) => el.classList.contains('card-conflict')),
+        await quickCardEl.evaluate((el: Element) =>
+          el.classList.contains('card-conflict'),
+        ),
         false,
       );
-      assert.equal(await quickCardEl.locator('button.card-resolve-btn').count(), 0);
+      assert.equal(
+        await quickCardEl.locator('button.card-resolve-btn').count(),
+        0,
+      );
     } finally {
       await page.close();
     }

@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import { BraidTestProvider } from 'braid-design-system/test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+
+import { AUTO_REFRESH_INTERVAL_MS, type SyncStatus } from '../shared/types.js';
+
 import App from './App.js';
 import { RefreshControl } from './components/RefreshControl.js';
 import { computeRefreshDisplayState } from './refresh-state.js';
-import { AUTO_REFRESH_INTERVAL_MS, type SyncStatus } from '../shared/types.js';
 
 function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
   return {
@@ -52,7 +55,10 @@ describe('auto-refresh visual state helpers', () => {
     assert.equal(serverSyncing.label, 'Syncing...');
     assert.equal(serverSyncing.detail, '');
     assert.equal(serverSyncing.progressPct, 100);
-    assert.match(serverSyncing.tooltip, /Refreshing board & syncing merged PRs/);
+    assert.match(
+      serverSyncing.tooltip,
+      /Refreshing board & syncing merged PRs/,
+    );
     assert.match(serverSyncing.tooltip, /PR merge auto-sync: Running now/);
 
     const clientRefreshing = computeRefreshDisplayState({
@@ -115,7 +121,11 @@ describe('auto-refresh visual state helpers', () => {
       nextRefreshAt: baseNow + AUTO_REFRESH_INTERVAL_MS,
       nowMs: baseNow,
       intervalMs: AUTO_REFRESH_INTERVAL_MS,
-      syncStatus: makeSyncStatus({ enabled: false, intervalMs: 0, status: 'disabled' }),
+      syncStatus: makeSyncStatus({
+        enabled: false,
+        intervalMs: 0,
+        status: 'disabled',
+      }),
       lastFetchError: null,
       locale,
     });
@@ -161,7 +171,9 @@ describe('auto-refresh visual state helpers', () => {
       intervalMs: AUTO_REFRESH_INTERVAL_MS,
       syncStatus: makeSyncStatus({
         status: 'error',
-        errors: [{ repo: 'roylau134/ideas-board', message: 'gh auth token expired' }],
+        errors: [
+          { repo: 'roylau134/ideas-board', message: 'gh auth token expired' },
+        ],
       }),
       lastFetchError: null,
       locale,
@@ -170,8 +182,14 @@ describe('auto-refresh visual state helpers', () => {
     assert.equal(state.phase, 'error');
     assert.equal(state.label, 'Sync err');
     assert.equal(state.detail, '12s');
-    assert.equal(state.errorSummary, 'roylau134/ideas-board: gh auth token expired');
-    assert.match(state.tooltip, /Error: roylau134\/ideas-board: gh auth token expired/);
+    assert.equal(
+      state.errorSummary,
+      'roylau134/ideas-board: gh auth token expired',
+    );
+    assert.match(
+      state.tooltip,
+      /Error: roylau134\/ideas-board: gh auth token expired/,
+    );
   });
 
   it('surfaces offline state when WebSocket is disconnected and fetch fails', () => {
@@ -289,7 +307,10 @@ describe('RefreshControl and RHS header layout', () => {
     assert.match(syncingHtml, /class="refresh-pill refresh-syncing"/);
     assert.match(syncingHtml, /class="[^"]*spin[^"]*"/);
     assert.match(syncingHtml, />Syncing\.\.\.<\/span>/);
-    assert.match(syncingHtml, /<button[^>]*class="refresh-trigger-btn"[^>]*disabled/);
+    assert.match(
+      syncingHtml,
+      /<button[^>]*class="refresh-trigger-btn"[^>]*disabled/,
+    );
 
     const pausedDisplay = computeRefreshDisplayState({
       connected: true,
@@ -379,6 +400,9 @@ describe('RefreshControl and RHS header layout', () => {
     assert.match(headerActions, />30s<\/span>/);
 
     // No separate standalone Refresh button remains
-    assert.doesNotMatch(headerActions, /<button class="btn"[^>]*>[\s\S]*?Refresh<\/button>/);
+    assert.doesNotMatch(
+      headerActions,
+      /<button class="btn"[^>]*>[\s\S]*?Refresh<\/button>/,
+    );
   });
 });
