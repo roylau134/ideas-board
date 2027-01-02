@@ -1,65 +1,33 @@
 import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
-import type { PickupDisplayState } from '../pickup-state';
-import type { RefreshDisplayState } from '../refresh-state';
-import type { LocalModelsState, RepoEntry, SyncStatus } from '../../shared/types';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
 import * as headerStyles from './BoardHeader.css';
 
-interface BoardHeaderProps {
-  connected: boolean;
-  repoPath: string;
-  repos: RepoEntry[];
-  selectedRepoFilter: string;
-  onSelectRepoFilter: (repoId: string) => void;
-  agentModel?: string;
-  localModels?: LocalModelsState;
-  scanningModels: boolean;
-  updatingModel: boolean;
-  modelActionError?: string | null;
-  onSelectModel: (modelId: string) => void;
-  onScanModels: () => void;
-  autoRefreshEnabled: boolean;
-  onToggleAutoRefresh: () => void;
-  refreshDisplay: RefreshDisplayState;
-  pickupDisplay: PickupDisplayState;
-  togglingPickup: boolean;
-  onTogglePickup: (nextPaused: boolean) => void;
-  syncing: boolean;
-  syncStatus: SyncStatus | null;
-  onSyncNow: () => void;
-  onOpenSettings: () => void;
-  onOpenNewCard: () => void;
-}
+export function BoardHeader() {
+  const {
+    state,
+    connected,
+    repos,
+    selectedRepoFilter,
+    setSelectedRepoFilter,
+    autoRefreshEnabled,
+    setAutoRefreshEnabled,
+    refreshDisplay,
+    pickupDisplay,
+    togglingPickup,
+    toggleAutoPickup,
+    syncing,
+    syncStatus,
+    syncNow,
+  } = useBoard();
+  const { openSettings, openNewCard } = useModals();
 
-export function BoardHeader({
-  connected,
-  repoPath,
-  repos,
-  selectedRepoFilter,
-  onSelectRepoFilter,
-  agentModel,
-  localModels,
-  scanningModels,
-  updatingModel,
-  modelActionError,
-  onSelectModel,
-  onScanModels,
-  autoRefreshEnabled,
-  onToggleAutoRefresh,
-  refreshDisplay,
-  pickupDisplay,
-  togglingPickup,
-  onTogglePickup,
-  syncing,
-  syncStatus,
-  onSyncNow,
-  onOpenSettings,
-  onOpenNewCard,
-}: BoardHeaderProps) {
+  const repoPath = state.config.repoPath;
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   return (
@@ -87,7 +55,7 @@ export function BoardHeader({
               className={headerStyles.repoFilterSelect}
               aria-label="Filter by repository"
               value={selectedRepoFilter}
-              onChange={(e) => onSelectRepoFilter(e.target.value)}
+              onChange={(e) => setSelectedRepoFilter(e.target.value)}
             >
               <option value="all">All Repos ({repos.length})</option>
               {repos.map((repo) => (
@@ -102,7 +70,7 @@ export function BoardHeader({
             type="button"
             className={headerStyles.repoPill}
             data-testid="repo-pill"
-            onClick={onOpenSettings}
+            onClick={openSettings}
             title={repoPath || 'Set local repo path...'}
           >
             <FolderGit2 size={15} />
@@ -113,15 +81,7 @@ export function BoardHeader({
             </span>
           </button>
         )}
-        <ModelSelector
-          selectedModel={agentModel}
-          localModels={localModels}
-          scanningModels={scanningModels}
-          updatingModel={updatingModel}
-          modelActionError={modelActionError}
-          onSelectModel={onSelectModel}
-          onScanModels={onScanModels}
-        />
+        <ModelSelector />
       </div>
 
       <div className={headerStyles.headerActions} data-testid="header-actions">
@@ -129,7 +89,7 @@ export function BoardHeader({
           <button
             type="button"
             className={cx(baseStyles.btn, pickupDisplay.paused && baseStyles.btnWarning)}
-            onClick={() => onTogglePickup(!pickupDisplay.paused)}
+            onClick={() => void toggleAutoPickup(!pickupDisplay.paused)}
             disabled={togglingPickup}
             title={pickupDisplay.headerButtonTitle}
             aria-pressed={pickupDisplay.paused}
@@ -143,16 +103,16 @@ export function BoardHeader({
             display={refreshDisplay}
             autoRefreshEnabled={autoRefreshEnabled}
             disabled={isSyncBusy}
-            onRefreshNow={onSyncNow}
-            onToggleAutoRefresh={onToggleAutoRefresh}
+            onRefreshNow={() => void syncNow()}
+            onToggleAutoRefresh={() => setAutoRefreshEnabled((prev) => !prev)}
           />
-          <Button size="small" variant="soft" onClick={onOpenSettings}>
+          <Button size="small" variant="soft" onClick={openSettings}>
             <span className={baseStyles.braidBtnInner}>
               <Settings size={14} />
               Repo Settings
             </span>
           </Button>
-          <Button size="small" variant="solid" onClick={onOpenNewCard}>
+          <Button size="small" variant="solid" onClick={openNewCard}>
             <span className={baseStyles.braidBtnInner}>
               <Plus size={14} />
               New Card

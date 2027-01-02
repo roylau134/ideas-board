@@ -10,22 +10,16 @@ import {
   TextField,
 } from 'braid-design-system';
 import { X } from 'lucide-react';
-import {
-  COLUMNS,
-  type ColumnId,
-  DEFAULT_NEW_CARD_COLUMN,
-  type RepoEntry,
-} from '../../shared/types';
+import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import * as baseStyles from '../styles/base.css';
 import * as modalStyles from '../styles/modal.css';
 
-interface NewCardModalProps {
-  repos: RepoEntry[];
-  initialRepoId: string;
-  onClose: () => void;
-}
-
-export function NewCardModal({ repos, initialRepoId, onClose }: NewCardModalProps) {
+export function NewCardModal() {
+  const { repos, defaultRepoId, selectedRepoFilter } = useBoard();
+  const { closeNewCard: onClose } = useModals();
+  const initialRepoId = selectedRepoFilter !== 'all' ? selectedRepoFilter : defaultRepoId;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);

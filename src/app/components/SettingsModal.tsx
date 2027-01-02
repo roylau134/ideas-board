@@ -23,11 +23,13 @@ import {
 import { getNormalizedRepos, normalizeRepoConfig } from '../../shared/repos';
 import {
   normalizeMaxConcurrentCards,
-  type LocalModelsState,
   type RepoConfig,
   type RepoEntry,
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
+import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
@@ -35,25 +37,12 @@ import * as modalStyles from '../styles/modal.css';
 import * as cliArgsStyles from './SettingsModal.css';
 import { RepoListEditor } from './RepoListEditor';
 
-interface SettingsModalProps {
-  config: RepoConfig;
-  localModels?: LocalModelsState;
-  scanningModels: boolean;
-  modelActionError?: string | null;
-  onScanModels: (agentCommand?: string) => Promise<LocalModelsState | null>;
-  onConfigSaved?: (config: RepoConfig) => void;
-  onClose: () => void;
-}
-
-export function SettingsModal({
-  config,
-  localModels,
-  scanningModels,
-  modelActionError,
-  onScanModels,
-  onConfigSaved,
-  onClose,
-}: SettingsModalProps) {
+export function SettingsModal() {
+  const { state, applyConfigUpdate } = useBoard();
+  const { localModels, scanningModels, modelActionError, scanModels } =
+    useLocalModelsContext();
+  const { closeSettings: onClose } = useModals();
+  const config = state.config;
   const [form, setForm] = useState<RepoConfig>(() =>
     normalizeRepoConfig({
       ...config,
@@ -141,7 +130,7 @@ export function SettingsModal({
     const normalized = normalizeRepoConfig({ ...form, maxConcurrentCards });
     const result = await updateConfigApi(normalized);
     if (result.ok) {
-      onConfigSaved?.(result.config);
+      applyConfigUpdate(result.config);
     }
     onClose();
   }
@@ -277,7 +266,7 @@ export function SettingsModal({
                   <Button
                     type="button"
                     variant="soft"
-                    onClick={() => void onScanModels(form.agentCommand)}
+                    onClick={() => void scanModels(form.agentCommand)}
                     loading={scanningModels}
                   >
                     <span className={baseStyles.braidBtnInner}>

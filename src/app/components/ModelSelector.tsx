@@ -1,30 +1,22 @@
 import { Cpu, RefreshCw } from 'lucide-react';
-import type { LocalModelsState } from '../../shared/types';
+import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
 import * as headerStyles from './ModelSelector.css';
 
-interface ModelSelectorProps {
-  selectedModel?: string;
-  localModels?: LocalModelsState;
-  scanningModels: boolean;
-  updatingModel: boolean;
-  modelActionError?: string | null;
-  onSelectModel: (modelId: string) => void;
-  onScanModels: () => void;
-}
+export function ModelSelector() {
+  const {
+    agentModel,
+    localModels,
+    scanningModels,
+    updatingModel,
+    modelActionError,
+    selectModel,
+    scanModels,
+  } = useLocalModelsContext();
 
-export function ModelSelector({
-  selectedModel,
-  localModels,
-  scanningModels,
-  updatingModel,
-  modelActionError,
-  onSelectModel,
-  onScanModels,
-}: ModelSelectorProps) {
-  const options = buildModelSelectOptions(localModels, selectedModel);
+  const options = buildModelSelectOptions(localModels, agentModel);
   const scanStatus = formatModelScanStatus(localModels, scanningModels, modelActionError);
   const hasError = scanStatus.tone === 'error';
 
@@ -38,9 +30,9 @@ export function ModelSelector({
       <select
         className={headerStyles.modelSelect}
         aria-label="Available LLM model"
-        value={selectedModel ?? ''}
+        value={agentModel ?? ''}
         disabled={updatingModel}
-        onChange={(e) => onSelectModel(e.target.value)}
+        onChange={(e) => void selectModel(e.target.value)}
       >
         <option value="">Default model</option>
         {options.map((opt) => (
@@ -52,7 +44,7 @@ export function ModelSelector({
       <button
         type="button"
         className={headerStyles.modelScanBtn}
-        onClick={onScanModels}
+        onClick={() => void scanModels()}
         disabled={scanningModels}
         aria-label="Scan local models"
         title={scanStatus.text}

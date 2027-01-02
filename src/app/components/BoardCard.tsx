@@ -24,6 +24,9 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useCardDrag } from '../context/CardDragContext/CardDragContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import { CardKeyBadge } from './CardKeyBadge';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
@@ -33,24 +36,14 @@ import * as progressStyles from './AgentProgressPanel.css';
 interface BoardCardProps {
   card: Card;
   repoName?: string;
-  nowMs: number;
-  resolvingFromCard: boolean;
-  onDragStart: () => void;
-  onSelect: () => void;
-  onResolveConflict: () => void;
-  onStopAgent: () => void;
 }
 
-export function BoardCard({
-  card,
-  repoName,
-  nowMs,
-  resolvingFromCard,
-  onDragStart,
-  onSelect,
-  onResolveConflict,
-  onStopAgent,
-}: BoardCardProps) {
+export function BoardCard({ card, repoName }: BoardCardProps) {
+  const { nowMs, resolvingCardIds, resolveConflictFromCard, stopAgent } =
+    useBoard();
+  const { startDragCard } = useCardDrag();
+  const { selectCard } = useModals();
+  const resolvingFromCard = Boolean(resolvingCardIds[card.id]);
   const prNumber = extractPrNumber(card.prUrl);
   const missingPrLink = isCardMissingPrLink(card);
   const prStatusBadge = getPrStatusBadge(card.prStatus);
@@ -92,8 +85,8 @@ export function BoardCard({
       data-cancelled={isCancelledCard ? 'true' : undefined}
       data-conflict={isConflictCard ? 'true' : undefined}
       draggable
-      onDragStart={onDragStart}
-      onClick={onSelect}
+      onDragStart={() => startDragCard(card.id)}
+      onClick={() => selectCard(card.id)}
     >
       <div className={cardStyles.cardHeaderRow}>
         <CardKeyBadge card={card} />
@@ -227,7 +220,7 @@ export function BoardCard({
               aria-busy={cardResolveButton.active}
               onClick={(e) => {
                 e.stopPropagation();
-                onResolveConflict();
+                void resolveConflictFromCard(card.id);
               }}
             >
               {cardResolveButton.active ? (
@@ -245,7 +238,7 @@ export function BoardCard({
               title="Kill running agent"
               onClick={(e) => {
                 e.stopPropagation();
-                onStopAgent();
+                void stopAgent(card.id);
               }}
             >
               <Square size={10} fill="currentColor" />
