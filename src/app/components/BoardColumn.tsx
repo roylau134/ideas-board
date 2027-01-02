@@ -51,11 +51,11 @@ export function BoardColumn({ column }: BoardColumnProps) {
       component="section"
       background="neutralLight"
       borderRadius="large"
-      className={cx(
+      className={[
         boardStyles.column,
         isTodoPaused && boardStyles.columnPickupPaused,
         isCancelledCol && boardStyles.columnCancelled,
-      )}
+      ]}
       data-testid="column"
       data-column={column.id}
       data-cancelled={isCancelledCol ? 'true' : undefined}

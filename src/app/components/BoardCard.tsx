@@ -74,11 +74,11 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
       borderRadius="large"
       boxShadow="borderNeutralLight"
       padding="small"
-      className={cx(
+      className={[
         cardStyles.card,
         isConflictCard && cardStyles.cardConflict,
         isCancelledCard && cardStyles.cardCancelled,
-      )}
+      ]}
       data-testid="card"
       data-card-id={card.id}
       data-card-key={card.key}

@@ -242,7 +242,7 @@ export function CardModal({ card }: { card: Card }) {
       <Box
         background="surface"
         borderRadius="xlarge"
-        className={cx(modalStyles.modal, detailStyles.modalCardDetail)}
+        className={[modalStyles.modal, detailStyles.modalCardDetail]}
         data-testid="modal"
         data-modal="card-detail"
         onClick={(e) => e.stopPropagation()}
