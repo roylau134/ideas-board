@@ -62,6 +62,8 @@ All test and build commands live in [package.json](../package.json):
 
 | Command | Trophy Layer(s) | What It Runs |
 | --- | --- | --- |
+| `pnpm lint` | **Base** | `eslint .` — ESLint flat config (`eslint.config.js`) across `src/**/*.{ts,tsx}` and `e2e/**/*.ts` (TypeScript, import order, React hooks & refresh) |
+| `pnpm run format:check` | **Base** | `prettier --check "src/**/*.{ts,tsx}" "e2e/**/*.ts"` — verifies Prettier formatting against `.prettierrc` (`pnpm run format` to auto-format) |
 | `pnpm run build` | **Base** | `tsc -b && vite build` — strict TypeScript checks across `src/` (including colocated `*.test.ts`) + production frontend bundle into `dist/` |
 | `pnpm test` | **Stem + Body** (+ embedded UI check) | `tsx --test "src/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, and doc-integrity suites under `src/` |
 | `pnpm run test:e2e` | **Base + Top** | `pnpm run build && playwright test` — builds `dist/` and runs all real-browser Playwright specs under `e2e/` |

@@ -6,17 +6,21 @@ import {
   type PrMergeability,
   type PrReviewDecision,
 } from '../../shared/types.js';
+
 import type { ParsedGithubPr, RemotePrInfo } from './types.js';
 
-const GITHUB_PR_URL_RE = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/i;
+const GITHUB_PR_URL_RE =
+  /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/i;
 const GITHUB_PR_URL_GLOBAL_RE =
   /https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/gi;
 const EXPLICIT_PR_URL_RE = /PR_URL:\s*(https?:\/\/github\.com\/[^\s)\]>'"]+)/gi;
 const SHORTHAND_PR_NUMBER_RE = /\b(?:PR\s*#?|pull\/)(\d+)\b/gi;
 const BRANCH_MENTION_RE =
   /(?:branch\s+`?([A-Za-z0-9._/-]+)`?|`((?:feat|fix|chore|docs|refactor|test|ci|build|perf|style)\/[A-Za-z0-9._/-]+)`)/gi;
-const GITHUB_HTTPS_REMOTE_RE = /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
-const GITHUB_SSH_REMOTE_RE = /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
+const GITHUB_HTTPS_REMOTE_RE =
+  /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
+const GITHUB_SSH_REMOTE_RE =
+  /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
 
 export function parseGithubPrUrl(rawUrl: string): ParsedGithubPr | null {
   const match = rawUrl.match(GITHUB_PR_URL_RE);
@@ -58,7 +62,9 @@ export function parseGithubRemoteUrl(remoteUrl: string): string | null {
   return null;
 }
 
-export function extractMergedPrNumbersFromGitLog(logOutput: string): Set<number> {
+export function extractMergedPrNumbersFromGitLog(
+  logOutput: string,
+): Set<number> {
   const merged = new Set<number>();
   for (const line of logOutput.split(/\r?\n/)) {
     const squashMatch = line.match(/\(#(\d+)\)\s*$/);
@@ -81,9 +87,13 @@ export function extractBranchNames(card: Pick<Card, 'comments'>): string[] {
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
     if (card.comments[i].author !== 'agent') continue;
-    const matches = Array.from(card.comments[i].text.matchAll(BRANCH_MENTION_RE));
+    const matches = Array.from(
+      card.comments[i].text.matchAll(BRANCH_MENTION_RE),
+    );
     for (let j = matches.length - 1; j >= 0; j--) {
-      const raw = (matches[j][1] ?? matches[j][2] ?? '').trim().replace(/[.,:;!?]+$/, '');
+      const raw = (matches[j][1] ?? matches[j][2] ?? '')
+        .trim()
+        .replace(/[.,:;!?]+$/, '');
       if (
         !raw ||
         raw.length < 3 ||
@@ -120,7 +130,9 @@ export function extractReferencePrs(
 ): Set<string> {
   const refs = new Set<string>();
   const validDefaultRepo =
-    defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo) ? defaultRepo : null;
+    defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)
+      ? defaultRepo
+      : null;
 
   const collectFromText = (text: string) => {
     if (!text) return;
@@ -146,7 +158,10 @@ export function extractReferencePrs(
   return refs;
 }
 
-export function extractPrUrl(card: Card, defaultRepo?: string | null): string | undefined {
+export function extractPrUrl(
+  card: Card,
+  defaultRepo?: string | null,
+): string | undefined {
   if (card.prUrl) {
     const parsed = parseGithubPrUrl(card.prUrl);
     if (parsed) return parsed.canonicalUrl;
@@ -158,7 +173,9 @@ export function extractPrUrl(card: Card, defaultRepo?: string | null): string | 
   }
 
   const ignoredRefs = new Set(
-    Array.from(extractReferencePrs(card, defaultRepo), (url) => url.toLowerCase()),
+    Array.from(extractReferencePrs(card, defaultRepo), (url) =>
+      url.toLowerCase(),
+    ),
   );
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
@@ -174,7 +191,9 @@ export function extractPrUrl(card: Card, defaultRepo?: string | null): string | 
   if (defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)) {
     for (let i = card.comments.length - 1; i >= 0; i--) {
       if (card.comments[i].author !== 'agent') continue;
-      const matches = Array.from(card.comments[i].text.matchAll(SHORTHAND_PR_NUMBER_RE));
+      const matches = Array.from(
+        card.comments[i].text.matchAll(SHORTHAND_PR_NUMBER_RE),
+      );
       for (let j = matches.length - 1; j >= 0; j--) {
         const num = Number(matches[j][1]);
         if (Number.isInteger(num) && num > 0) {
@@ -201,7 +220,8 @@ export function countPrTracking(
   let untrackedPrReviewCards = 0;
 
   for (const card of cards) {
-    if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column)) continue;
+    if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column))
+      continue;
     const url = extractPrUrl(card, defaultRepo);
     if (url) {
       trackedPrCards += 1;
@@ -215,13 +235,16 @@ export function countPrTracking(
 
 function normalizePrState(raw: Record<string, unknown>): PrLifecycleState {
   const state = typeof raw.state === 'string' ? raw.state.toUpperCase() : '';
-  if (state === 'MERGED' || (typeof raw.mergedAt === 'string' && raw.mergedAt.trim().length > 0)) {
+  if (
+    state === 'MERGED' ||
+    (typeof raw.mergedAt === 'string' && raw.mergedAt.trim().length > 0)
+  ) {
     return 'merged';
   }
   if (state === 'CLOSED') {
     return 'closed';
   }
-  if (Boolean(raw.isDraft)) {
+  if (raw.isDraft) {
     return 'draft';
   }
   return 'open';
@@ -232,7 +255,9 @@ function normalizeMergeable(
   rawMergeStateStatus?: unknown,
 ): PrMergeability | undefined {
   const mergeState =
-    typeof rawMergeStateStatus === 'string' ? rawMergeStateStatus.toUpperCase() : '';
+    typeof rawMergeStateStatus === 'string'
+      ? rawMergeStateStatus.toUpperCase()
+      : '';
   if (mergeState === 'DIRTY') return 'conflicting';
 
   if (typeof raw !== 'string') return undefined;
@@ -255,14 +280,19 @@ function normalizeReviewDecision(raw: unknown): PrReviewDecision | undefined {
 export function parseRemotePrItem(item: unknown): RemotePrInfo | null {
   if (!item || typeof item !== 'object') return null;
   const rec = item as Record<string, unknown>;
-  if (typeof rec.number !== 'number' || !Number.isInteger(rec.number) || rec.number <= 0) {
+  if (
+    typeof rec.number !== 'number' ||
+    !Number.isInteger(rec.number) ||
+    rec.number <= 0
+  ) {
     return null;
   }
   return {
     number: rec.number,
     state: normalizePrState(rec),
     url: typeof rec.url === 'string' ? rec.url : undefined,
-    headRefName: typeof rec.headRefName === 'string' ? rec.headRefName : undefined,
+    headRefName:
+      typeof rec.headRefName === 'string' ? rec.headRefName : undefined,
     mergeable: normalizeMergeable(rec.mergeable, rec.mergeStateStatus),
     reviewDecision: normalizeReviewDecision(rec.reviewDecision),
   };

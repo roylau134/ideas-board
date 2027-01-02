@@ -5,6 +5,7 @@ import {
   type CardPrStatus,
 } from '../../shared/types.js';
 import { store as defaultStore } from '../store.js';
+
 import {
   detectLocalGithubRepo,
   fetchLocalMergedPrNumbers,
@@ -16,9 +17,17 @@ import {
   extractPrUrl,
   parseGithubPrUrl,
 } from './parsers.js';
-import type { ParsedGithubPr, RemotePrInfo, SyncOptions, SyncResult } from './types.js';
+import type {
+  ParsedGithubPr,
+  RemotePrInfo,
+  SyncOptions,
+  SyncResult,
+} from './types.js';
 
-function hasPrStatusChanged(prev: CardPrStatus | undefined, next: CardPrStatus): boolean {
+function hasPrStatusChanged(
+  prev: CardPrStatus | undefined,
+  next: CardPrStatus,
+): boolean {
   if (!prev) return true;
   return (
     prev.number !== next.number ||
@@ -31,7 +40,9 @@ function hasPrStatusChanged(prev: CardPrStatus | undefined, next: CardPrStatus):
 
 let syncInFlight: Promise<SyncResult> | null = null;
 
-export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResult> {
+export async function runSyncMergedPrs(
+  options?: SyncOptions,
+): Promise<SyncResult> {
   const targetStore = options?.store ?? defaultStore;
   const nowFn = options?.now ?? (() => Date.now());
   const config = targetStore.getState().config;
@@ -53,7 +64,9 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
   }
   const defaultRepo = repoOwnerById.get(defaultRepoId) ?? null;
 
-  const customFetcherProvided = Boolean(options?.fetchPrStates || options?.fetchMerged);
+  const customFetcherProvided = Boolean(
+    options?.fetchPrStates || options?.fetchMerged,
+  );
   const fetchPrStates =
     options?.fetchPrStates ??
     (options?.fetchMerged
@@ -83,11 +96,19 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     ? allCards.filter((c) => c.id === options.cardId)
     : allCards;
 
-  const byRepo = new Map<string, Array<{ cardId: string; pr: ParsedGithubPr }>>();
-  const untrackedWithBranches: Array<{ cardId: string; branches: string[]; ownerRepo: string }> = [];
+  const byRepo = new Map<
+    string,
+    Array<{ cardId: string; pr: ParsedGithubPr }>
+  >();
+  const untrackedWithBranches: Array<{
+    cardId: string;
+    branches: string[];
+    ownerRepo: string;
+  }> = [];
 
   for (const card of candidateCards) {
-    if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column)) continue;
+    if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column))
+      continue;
     const cardRepo = resolveCardRepo(card, config);
     const cardOwnerRepo = repoOwnerById.get(cardRepo.id) ?? defaultRepo;
     const url = extractPrUrl(card, cardOwnerRepo);
@@ -95,7 +116,11 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
       if (card.column === 'pr_review' || card.column === 'request_ai_update') {
         const branches = extractBranchNames(card);
         if (branches.length > 0 && cardOwnerRepo) {
-          untrackedWithBranches.push({ cardId: card.id, branches, ownerRepo: cardOwnerRepo });
+          untrackedWithBranches.push({
+            cardId: card.id,
+            branches,
+            ownerRepo: cardOwnerRepo,
+          });
         }
       }
       continue;
@@ -161,7 +186,9 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     }
 
     // Attempt exact branch-name PR discovery for untracked PR Review / Request AI Update cards.
-    const repoUntracked = untrackedWithBranches.filter((u) => u.ownerRepo === ownerRepo);
+    const repoUntracked = untrackedWithBranches.filter(
+      (u) => u.ownerRepo === ownerRepo,
+    );
     if (repoUntracked.length > 0) {
       const byHeadRef = new Map<string, RemotePrInfo[]>();
       for (const info of prStates.values()) {
@@ -185,7 +212,11 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
         const [owner, repo] = ownerRepo.split('/');
         const canonicalUrl = `https://github.com/${owner}/${repo}/pull/${matchedPr.number}`;
         const latest = targetStore.getCard(cardId);
-        if (!latest || isTerminalColumn(latest.column) || isPreImplementationColumn(latest.column)) {
+        if (
+          !latest ||
+          isTerminalColumn(latest.column) ||
+          isPreImplementationColumn(latest.column)
+        ) {
           continue;
         }
 
@@ -210,7 +241,11 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
       if (!info) continue;
 
       const latest = targetStore.getCard(cardId);
-      if (!latest || isTerminalColumn(latest.column) || isPreImplementationColumn(latest.column)) {
+      if (
+        !latest ||
+        isTerminalColumn(latest.column) ||
+        isPreImplementationColumn(latest.column)
+      ) {
         continue;
       }
 
@@ -242,10 +277,12 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
 
       if (info.state === 'closed') {
         const alreadyAutoMovedForThisClosedPr =
-          latest.prStatus?.state === 'closed' && latest.prStatus?.number === pr.number;
+          latest.prStatus?.state === 'closed' &&
+          latest.prStatus?.number === pr.number;
         const shouldAutoMoveClosed =
           !alreadyAutoMovedForThisClosedPr &&
-          (latest.column === 'pr_review' || latest.column === 'request_ai_update');
+          (latest.column === 'pr_review' ||
+            latest.column === 'request_ai_update');
 
         if (shouldAutoMoveClosed) {
           targetStore.updateCard(cardId, {
@@ -275,7 +312,10 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     }
   }
 
-  const afterCounts = countPrTracking(targetStore.getState().cards, defaultRepo);
+  const afterCounts = countPrTracking(
+    targetStore.getState().cards,
+    defaultRepo,
+  );
   result.trackedPrCards = afterCounts.trackedPrCards;
   result.untrackedPrReviewCards = afterCounts.untrackedPrReviewCards;
 

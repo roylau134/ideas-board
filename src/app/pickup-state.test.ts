@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import { computePickupDisplayState, countPickupCards } from './pickup-state.js';
 
 describe('LLM auto-pickup display state helpers', () => {
@@ -53,7 +54,10 @@ describe('LLM auto-pickup display state helpers', () => {
     assert.equal(pausedWithWork.todoColumnLabel, 'Paused · Resume');
     assert.match(pausedWithWork.headerButtonTitle, /2 waiting cards/);
     assert.match(pausedWithWork.bannerText ?? '', /2 cards waiting in queue/);
-    assert.match(pausedWithWork.bannerText ?? '', /1 running agent will finish normally/);
+    assert.match(
+      pausedWithWork.bannerText ?? '',
+      /1 running agent will finish normally/,
+    );
 
     const pausedEmpty = computePickupDisplayState({
       autoPickupPaused: true,
@@ -62,6 +66,9 @@ describe('LLM auto-pickup display state helpers', () => {
 
     assert.equal(pausedEmpty.paused, true);
     assert.match(pausedEmpty.bannerText ?? '', /no cards waiting yet/);
-    assert.match(pausedEmpty.bannerText ?? '', /manual Run Agent Now and Resolve Conflict still work/);
+    assert.match(
+      pausedEmpty.bannerText ?? '',
+      /manual Run Agent Now and Resolve Conflict still work/,
+    );
   });
 });

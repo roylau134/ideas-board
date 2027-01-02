@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+
 import WebSocket from 'ws';
+
 import type { BoardState } from '../shared/types.js';
+
 import {
   getFreePort,
   startTestServer,
@@ -15,7 +18,9 @@ import {
 
 describe('Server hot reload & restart agent catch-back integration', () => {
   it('catches back a running agent across server restart, streams live output, rejects duplicate runs, and finishes to pr_review', async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-reload-test-'));
+    const tempDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'ideas-board-reload-test-'),
+    );
     const dataFile = path.join(tempDir, 'state.json');
     const port = await getFreePort();
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -63,19 +68,29 @@ describe('Server hot reload & restart agent catch-back integration', () => {
       const createRes = await fetch(`${baseUrl}/api/cards`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'Hot reload survivor card', column: 'todo' }),
+        body: JSON.stringify({
+          title: 'Hot reload survivor card',
+          column: 'todo',
+        }),
       });
       assert.equal(createRes.status, 201);
       const created = (await createRes.json()) as { id: string };
 
-      const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+      const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+        method: 'POST',
+      });
       assert.equal(runRes.status, 202);
 
       const preDeadline = Date.now() + 5000;
       while (Date.now() < preDeadline) {
-        const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+        const s = (await (
+          await fetch(`${baseUrl}/api/state`)
+        ).json()) as BoardState;
         const c = s.cards.find((item) => item.id === created.id);
-        if (c?.agentStatus === 'running' && c.agentProgress?.currentActivity.includes('agent.ts')) {
+        if (
+          c?.agentStatus === 'running' &&
+          c.agentProgress?.currentActivity.includes('agent.ts')
+        ) {
           break;
         }
         await new Promise((r) => setTimeout(r, 30));
@@ -87,13 +102,22 @@ describe('Server hot reload & restart agent catch-back integration', () => {
 
       srv2 = await startTestServer({ port, dataFile });
 
-      const afterRestartState = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
-      const reattached = afterRestartState.cards.find((c) => c.id === created.id);
+      const afterRestartState = (await (
+        await fetch(`${baseUrl}/api/state`)
+      ).json()) as BoardState;
+      const reattached = afterRestartState.cards.find(
+        (c) => c.id === created.id,
+      );
       assert.equal(reattached?.column, 'in_progress');
       assert.equal(reattached?.agentStatus, 'running');
-      assert.ok(reattached?.agentProgress?.reattachedAt, 'expected reattachedAt timestamp');
+      assert.ok(
+        reattached?.agentProgress?.reattachedAt,
+        'expected reattachedAt timestamp',
+      );
 
-      const dupRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+      const dupRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+        method: 'POST',
+      });
       assert.equal(dupRes.status, 409);
 
       const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
@@ -105,11 +129,17 @@ describe('Server hot reload & restart agent catch-back integration', () => {
       let sawPostReloadTool = false;
       const done = new Promise<void>((resolve, reject) => {
         const timeout = setTimeout(
-          () => reject(new Error('Timed out waiting for reattached agent completion')),
+          () =>
+            reject(
+              new Error('Timed out waiting for reattached agent completion'),
+            ),
           6000,
         );
         ws.on('message', (raw) => {
-          const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+          const msg = JSON.parse(raw.toString()) as {
+            type: string;
+            data: BoardState;
+          };
           if (msg.type !== 'state') return;
           const card = msg.data.cards.find((c) => c.id === created.id);
           if (card?.agentProgress?.currentActivity.includes('npm test')) {
@@ -126,14 +156,26 @@ describe('Server hot reload & restart agent catch-back integration', () => {
       await done;
       ws.close();
 
-      assert.equal(sawPostReloadTool, true, 'expected live post-reload tool update over WebSocket');
+      assert.equal(
+        sawPostReloadTool,
+        true,
+        'expected live post-reload tool update over WebSocket',
+      );
 
-      const finalState = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      const finalState = (await (
+        await fetch(`${baseUrl}/api/state`)
+      ).json()) as BoardState;
       const finalCard = finalState.cards.find((c) => c.id === created.id);
       assert.equal(finalCard?.column, 'pr_review');
       assert.equal(finalCard?.agentStatus, 'idle');
-      assert.equal(finalCard?.prUrl, 'https://github.com/acme/ideas-board/pull/555');
-      assert.match(finalCard?.comments[0]?.text ?? '', /read_file: src\/server\/agent\.ts/);
+      assert.equal(
+        finalCard?.prUrl,
+        'https://github.com/acme/ideas-board/pull/555',
+      );
+      assert.match(
+        finalCard?.comments[0]?.text ?? '',
+        /read_file: src\/server\/agent\.ts/,
+      );
       assert.match(finalCard?.comments[0]?.text ?? '', /run_command: npm test/);
     } finally {
       await stopChildGracefully(srv1);
@@ -143,7 +185,9 @@ describe('Server hot reload & restart agent catch-back integration', () => {
   });
 
   it('catches back a running agent during a real tsx watch hot reload and supports stopping it', async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-tsx-watch-test-'));
+    const tempDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'ideas-board-tsx-watch-test-'),
+    );
     const dataFile = path.join(tempDir, 'state.json');
     const port = await getFreePort();
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -159,16 +203,20 @@ describe('Server hot reload & restart agent catch-back integration', () => {
       'utf8',
     );
 
-    const watchProc = spawn(tsxBin, ['watch', '--clear-screen=false', wrapperEntry], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        PORT: String(port),
-        IDEAS_BOARD_DATA_FILE: dataFile,
-        IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
+    const watchProc = spawn(
+      tsxBin,
+      ['watch', '--clear-screen=false', wrapperEntry],
+      {
+        cwd: process.cwd(),
+        env: {
+          ...process.env,
+          PORT: String(port),
+          IDEAS_BOARD_DATA_FILE: dataFile,
+          IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
+        },
+        stdio: 'pipe',
       },
-      stdio: 'pipe',
-    });
+    );
 
     let stdoutLog = '';
     watchProc.stdout?.on('data', (chunk: Buffer) => {
@@ -183,7 +231,8 @@ describe('Server hot reload & restart agent catch-back integration', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           repoPath: tempDir,
-          agentCommand: "node -e console.log('WATCH_AGENT_ALIVE');setInterval(()=>{},1000)",
+          agentCommand:
+            "node -e console.log('WATCH_AGENT_ALIVE');setInterval(()=>{},1000)",
           autoPickDelaySec: 60,
           autoPickupPaused: true,
           requirePlanApproval: false,
@@ -193,22 +242,34 @@ describe('Server hot reload & restart agent catch-back integration', () => {
       const createRes = await fetch(`${baseUrl}/api/cards`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'tsx watch reload card', column: 'todo' }),
+        body: JSON.stringify({
+          title: 'tsx watch reload card',
+          column: 'todo',
+        }),
       });
       const created = (await createRes.json()) as { id: string };
 
-      const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+      const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+        method: 'POST',
+      });
       assert.equal(runRes.status, 202);
 
       const readyDeadline = Date.now() + 5000;
       while (Date.now() < readyDeadline) {
-        const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+        const s = (await (
+          await fetch(`${baseUrl}/api/state`)
+        ).json()) as BoardState;
         const c = s.cards.find((item) => item.id === created.id);
-        if (c?.comments.some((cmt) => cmt.text.includes('WATCH_AGENT_ALIVE'))) break;
+        if (c?.comments.some((cmt) => cmt.text.includes('WATCH_AGENT_ALIVE')))
+          break;
         await new Promise((r) => setTimeout(r, 30));
       }
 
-      fs.writeFileSync(triggerFile, 'export const reloadVersion = 2;\n', 'utf8');
+      fs.writeFileSync(
+        triggerFile,
+        'export const reloadVersion = 2;\n',
+        'utf8',
+      );
 
       const reattachDeadline = Date.now() + 8000;
       let reattachedCard: BoardState['cards'][number] | undefined;
@@ -237,14 +298,18 @@ describe('Server hot reload & restart agent catch-back integration', () => {
       assert.equal(reattachedCard.agentStatus, 'running');
       assert.ok(reattachedCard.agentProgress?.reattachedAt);
 
-      const stopRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, { method: 'POST' });
+      const stopRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, {
+        method: 'POST',
+      });
       assert.equal(stopRes.status, 200);
       assert.deepEqual(await stopRes.json(), { ok: true, stopped: true });
 
       const stopDeadline = Date.now() + 5000;
       let stoppedCard: BoardState['cards'][number] | undefined;
       while (Date.now() < stopDeadline) {
-        const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+        const s = (await (
+          await fetch(`${baseUrl}/api/state`)
+        ).json()) as BoardState;
         stoppedCard = s.cards.find((item) => item.id === created.id);
         if (stoppedCard?.agentStatus === 'idle') break;
         await new Promise((r) => setTimeout(r, 40));
@@ -252,7 +317,10 @@ describe('Server hot reload & restart agent catch-back integration', () => {
 
       assert.equal(stoppedCard?.agentStatus, 'idle');
       assert.equal(stoppedCard?.agentProgress?.phase, 'stopped');
-      assert.match(stoppedCard?.comments.at(-1)?.text ?? '', /Agent stopped by user/);
+      assert.match(
+        stoppedCard?.comments.at(-1)?.text ?? '',
+        /Agent stopped by user/,
+      );
     } finally {
       await stopChildGracefully(watchProc);
       fs.rmSync(tempDir, { recursive: true, force: true });

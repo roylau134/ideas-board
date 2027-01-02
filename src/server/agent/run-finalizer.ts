@@ -4,8 +4,13 @@ import { formatDuration } from '../../shared/progress.js';
 import { isTerminalColumn } from '../../shared/types.js';
 import type { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { store } from '../store.js';
+
 import { readJsonSafe, removeRunDirSafe } from './run-files.js';
-import { notifyCardReadyForReview, notifyRunSlotReleased, stoppedCards } from './state.js';
+import {
+  notifyCardReadyForReview,
+  notifyRunSlotReleased,
+  stoppedCards,
+} from './state.js';
 import type { AgentRunSpec, ExitMeta, StopSpec } from './types.js';
 
 export interface FinalizeRunParams {
@@ -19,7 +24,15 @@ export interface FinalizeRunParams {
 }
 
 export function finalizeAgentRun(params: FinalizeRunParams): void {
-  const { spec, runDir, stopFile, startedAtMs, tracker, exitMeta, cleanupFinished } = params;
+  const {
+    spec,
+    runDir,
+    stopFile,
+    startedAtMs,
+    tracker,
+    exitMeta,
+    cleanupFinished,
+  } = params;
   const { cardId, mode } = spec;
 
   const diskStop = readJsonSafe<StopSpec>(stopFile);
@@ -40,11 +53,17 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
   const elapsedLabel = formatDuration(Math.max(0, finishedAtMs - startedAtMs));
 
   if (stopReason) {
-    tracker.finalize('stopped', `${stopReason} (${elapsedLabel})`, finishedDate);
+    tracker.finalize(
+      'stopped',
+      `${stopReason} (${elapsedLabel})`,
+      finishedDate,
+    );
     const resolvedPrUrl =
       mode === 'plan'
         ? undefined
-        : (tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl());
+        : (tracker.getDetectedExplicitPrUrl() ??
+          latestCard.prUrl ??
+          tracker.getDetectedPrUrl());
     store.updateCardProgress(
       cardId,
       spec.progressCommentId,
@@ -90,7 +109,10 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
-      store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
+      store.updateCard(cardId, {
+        agentStatus: 'error',
+        creditError: undefined,
+      });
       store.addComment(
         cardId,
         'agent',
@@ -104,14 +126,20 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         tracker.getParsedOutputTail() ||
         tracker.getRawOutputTail();
       const planContent = extractPlanFromOutput(planSource);
-      tracker.finalize('completed', `Plan ready in ${elapsedLabel}`, finishedDate);
+      tracker.finalize(
+        'completed',
+        `Plan ready in ${elapsedLabel}`,
+        finishedDate,
+      );
       store.updateCardProgress(
         cardId,
         spec.progressCommentId,
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
-      const nextColumn = isTerminalColumn(latestCard.column) ? latestCard.column : 'plan_review';
+      const nextColumn = isTerminalColumn(latestCard.column)
+        ? latestCard.column
+        : 'plan_review';
       store.updateCard(cardId, {
         column: nextColumn,
         agentStatus: 'idle',
@@ -128,14 +156,20 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         `📋 Implementation plan ready (exit 0) in ${elapsedLabel}. Ready in **Plan Review** — review the plan and click **Approve & Implement** when ready.`,
       );
     } else {
-      tracker.finalize('completed', `Finished cleanly in ${elapsedLabel}`, finishedDate);
+      tracker.finalize(
+        'completed',
+        `Finished cleanly in ${elapsedLabel}`,
+        finishedDate,
+      );
       store.updateCardProgress(
         cardId,
         spec.progressCommentId,
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
-      const nextColumn = isTerminalColumn(latestCard.column) ? latestCard.column : 'pr_review';
+      const nextColumn = isTerminalColumn(latestCard.column)
+        ? latestCard.column
+        : 'pr_review';
       store.updateCard(cardId, {
         column: nextColumn,
         agentStatus: 'idle',
@@ -163,11 +197,15 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
     const resolvedPrUrl =
       mode === 'plan'
         ? undefined
-        : (tracker.getDetectedExplicitPrUrl() ?? latestCard.prUrl ?? tracker.getDetectedPrUrl());
+        : (tracker.getDetectedExplicitPrUrl() ??
+          latestCard.prUrl ??
+          tracker.getDetectedPrUrl());
     const creditError = detectOutOfCredit(tracker.getRawOutputTail());
 
     if (creditError) {
-      const resetSuffix = creditError.resetHint ? ` (${creditError.resetHint})` : '';
+      const resetSuffix = creditError.resetHint
+        ? ` (${creditError.resetHint})`
+        : '';
       tracker.finalize(
         'out_of_credit',
         `Paused — out of credit${resetSuffix} after ${elapsedLabel}`,
@@ -193,7 +231,11 @@ export function finalizeAgentRun(params: FinalizeRunParams): void {
         `⏸️ Agent paused: ran out of credit / quota reached${resetSuffix}. Click **Continue** once credits are available to resume.`,
       );
     } else {
-      tracker.finalize('error', `Exited with ${exitDesc} after ${elapsedLabel}`, finishedDate);
+      tracker.finalize(
+        'error',
+        `Exited with ${exitDesc} after ${elapsedLabel}`,
+        finishedDate,
+      );
       store.updateCardProgress(
         cardId,
         spec.progressCommentId,

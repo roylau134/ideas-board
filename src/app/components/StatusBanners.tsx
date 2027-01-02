@@ -1,8 +1,9 @@
 import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw } from 'lucide-react';
+
+import type { SyncStatus } from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
-import type { SyncStatus } from '../../shared/types';
 
 interface StatusBannersProps {
   pickupDisplay: PickupDisplayState;
@@ -50,7 +51,8 @@ export function StatusBanners({
           <Alert tone="caution">
             <div className="sync-banner-row">
               <Text size="small">
-                <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
+                <Strong>LLM auto-pickup paused:</Strong>{' '}
+                {pickupDisplay.bannerText}
               </Text>
               <Box flexShrink={0}>
                 <Button
@@ -75,10 +77,16 @@ export function StatusBanners({
           <Alert tone="critical">
             <div className="sync-banner-row">
               <Text size="small">
-                <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
+                <Strong>PR auto-sync error:</Strong>{' '}
+                {refreshDisplay.errorSummary}
               </Text>
               <Box flexShrink={0}>
-                <Button size="small" variant="soft" onClick={onRetrySync} loading={isSyncBusy}>
+                <Button
+                  size="small"
+                  variant="soft"
+                  onClick={onRetrySync}
+                  loading={isSyncBusy}
+                >
                   <span className="braid-btn-inner">
                     <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
                     Retry Sync

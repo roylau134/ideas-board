@@ -1,12 +1,10 @@
 import { isTerminalColumn } from '../../shared/types.js';
 import { store as defaultStore } from '../store.js';
+
 import type { SyncResult } from './types.js';
 
 export type ConflictGuardOutcome =
-  | 'checked_clean'
-  | 'triggered_resolve'
-  | 'retry_limit_reached'
-  | 'skipped';
+  'checked_clean' | 'triggered_resolve' | 'retry_limit_reached' | 'skipped';
 
 export interface PrConflictGuardOptions {
   runSync: (cardId: string) => Promise<SyncResult>;
@@ -20,7 +18,9 @@ export interface PrConflictGuard {
   resetRetries: (cardId: string) => void;
 }
 
-export function createPrConflictGuard(options: PrConflictGuardOptions): PrConflictGuard {
+export function createPrConflictGuard(
+  options: PrConflictGuardOptions,
+): PrConflictGuard {
   const targetStore = options.store ?? defaultStore;
   const maxAutoRetries = Math.max(0, options.maxAutoRetries ?? 1);
   const retryCounts = new Map<string, number>();
@@ -30,9 +30,15 @@ export function createPrConflictGuard(options: PrConflictGuardOptions): PrConfli
       retryCounts.delete(cardId);
     },
 
-    async handleCardReadyForReview(cardId: string): Promise<ConflictGuardOutcome> {
+    async handleCardReadyForReview(
+      cardId: string,
+    ): Promise<ConflictGuardOutcome> {
       const initial = targetStore.getCard(cardId);
-      if (!initial || isTerminalColumn(initial.column) || initial.column !== 'pr_review') {
+      if (
+        !initial ||
+        isTerminalColumn(initial.column) ||
+        initial.column !== 'pr_review'
+      ) {
         return 'skipped';
       }
 
@@ -43,12 +49,19 @@ export function createPrConflictGuard(options: PrConflictGuardOptions): PrConfli
       }
 
       const updated = targetStore.getCard(cardId);
-      if (!updated || isTerminalColumn(updated.column) || updated.column !== 'pr_review') {
+      if (
+        !updated ||
+        isTerminalColumn(updated.column) ||
+        updated.column !== 'pr_review'
+      ) {
         retryCounts.delete(cardId);
         return 'skipped';
       }
 
-      if (updated.agentStatus === 'running' || updated.agentStatus === 'queued') {
+      if (
+        updated.agentStatus === 'running' ||
+        updated.agentStatus === 'queued'
+      ) {
         return 'skipped';
       }
 

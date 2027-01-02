@@ -1,4 +1,5 @@
 import { globalStyle } from '@vanilla-extract/css';
+
 import { borders, fonts, surfaces, text, tones } from './tokens';
 
 globalStyle('.progress-steps', {
@@ -80,11 +81,14 @@ globalStyle('.card-mode-tag', {
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.card-mode-resolve_conflict, .progress-tag-mode-resolve_conflict', {
-  background: tones.caution.background,
-  borderColor: tones.caution.border,
-  color: tones.caution.color,
-});
+globalStyle(
+  '.card-mode-resolve_conflict, .progress-tag-mode-resolve_conflict',
+  {
+    background: tones.caution.background,
+    borderColor: tones.caution.border,
+    color: tones.caution.color,
+  },
+);
 
 globalStyle(
   '.card-mode-update, .progress-tag-mode-update, .card-mode-continue, .progress-tag-mode-continue',

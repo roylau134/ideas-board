@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import {
   DEFAULT_REPO_ID,
   deriveRepoName,
@@ -58,8 +59,18 @@ describe('shared/repos', () => {
         repoPrompt: 'old',
         defaultRepoId: 'repo-b',
         repos: [
-          { id: 'repo-a', name: '', path: ' /tmp/alpha/ ', prompt: 'Alpha prompt' },
-          { id: 'repo-b', name: 'Backend API', path: '/tmp/beta', prompt: 'Beta prompt' },
+          {
+            id: 'repo-a',
+            name: '',
+            path: ' /tmp/alpha/ ',
+            prompt: 'Alpha prompt',
+          },
+          {
+            id: 'repo-b',
+            name: 'Backend API',
+            path: '/tmp/beta',
+            prompt: 'Beta prompt',
+          },
           { id: 'repo-a', name: 'Dup Alpha', path: '/tmp/alpha-2', prompt: '' },
         ],
       }),
@@ -83,8 +94,18 @@ describe('shared/repos', () => {
       baseConfig({
         defaultRepoId: 'removed-id',
         repos: [
-          { id: 'first', name: 'First', path: '/tmp/first', prompt: 'First prompt' },
-          { id: 'second', name: 'Second', path: '/tmp/second', prompt: 'Second prompt' },
+          {
+            id: 'first',
+            name: 'First',
+            path: '/tmp/first',
+            prompt: 'First prompt',
+          },
+          {
+            id: 'second',
+            name: 'Second',
+            path: '/tmp/second',
+            prompt: 'Second prompt',
+          },
         ],
       }),
     );
@@ -107,7 +128,10 @@ describe('shared/repos', () => {
 
     assert.equal(resolveCardRepo({ repoId: 'repo-b' }, config).id, 'repo-b');
     assert.equal(resolveCardRepo({ repoId: undefined }, config).id, 'repo-a');
-    assert.equal(resolveCardRepo({ repoId: 'deleted-repo' }, config).id, 'repo-a');
+    assert.equal(
+      resolveCardRepo({ repoId: 'deleted-repo' }, config).id,
+      'repo-a',
+    );
   });
 
   it('filters cards by selected repository', () => {

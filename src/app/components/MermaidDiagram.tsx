@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'react';
 import mermaid from 'mermaid';
+import { useEffect, useId, useState } from 'react';
 
 let mermaidInitialized = false;
 
@@ -38,7 +38,11 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
       } catch (err) {
         if (!cancelled) {
           setSvg(null);
-          setError(err instanceof Error ? err.message : 'Failed to render Mermaid diagram');
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to render Mermaid diagram',
+          );
         }
       }
     }
@@ -61,7 +65,9 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
   }
 
   if (!svg) {
-    return <div className="md-mermaid-loading">Rendering system flow diagram…</div>;
+    return (
+      <div className="md-mermaid-loading">Rendering system flow diagram…</div>
+    );
   }
 
   return (

@@ -9,7 +9,9 @@ export const stoppedCards = new Map<string, string>();
 let onCardReadyForReviewHook: ((cardId: string) => void) | null = null;
 let onRunSlotReleasedHook: (() => void) | null = null;
 
-export function setOnCardReadyForReview(hook: ((cardId: string) => void) | null): void {
+export function setOnCardReadyForReview(
+  hook: ((cardId: string) => void) | null,
+): void {
   onCardReadyForReviewHook = hook;
 }
 
@@ -59,7 +61,9 @@ export function removeFromWaitingQueue(cardId: string): boolean {
 }
 
 export function enqueueWaitingCard(request: QueuedAgentRequest): void {
-  const existing = waitingQueue.find((entry) => entry.cardId === request.cardId);
+  const existing = waitingQueue.find(
+    (entry) => entry.cardId === request.cardId,
+  );
   if (existing) {
     if (request.mode !== undefined) {
       existing.mode = request.mode;

@@ -15,6 +15,7 @@ export interface CliArgsResponse {
 
 const IGNORED_FLAGS = new Set(['-h', '--help', '-V', '--version']);
 
+// eslint-disable-next-line no-control-regex
 const ANSI_ESCAPE_RE = /\u001B\[[0-?]*[ -/]*[@-~]/g;
 
 export function extractCliBinaryName(agentCommand: string): string {
@@ -28,7 +29,10 @@ function getAllFlagNames(option: CliArgOption): string[] {
   return [option.flag, ...(option.aliases ?? [])];
 }
 
-export function isCliArgEnabled(agentCommand: string, option: CliArgOption): boolean {
+export function isCliArgEnabled(
+  agentCommand: string,
+  option: CliArgOption,
+): boolean {
   const tokens = agentCommand.trim().split(/\s+/).filter(Boolean).slice(1);
   const names = getAllFlagNames(option);
   return tokens.some((token) => names.includes(token));
@@ -61,7 +65,11 @@ export function toggleCliArg(
   if (!printFlags.includes(option.flag)) {
     const printIdx = args.findIndex((token) => printFlags.includes(token));
     if (printIdx !== -1) {
-      const nextArgs = [...args.slice(0, printIdx), option.flag, ...args.slice(printIdx)];
+      const nextArgs = [
+        ...args.slice(0, printIdx),
+        option.flag,
+        ...args.slice(printIdx),
+      ];
       return [cmd, ...nextArgs].join(' ');
     }
   }
@@ -125,7 +133,9 @@ export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
   const targetToAliases = new Map<string, string[]>();
 
   for (const entry of rawEntries) {
-    const aliasMatch = entry.description.match(/^(?:short\s+)?alias\s+for\s+(--?[a-zA-Z0-9][a-zA-Z0-9-]*)/i);
+    const aliasMatch = entry.description.match(
+      /^(?:short\s+)?alias\s+for\s+(--?[a-zA-Z0-9][a-zA-Z0-9-]*)/i,
+    );
     if (aliasMatch && entry.flags.length === 1) {
       const aliasFlag = entry.flags[0];
       const targetFlag = aliasMatch[1];
@@ -161,7 +171,8 @@ export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
     for (const f of allFlags) seen.add(f);
 
     const aliases = allFlags.filter((f) => f !== primaryFlag);
-    const label = aliases.length > 0 ? `${primaryFlag}, ${aliases[0]}` : primaryFlag;
+    const label =
+      aliases.length > 0 ? `${primaryFlag}, ${aliases[0]}` : primaryFlag;
 
     result.push({
       flag: primaryFlag,

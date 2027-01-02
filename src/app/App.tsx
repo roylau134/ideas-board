@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+
 import { findCardByRef, parseCardRefFromLocation } from '../shared/card-key';
 import { filterCardsByRepo, getNormalizedRepos } from '../shared/repos';
 import { COLUMNS, normalizeMaxConcurrentCards } from '../shared/types';
+
 import { BoardColumn } from './components/BoardColumn';
 import { BoardHeader } from './components/BoardHeader';
 import { CardModal } from './components/CardModal';
@@ -53,7 +55,9 @@ export default function App() {
   });
 
   const [selectedCardRef, setSelectedCardRef] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? parseCardRefFromLocation(window.location) : null,
+    typeof window !== 'undefined'
+      ? parseCardRefFromLocation(window.location)
+      : null,
   );
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
@@ -62,10 +66,15 @@ export default function App() {
 
   const { repos, defaultRepoId } = getNormalizedRepos(state.config);
   const activeRepoFilter =
-    selectedRepoFilter !== 'all' && repos.some((r) => r.id === selectedRepoFilter)
+    selectedRepoFilter !== 'all' &&
+    repos.some((r) => r.id === selectedRepoFilter)
       ? selectedRepoFilter
       : 'all';
-  const visibleCards = filterCardsByRepo(state.cards, activeRepoFilter, state.config);
+  const visibleCards = filterCardsByRepo(
+    state.cards,
+    activeRepoFilter,
+    state.config,
+  );
 
   useEffect(() => {
     const onPopState = () => {
@@ -93,8 +102,12 @@ export default function App() {
       window.history.pushState({}, '', '/');
     }
   }
-  const runningCount = state.cards.filter((c) => c.agentStatus === 'running').length;
-  const maxConcurrentCards = normalizeMaxConcurrentCards(state.config.maxConcurrentCards);
+  const runningCount = state.cards.filter(
+    (c) => c.agentStatus === 'running',
+  ).length;
+  const maxConcurrentCards = normalizeMaxConcurrentCards(
+    state.config.maxConcurrentCards,
+  );
 
   return (
     <div className="app">
@@ -154,7 +167,9 @@ export default function App() {
             onTogglePickup={(nextPaused) => void toggleAutoPickup(nextPaused)}
             requirePlanApproval={Boolean(state.config.requirePlanApproval)}
             togglingPlanApproval={togglingPlanApproval}
-            onTogglePlanApproval={(nextValue) => void togglePlanApproval(nextValue)}
+            onTogglePlanApproval={(nextValue) =>
+              void togglePlanApproval(nextValue)
+            }
             syncing={syncing}
             syncStatus={syncStatus}
             onSyncNow={() => void syncNow()}
@@ -167,7 +182,9 @@ export default function App() {
               }
             }}
             onSelectCard={handleSelectCard}
-            onResolveConflictCard={(cardId) => void resolveConflictFromCard(cardId)}
+            onResolveConflictCard={(cardId) =>
+              void resolveConflictFromCard(cardId)
+            }
             onStopAgentCard={(cardId) => void stopAgent(cardId)}
           />
         ))}
@@ -176,7 +193,9 @@ export default function App() {
       {showNewCard && (
         <NewCardModal
           repos={repos}
-          initialRepoId={activeRepoFilter !== 'all' ? activeRepoFilter : defaultRepoId}
+          initialRepoId={
+            activeRepoFilter !== 'all' ? activeRepoFilter : defaultRepoId
+          }
           onClose={() => setShowNewCard(false)}
         />
       )}
@@ -195,6 +214,7 @@ export default function App() {
 
       {selectedCard && (
         <CardModal
+          key={selectedCard.id}
           card={selectedCard}
           repos={repos}
           defaultRepoId={defaultRepoId}

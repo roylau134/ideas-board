@@ -20,12 +20,23 @@ export interface ReadableLogEntry {
 
 const TIMESTAMP_PREFIX_RE = /^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/;
 
-const TOOL_ACTION_LABELS: Record<string, { present: string; past: string; icon: string }> = {
+const TOOL_ACTION_LABELS: Record<
+  string,
+  { present: string; past: string; icon: string }
+> = {
   read_file: { present: 'Reading file', past: 'Read file', icon: '📖' },
   view_file: { present: 'Viewing file', past: 'Viewed file', icon: '📖' },
   edit_file: { present: 'Editing file', past: 'Edited file', icon: '✏️' },
-  replace_file_content: { present: 'Editing file', past: 'Edited file', icon: '✏️' },
-  multi_replace_file_content: { present: 'Editing file', past: 'Edited file', icon: '✏️' },
+  replace_file_content: {
+    present: 'Editing file',
+    past: 'Edited file',
+    icon: '✏️',
+  },
+  multi_replace_file_content: {
+    present: 'Editing file',
+    past: 'Edited file',
+    icon: '✏️',
+  },
   write_file: { present: 'Writing file', past: 'Wrote file', icon: '📝' },
   write_to_file: { present: 'Writing file', past: 'Wrote file', icon: '📝' },
   run_command: { present: 'Running command', past: 'Ran command', icon: '⚙️' },
@@ -33,7 +44,11 @@ const TOOL_ACTION_LABELS: Record<string, { present: string; past: string; icon: 
   grep_search: { present: 'Searching code', past: 'Searched code', icon: '🔍' },
   find_by_name: { present: 'Finding files', past: 'Found files', icon: '🔍' },
   list_dir: { present: 'Listing folder', past: 'Listed folder', icon: '📁' },
-  search_web: { present: 'Searching the web', past: 'Searched the web', icon: '🌐' },
+  search_web: {
+    present: 'Searching the web',
+    past: 'Searched the web',
+    icon: '🌐',
+  },
   update_steps: { present: 'Updating plan', past: 'Updated plan', icon: '📋' },
 };
 
@@ -49,7 +64,11 @@ function humanizeToken(raw: string): string {
 
 function shortenPathTarget(target: string): string {
   const trimmed = target.trim();
-  if (!trimmed.includes('/') || trimmed.includes('://') || trimmed.includes(' ')) {
+  if (
+    !trimmed.includes('/') ||
+    trimmed.includes('://') ||
+    trimmed.includes(' ')
+  ) {
     return trimmed;
   }
   const parts = trimmed.split('/').filter(Boolean);
@@ -79,7 +98,10 @@ function formatToolUseBody(body: string): { icon: string; text: string } {
   };
 }
 
-function formatToolResultBody(body: string, isError: boolean): { icon: string; text: string } {
+function formatToolResultBody(
+  body: string,
+  isError: boolean,
+): { icon: string; text: string } {
   const match = body.match(/^([^\s(]+)\s*\(([^)]+)\)$/);
   if (match) {
     const rawName = match[1];
@@ -89,11 +111,17 @@ function formatToolResultBody(body: string, isError: boolean): { icon: string; t
       const label = mapped ? mapped.present : humanizeToken(rawName);
       return { icon: '⚠️', text: `${label} failed` };
     }
-    const label = mapped ? mapped.past : `Finished ${humanizeToken(rawName).toLowerCase()}`;
+    const label = mapped
+      ? mapped.past
+      : `Finished ${humanizeToken(rawName).toLowerCase()}`;
     return { icon: '✓', text: label };
   }
 
-  if (body === 'Tool finished' || body === 'Tool done' || body === 'Tool success') {
+  if (
+    body === 'Tool finished' ||
+    body === 'Tool done' ||
+    body === 'Tool success'
+  ) {
     return { icon: '✓', text: 'Finished step' };
   }
 
@@ -125,7 +153,9 @@ function formatBulletBody(body: string): { icon: string; text: string } {
   return { icon: '•', text: normalized };
 }
 
-export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null {
+export function formatReadableLogLine(
+  rawLine: string,
+): ReadableLogEntry | null {
   const trimmed = rawLine.trim();
   if (!trimmed) return null;
 
@@ -139,7 +169,13 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
   }
 
   if (body.startsWith('🚀 ')) {
-    return { timestamp, icon: '🚀', text: body.slice(3).trim(), raw: rawLine, kind: 'start' };
+    return {
+      timestamp,
+      icon: '🚀',
+      text: body.slice(3).trim(),
+      raw: rawLine,
+      kind: 'start',
+    };
   }
   if (body.startsWith('🔧 ')) {
     const formatted = formatToolUseBody(body.slice(3).trim());
@@ -150,10 +186,22 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
     return { timestamp, ...formatted, raw: rawLine, kind: 'tool_done' };
   }
   if (body.startsWith('💭 ')) {
-    return { timestamp, icon: '💭', text: body.slice(3).trim(), raw: rawLine, kind: 'thinking' };
+    return {
+      timestamp,
+      icon: '💭',
+      text: body.slice(3).trim(),
+      raw: rawLine,
+      kind: 'thinking',
+    };
   }
   if (body.startsWith('📋 ')) {
-    return { timestamp, icon: '📋', text: body.slice(3).trim(), raw: rawLine, kind: 'progress' };
+    return {
+      timestamp,
+      icon: '📋',
+      text: body.slice(3).trim(),
+      raw: rawLine,
+      kind: 'progress',
+    };
   }
   if (body.startsWith('• ')) {
     const formatted = formatBulletBody(body.slice(2).trim());
@@ -168,7 +216,13 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
     return { timestamp, icon: '📊', text, raw: rawLine, kind: 'result' };
   }
   if (body.startsWith('❌ ')) {
-    return { timestamp, icon: '❌', text: body.slice(2).trim(), raw: rawLine, kind: 'error' };
+    return {
+      timestamp,
+      icon: '❌',
+      text: body.slice(2).trim(),
+      raw: rawLine,
+      kind: 'error',
+    };
   }
   if (body.startsWith('⚠️ ')) {
     const inner = body.slice(3).trim();
@@ -178,16 +232,33 @@ export function formatReadableLogLine(rawLine: string): ReadableLogEntry | null 
     return { timestamp, ...formatted, raw: rawLine, kind: 'warning' };
   }
   if (body.startsWith('✅ ')) {
-    return { timestamp, icon: '✅', text: body.slice(2).trim(), raw: rawLine, kind: 'result' };
+    return {
+      timestamp,
+      icon: '✅',
+      text: body.slice(2).trim(),
+      raw: rawLine,
+      kind: 'result',
+    };
   }
-  if (body.startsWith('🛑 ') || body.startsWith('⏸️ ') || body.startsWith('🔄 ') || body.startsWith('⏳ ')) {
+  if (
+    body.startsWith('🛑 ') ||
+    body.startsWith('⏸️ ') ||
+    body.startsWith('🔄 ') ||
+    body.startsWith('⏳ ')
+  ) {
     const spaceIdx = body.indexOf(' ');
     const icon = spaceIdx > 0 ? body.slice(0, spaceIdx) : '•';
     const text = spaceIdx > 0 ? body.slice(spaceIdx + 1).trim() : body;
     return { timestamp, icon, text, raw: rawLine, kind: 'progress' };
   }
   if (body.startsWith('💬 ')) {
-    return { timestamp, icon: '💬', text: body.slice(3).trim(), raw: rawLine, kind: 'text' };
+    return {
+      timestamp,
+      icon: '💬',
+      text: body.slice(3).trim(),
+      raw: rawLine,
+      kind: 'text',
+    };
   }
 
   return {
@@ -219,7 +290,9 @@ export function formatReadableActivity(activity: string): string {
   return trimmed;
 }
 
-export function collapseConsecutiveLogEntries(entries: ReadableLogEntry[]): ReadableLogEntry[] {
+export function collapseConsecutiveLogEntries(
+  entries: ReadableLogEntry[],
+): ReadableLogEntry[] {
   const collapsed: ReadableLogEntry[] = [];
   for (const entry of entries) {
     const prev = collapsed[collapsed.length - 1];

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import type { Card } from '../shared/types.js';
+
 import {
   AgentProgressTracker,
   buildAgentInvocation,
@@ -14,10 +16,18 @@ describe('buildAgentInvocation', () => {
   it('injects --output-format stream-json before -p for agy print mode', () => {
     const inv = buildAgentInvocation('agy -p', 'Implement feature');
     assert.equal(inv.cmd, 'agy');
-    assert.deepEqual(inv.args, ['--output-format', 'stream-json', '-p', 'Implement feature']);
+    assert.deepEqual(inv.args, [
+      '--output-format',
+      'stream-json',
+      '-p',
+      'Implement feature',
+    ]);
     assert.equal(inv.streamFormat, 'stream-json');
 
-    const fullPath = buildAgentInvocation('/usr/local/bin/agy --model neon -p', 'Prompt');
+    const fullPath = buildAgentInvocation(
+      '/usr/local/bin/agy --model neon -p',
+      'Prompt',
+    );
     assert.equal(fullPath.cmd, '/usr/local/bin/agy');
     assert.deepEqual(fullPath.args, [
       '--output-format',
@@ -31,12 +41,27 @@ describe('buildAgentInvocation', () => {
   });
 
   it('respects explicit --output-format flags for agy', () => {
-    const textExplicit = buildAgentInvocation('agy --output-format text -p', 'Prompt');
-    assert.deepEqual(textExplicit.args, ['--output-format', 'text', '-p', 'Prompt']);
+    const textExplicit = buildAgentInvocation(
+      'agy --output-format text -p',
+      'Prompt',
+    );
+    assert.deepEqual(textExplicit.args, [
+      '--output-format',
+      'text',
+      '-p',
+      'Prompt',
+    ]);
     assert.equal(textExplicit.streamFormat, 'text');
 
-    const streamExplicit = buildAgentInvocation('agy --output-format=stream-json -p', 'Prompt');
-    assert.deepEqual(streamExplicit.args, ['--output-format=stream-json', '-p', 'Prompt']);
+    const streamExplicit = buildAgentInvocation(
+      'agy --output-format=stream-json -p',
+      'Prompt',
+    );
+    assert.deepEqual(streamExplicit.args, [
+      '--output-format=stream-json',
+      '-p',
+      'Prompt',
+    ]);
     assert.equal(streamExplicit.streamFormat, 'stream-json');
   });
 
@@ -107,7 +132,11 @@ describe('buildAgentInvocation', () => {
       'Prompt',
     ]);
 
-    const claudeWithModel = buildAgentInvocation('claude -p', 'Fix bug', 'claude-opus-5-5-high');
+    const claudeWithModel = buildAgentInvocation(
+      'claude -p',
+      'Fix bug',
+      'claude-opus-5-5-high',
+    );
     assert.deepEqual(claudeWithModel.args, [
       '--output-format',
       'stream-json',
@@ -121,14 +150,30 @@ describe('buildAgentInvocation', () => {
     const llmWithModel = buildAgentInvocation('llm -m old', 'Prompt', 'gpt-4o');
     assert.deepEqual(llmWithModel.args, ['-m', 'gpt-4o', 'Prompt']);
 
-    const ollamaWithModel = buildAgentInvocation('ollama run', 'Prompt', 'qwen2.5-coder:7b');
-    assert.deepEqual(ollamaWithModel.args, ['run', 'qwen2.5-coder:7b', 'Prompt']);
+    const ollamaWithModel = buildAgentInvocation(
+      'ollama run',
+      'Prompt',
+      'qwen2.5-coder:7b',
+    );
+    assert.deepEqual(ollamaWithModel.args, [
+      'run',
+      'qwen2.5-coder:7b',
+      'Prompt',
+    ]);
 
-    const ollamaReplace = buildAgentInvocation('ollama run llama3.2', 'Prompt', 'qwen2.5-coder:7b');
+    const ollamaReplace = buildAgentInvocation(
+      'ollama run llama3.2',
+      'Prompt',
+      'qwen2.5-coder:7b',
+    );
     assert.deepEqual(ollamaReplace.args, ['run', 'qwen2.5-coder:7b', 'Prompt']);
 
     // Generic node commands must not receive unexpected --model flags
-    const nodeCmd = buildAgentInvocation('node -e process.exit(0)', 'Prompt', 'gemini-4-neon-high');
+    const nodeCmd = buildAgentInvocation(
+      'node -e process.exit(0)',
+      'Prompt',
+      'gemini-4-neon-high',
+    );
     assert.deepEqual(nodeCmd.args, ['-e', 'process.exit(0)', 'Prompt']);
   });
 });
@@ -141,8 +186,17 @@ describe('stream-json and plain-text progress parser', () => {
   });
 
   it('summarizes tool parameters cleanly', () => {
-    assert.equal(summarizeToolTarget({ CommandLine: 'npm test', toolSummary: 'Run unit tests' }), 'Run unit tests');
-    assert.equal(summarizeToolTarget({ Path: '/repo/server/agent.ts' }), '/repo/server/agent.ts');
+    assert.equal(
+      summarizeToolTarget({
+        CommandLine: 'npm test',
+        toolSummary: 'Run unit tests',
+      }),
+      'Run unit tests',
+    );
+    assert.equal(
+      summarizeToolTarget({ Path: '/repo/server/agent.ts' }),
+      '/repo/server/agent.ts',
+    );
     assert.equal(summarizeToolTarget({ custom: 'hello world' }), 'hello world');
   });
 
@@ -169,7 +223,11 @@ describe('stream-json and plain-text progress parser', () => {
     assert.match(toolUse?.logText ?? '', /🔧 read_file: \/repo\/src\/App\.tsx/);
 
     const toolResult = parseProgressLine(
-      JSON.stringify({ type: 'tool_result', tool_name: 'read_file', status: 'success' }),
+      JSON.stringify({
+        type: 'tool_result',
+        tool_name: 'read_file',
+        status: 'success',
+      }),
       'stdout',
       fixedDate,
     );
@@ -187,14 +245,18 @@ describe('stream-json and plain-text progress parser', () => {
       JSON.stringify({
         type: 'result',
         status: 'success',
-        result: 'Opened PR\nPR_URL: https://github.com/acme/ideas-board/pull/19',
+        result:
+          'Opened PR\nPR_URL: https://github.com/acme/ideas-board/pull/19',
         stats: { input_tokens: 500, output_tokens: 120 },
       }),
       'stdout',
       fixedDate,
     );
     assert.equal(result?.phase, 'completed');
-    assert.match(result?.logText ?? '', /PR_URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/19/);
+    assert.match(
+      result?.logText ?? '',
+      /PR_URL: https:\/\/github\.com\/acme\/ideas-board\/pull\/19/,
+    );
     assert.match(result?.logText ?? '', /tokens: 500 in \/ 120 out/);
   });
 
@@ -204,7 +266,11 @@ describe('stream-json and plain-text progress parser', () => {
         type: 'assistant',
         message: {
           content: [
-            { type: 'tool_use', name: 'Bash', input: { command: 'npm run build' } },
+            {
+              type: 'tool_use',
+              name: 'Bash',
+              input: { command: 'npm run build' },
+            },
           ],
         },
       }),
@@ -217,7 +283,9 @@ describe('stream-json and plain-text progress parser', () => {
     const userToolResult = parseProgressLine(
       JSON.stringify({
         type: 'user',
-        message: { content: [{ type: 'tool_result', is_error: false, content: 'ok' }] },
+        message: {
+          content: [{ type: 'tool_result', is_error: false, content: 'ok' }],
+        },
       }),
       'stdout',
       fixedDate,
@@ -227,13 +295,21 @@ describe('stream-json and plain-text progress parser', () => {
   });
 
   it('falls back to plain text for non-JSON lines and stderr', () => {
-    const plain = parseProgressLine('\x1b[36mBuilding project...\x1b[0m', 'stdout', fixedDate);
+    const plain = parseProgressLine(
+      '\x1b[36mBuilding project...\x1b[0m',
+      'stdout',
+      fixedDate,
+    );
     assert.equal(plain?.isStructured, false);
     assert.equal(plain?.phase, 'running');
     assert.equal(plain?.activity, 'Building project...');
     assert.equal(plain?.logText, 'Building project...\n');
 
-    const errLine = parseProgressLine('Warning: slow network', 'stderr', fixedDate);
+    const errLine = parseProgressLine(
+      'Warning: slow network',
+      'stderr',
+      fixedDate,
+    );
     assert.equal(errLine?.isStructured, false);
     assert.match(errLine?.step ?? '', /⚠️ Warning: slow network/);
   });
@@ -253,7 +329,10 @@ describe('stream-json and plain-text progress parser', () => {
     );
     assert.equal(withSteps?.phase, 'running');
     assert.equal(withSteps?.activity, 'Working on: Run unit tests (1/3 done)');
-    assert.match(withSteps?.step ?? '', /📋 Working on: Run unit tests \(1\/3 done\)/);
+    assert.match(
+      withSteps?.step ?? '',
+      /📋 Working on: Run unit tests \(1\/3 done\)/,
+    );
 
     const emptyStepUpdate = parseProgressLine(
       JSON.stringify({ type: 'step_update' }),
@@ -271,7 +350,11 @@ describe('stream-json and plain-text progress parser', () => {
     assert.equal(unknownSnake?.activity, 'Branch sync started: origin/main');
 
     assert.equal(
-      parseProgressLine(JSON.stringify({ type: 'content_block_stop' }), 'stdout', fixedDate),
+      parseProgressLine(
+        JSON.stringify({ type: 'content_block_stop' }),
+        'stdout',
+        fixedDate,
+      ),
       null,
     );
     assert.equal(
@@ -299,17 +382,31 @@ describe('AgentProgressTracker', () => {
       parameters: { CommandLine: 'npm test' },
     });
     // Split mid-JSON across two chunks
-    tracker.onChunk('stdout', fullLine.slice(0, 25), new Date('2026-12-28T10:00:02.000Z'));
+    tracker.onChunk(
+      'stdout',
+      fullLine.slice(0, 25),
+      new Date('2026-12-28T10:00:02.000Z'),
+    );
     assert.equal(tracker.getSnapshot().eventCount, 0);
 
-    tracker.onChunk('stdout', `${fullLine.slice(25)}\n`, new Date('2026-12-28T10:00:03.000Z'));
+    tracker.onChunk(
+      'stdout',
+      `${fullLine.slice(25)}\n`,
+      new Date('2026-12-28T10:00:03.000Z'),
+    );
     assert.equal(tracker.getSnapshot().eventCount, 1);
     assert.equal(tracker.getSnapshot().phase, 'tool_use');
-    assert.match(tracker.getSnapshot().currentActivity, /run_command: npm test/);
+    assert.match(
+      tracker.getSnapshot().currentActivity,
+      /run_command: npm test/,
+    );
 
     // Silent for 130 seconds -> heartbeat warns possibly stuck
     tracker.onHeartbeat(new Date('2026-12-28T10:02:15.000Z'));
-    assert.match(tracker.getCommentText(), /Still running — no output for 2m 12s/);
+    assert.match(
+      tracker.getCommentText(),
+      /Still running — no output for 2m 12s/,
+    );
     assert.match(tracker.getCommentText(), /PID 777/);
     assert.match(tracker.getCommentText(), /may be stuck/);
 
@@ -323,7 +420,11 @@ describe('AgentProgressTracker', () => {
     assert.doesNotMatch(tracker.getCommentText(), /may be stuck/);
 
     // Finalize flushes the trailing line without newline
-    tracker.finalize('completed', 'Finished cleanly in 2m 20s', new Date('2026-12-28T10:02:20.000Z'));
+    tracker.finalize(
+      'completed',
+      'Finished cleanly in 2m 20s',
+      new Date('2026-12-28T10:02:20.000Z'),
+    );
     const snapshot = tracker.getSnapshot();
     assert.equal(snapshot.phase, 'completed');
     assert.equal(snapshot.finishedAt, '2026-12-28T10:02:20.000Z');
@@ -347,7 +448,10 @@ describe('AgentProgressTracker', () => {
       updatedAt: t0.toISOString(),
     };
 
-    assert.equal(extractPrUrl(fakeCard), 'https://github.com/acme/ideas-board/pull/88');
+    assert.equal(
+      extractPrUrl(fakeCard),
+      'https://github.com/acme/ideas-board/pull/88',
+    );
   });
 
   it('caps recentSteps at 10 entries', () => {
@@ -408,7 +512,10 @@ describe('AgentProgressTracker', () => {
       'stdout',
       'Created new PR https://github.com/acme/repo/pull/99 based on https://github.com/acme/repo/pull/42\n',
     );
-    assert.equal(tracker.getDetectedPrUrl(), 'https://github.com/acme/repo/pull/99');
+    assert.equal(
+      tracker.getDetectedPrUrl(),
+      'https://github.com/acme/repo/pull/99',
+    );
     assert.equal(tracker.getDetectedExplicitPrUrl(), undefined);
   });
 
@@ -504,13 +611,22 @@ describe('AgentProgressTracker', () => {
 
     const comment = tracker.getCommentText();
     assert.match(comment, /🚀 Session started/);
-    assert.match(comment, /🔧 read_file: src\/server\/agent\/run-finalizer\.ts/);
+    assert.match(
+      comment,
+      /🔧 read_file: src\/server\/agent\/run-finalizer\.ts/,
+    );
     assert.match(comment, /📎 read_file \(done\)/);
     assert.match(comment, /# Implementation Plan/);
     assert.match(comment, /1\. Parse agy events/);
-    assert.match(comment, /📊 Result: success \(tokens: 1200 in \/ 45 out, 3\.1s\)/);
+    assert.match(
+      comment,
+      /📊 Result: success \(tokens: 1200 in \/ 45 out, 3\.1s\)/,
+    );
     assert.doesNotMatch(comment, /Updated progress/);
-    assert.equal(tracker.getFinalResultText(), '# Implementation Plan\n\n1. Parse agy events');
+    assert.equal(
+      tracker.getFinalResultText(),
+      '# Implementation Plan\n\n1. Parse agy events',
+    );
   });
 
   it('parses agy event-keyed error envelopes cleanly', () => {

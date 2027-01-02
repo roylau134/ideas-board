@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import type { ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
-import type { ChildProcess } from 'node:child_process';
+
 import type { BoardState, Card } from '../../shared/types.js';
 import {
   getFreePort,
@@ -12,7 +13,9 @@ import {
   waitForServer,
 } from '../test-helpers.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-plan-workflow-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-plan-workflow-'),
+);
 const dataFile = path.join(tempDir, 'state.json');
 const promptLogFile = path.join(tempDir, 'prompts.jsonl');
 
@@ -107,7 +110,9 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     const created = (await createRes.json()) as Card;
 
     // Running card with requirePlanApproval=true should draft a plan and move to plan_review
-    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+      method: 'POST',
+    });
     assert.equal(runRes.status, 202);
 
     const plannedCard = await waitForCard(
@@ -122,14 +127,17 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     // Upload a screenshot attachment for the card and verify it is served back
     const pngBase64 =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    const uploadRes = await fetch(`${baseUrl}/api/cards/${created.id}/attachments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        filename: 'mockup.png',
-        dataUrl: `data:image/png;base64,${pngBase64}`,
-      }),
-    });
+    const uploadRes = await fetch(
+      `${baseUrl}/api/cards/${created.id}/attachments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'mockup.png',
+          dataUrl: `data:image/png;base64,${pngBase64}`,
+        }),
+      },
+    );
     assert.equal(uploadRes.status, 201);
     const uploaded = (await uploadRes.json()) as {
       ok: boolean;
@@ -145,14 +153,17 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     assert.equal(imgRes.headers.get('content-type'), 'image/png');
 
     // Reject unsupported image MIME type
-    const badUpload = await fetch(`${baseUrl}/api/cards/${created.id}/attachments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        filename: 'bad.svg',
-        dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
-      }),
-    });
+    const badUpload = await fetch(
+      `${baseUrl}/api/cards/${created.id}/attachments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'bad.svg',
+          dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        }),
+      },
+    );
     assert.equal(badUpload.status, 400);
 
     // Edit the plan markdown directly (including mermaid diagram + uploaded screenshot)
@@ -178,9 +189,12 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     assert.equal(editedPayload.card.plan?.content, editedPlan);
 
     // Approve plan -> implements with edited approved plan in prompt -> moves to pr_review
-    const approveRes = await fetch(`${baseUrl}/api/cards/${created.id}/approve-plan`, {
-      method: 'POST',
-    });
+    const approveRes = await fetch(
+      `${baseUrl}/api/cards/${created.id}/approve-plan`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(approveRes.status, 202);
 
     const implementedCard = await waitForCard(
@@ -208,25 +222,37 @@ describe('Plan Review workflow (HTTP + Agent integration)', () => {
     const cancelledRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Cancelled plan card', column: 'cancelled' }),
+      body: JSON.stringify({
+        title: 'Cancelled plan card',
+        column: 'cancelled',
+      }),
     });
     const cancelledCard = (await cancelledRes.json()) as Card;
 
-    const planCancelled = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/plan`, {
-      method: 'POST',
-    });
+    const planCancelled = await fetch(
+      `${baseUrl}/api/cards/${cancelledCard.id}/plan`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(planCancelled.status, 400);
 
-    const editCancelled = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/plan`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: 'nope' }),
-    });
+    const editCancelled = await fetch(
+      `${baseUrl}/api/cards/${cancelledCard.id}/plan`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'nope' }),
+      },
+    );
     assert.equal(editCancelled.status, 400);
 
-    const approveCancelled = await fetch(`${baseUrl}/api/cards/${cancelledCard.id}/approve-plan`, {
-      method: 'POST',
-    });
+    const approveCancelled = await fetch(
+      `${baseUrl}/api/cards/${cancelledCard.id}/approve-plan`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(approveCancelled.status, 400);
   });
 
@@ -282,7 +308,9 @@ console.log(jsonLine);
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()) as Card;
 
-    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+      method: 'POST',
+    });
     assert.equal(runRes.status, 202);
 
     const plannedCard = await waitForCard(
@@ -294,7 +322,10 @@ console.log(jsonLine);
     assert.match(content, /^# Implementation Plan — Usability & Flow/m);
     assert.match(content, /A\["TODO"\] --> B\{"Plan\\nReview"\}/);
     assert.doesNotMatch(content, /\\u0026|\\u003e/);
-    assert.ok(content.includes('\n'), 'Expected real newlines in extracted plan');
+    assert.ok(
+      content.includes('\n'),
+      'Expected real newlines in extracted plan',
+    );
   });
 
   it('auto-schedules plan drafting when moving a card without a plan into plan_review, and preserves existing plans or paused state', async () => {
@@ -337,7 +368,10 @@ console.log(jsonLine);
     const drafted = await waitForCard(
       baseUrl,
       dragged.id,
-      (c) => c.column === 'plan_review' && c.agentStatus === 'idle' && Boolean(c.plan?.content),
+      (c) =>
+        c.column === 'plan_review' &&
+        c.agentStatus === 'idle' &&
+        Boolean(c.plan?.content),
     );
     assert.equal(drafted.plan?.status, 'awaiting_approval');
     assert.match(drafted.plan?.content ?? '', /Update shared types/);
@@ -366,7 +400,10 @@ console.log(jsonLine);
     const pausedCardRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Paused plan review card', column: 'triage' }),
+      body: JSON.stringify({
+        title: 'Paused plan review card',
+        column: 'triage',
+      }),
     });
     const pausedCard = (await pausedCardRes.json()) as Card;
     const pausedMoveRes = await fetch(`${baseUrl}/api/cards/${pausedCard.id}`, {
@@ -442,7 +479,9 @@ for (const ev of events) {
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()) as Card;
 
-    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+      method: 'POST',
+    });
     assert.equal(runRes.status, 202);
 
     const plannedCard = await waitForCard(
@@ -453,7 +492,10 @@ for (const ev of events) {
 
     const content = plannedCard.plan?.content ?? '';
     assert.match(content, /^# Plan for IDEA-58/m);
-    assert.match(content, /Parse agy step_update text_delta and result\.response\./);
+    assert.match(
+      content,
+      /Parse agy step_update text_delta and result\.response\./,
+    );
     assert.doesNotMatch(content, /Updated progress/);
     assert.doesNotMatch(content, /Session started/);
     assert.doesNotMatch(content, /• Init|• Result/);
@@ -489,7 +531,8 @@ for (const ev of events) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title: 'Draft plan stays out of in_progress',
-        description: 'Verify plan mode runs in plan_review instead of in_progress',
+        description:
+          'Verify plan mode runs in plan_review instead of in_progress',
         column: 'todo',
       }),
     });
@@ -497,7 +540,9 @@ for (const ev of events) {
     const created = (await createRes.json()) as Card;
 
     // Trigger Draft Plan directly via POST /api/cards/:id/plan
-    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, { method: 'POST' });
+    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, {
+      method: 'POST',
+    });
     assert.equal(planRes.status, 202);
     const planBody = (await planRes.json()) as { ok: boolean; card: Card };
     assert.equal(planBody.ok, true);
@@ -505,7 +550,9 @@ for (const ev of events) {
     assert.equal(planBody.card.agentStatus, 'running');
 
     // Stop the planning run and confirm it stays in plan_review (never in_progress)
-    const stopRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, { method: 'POST' });
+    const stopRes = await fetch(`${baseUrl}/api/cards/${created.id}/stop`, {
+      method: 'POST',
+    });
     assert.equal(stopRes.status, 200);
     const stoppedCard = await waitForCard(
       baseUrl,
@@ -527,7 +574,9 @@ for (const ev of events) {
     assert.equal(createRes2.status, 201);
     const created2 = (await createRes2.json()) as Card;
 
-    const runRes2 = await fetch(`${baseUrl}/api/cards/${created2.id}/run`, { method: 'POST' });
+    const runRes2 = await fetch(`${baseUrl}/api/cards/${created2.id}/run`, {
+      method: 'POST',
+    });
     assert.equal(runRes2.status, 202);
     const runBody2 = (await runRes2.json()) as { ok: boolean; card: Card };
     assert.equal(runBody2.card.column, 'plan_review');
@@ -575,7 +624,9 @@ setTimeout(() => {
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()) as Card;
 
-    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, { method: 'POST' });
+    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, {
+      method: 'POST',
+    });
     assert.equal(planRes.status, 202);
 
     // Wait for streamed output to be drained while the agent is still running
@@ -633,7 +684,10 @@ const timer = setInterval(() => {
     const createA = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Approve running card', column: 'plan_review' }),
+      body: JSON.stringify({
+        title: 'Approve running card',
+        column: 'plan_review',
+      }),
     });
     const cardA = (await createA.json()) as Card;
     await fetch(`${baseUrl}/api/cards/${cardA.id}/plan`, {
@@ -645,7 +699,10 @@ const timer = setInterval(() => {
     const createB = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Approve queued card', column: 'plan_review' }),
+      body: JSON.stringify({
+        title: 'Approve queued card',
+        column: 'plan_review',
+      }),
     });
     const cardB = (await createB.json()) as Card;
     await fetch(`${baseUrl}/api/cards/${cardB.id}/plan`, {
@@ -655,11 +712,18 @@ const timer = setInterval(() => {
     });
 
     // Approve card A (slot free) -> immediately moves to in_progress (running)
-    const approveARes = await fetch(`${baseUrl}/api/cards/${cardA.id}/approve-plan`, {
-      method: 'POST',
-    });
+    const approveARes = await fetch(
+      `${baseUrl}/api/cards/${cardA.id}/approve-plan`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(approveARes.status, 202);
-    const approveABody = (await approveARes.json()) as { ok: boolean; queued: boolean; card: Card };
+    const approveABody = (await approveARes.json()) as {
+      ok: boolean;
+      queued: boolean;
+      card: Card;
+    };
     assert.equal(approveABody.ok, true);
     assert.equal(approveABody.queued, false);
     assert.equal(approveABody.card.column, 'in_progress');
@@ -667,11 +731,18 @@ const timer = setInterval(() => {
     assert.equal(approveABody.card.plan?.status, 'approved');
 
     // Approve card B (slot busy) -> immediately moves to in_progress (queued), not stuck in plan_review
-    const approveBRes = await fetch(`${baseUrl}/api/cards/${cardB.id}/approve-plan`, {
-      method: 'POST',
-    });
+    const approveBRes = await fetch(
+      `${baseUrl}/api/cards/${cardB.id}/approve-plan`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(approveBRes.status, 202);
-    const approveBBody = (await approveBRes.json()) as { ok: boolean; queued: boolean; card: Card };
+    const approveBBody = (await approveBRes.json()) as {
+      ok: boolean;
+      queued: boolean;
+      card: Card;
+    };
     assert.equal(approveBBody.ok, true);
     assert.equal(approveBBody.queued, true);
     assert.equal(approveBBody.card.column, 'in_progress');
@@ -680,14 +751,25 @@ const timer = setInterval(() => {
 
     // Release both runs and verify both complete into pr_review
     fs.writeFileSync(releaseFile, 'go', 'utf8');
-    await waitForCard(baseUrl, cardA.id, (c) => c.column === 'pr_review' && c.agentStatus === 'idle');
-    await waitForCard(baseUrl, cardB.id, (c) => c.column === 'pr_review' && c.agentStatus === 'idle');
+    await waitForCard(
+      baseUrl,
+      cardA.id,
+      (c) => c.column === 'pr_review' && c.agentStatus === 'idle',
+    );
+    await waitForCard(
+      baseUrl,
+      cardB.id,
+      (c) => c.column === 'pr_review' && c.agentStatus === 'idle',
+    );
 
     // Invalid repoPath returns 400 without mutating plan status or moving out of plan_review
     const createC = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Invalid config approve card', column: 'plan_review' }),
+      body: JSON.stringify({
+        title: 'Invalid config approve card',
+        column: 'plan_review',
+      }),
     });
     const cardC = (await createC.json()) as Card;
     await fetch(`${baseUrl}/api/cards/${cardC.id}/plan`, {
@@ -698,13 +780,21 @@ const timer = setInterval(() => {
     await fetch(`${baseUrl}/api/config`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repoPath: '/nonexistent/ideas-board-invalid-path' }),
+      body: JSON.stringify({
+        repoPath: '/nonexistent/ideas-board-invalid-path',
+      }),
     });
-    const approveCRes = await fetch(`${baseUrl}/api/cards/${cardC.id}/approve-plan`, {
-      method: 'POST',
-    });
+    const approveCRes = await fetch(
+      `${baseUrl}/api/cards/${cardC.id}/approve-plan`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(approveCRes.status, 400);
-    const approveCBody = (await approveCRes.json()) as { ok: boolean; card: Card };
+    const approveCBody = (await approveCRes.json()) as {
+      ok: boolean;
+      card: Card;
+    };
     assert.equal(approveCBody.ok, false);
     assert.equal(approveCBody.card.column, 'plan_review');
     assert.equal(approveCBody.card.plan?.status, 'awaiting_approval');

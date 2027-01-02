@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
+import type { AgentProgress, Card } from '../shared/types.js';
+
 import {
   getAgentTaskModeLabel,
   getCardResolveConflictButtonState,
@@ -8,7 +11,6 @@ import {
   getResolveConflictFeedbackState,
   isResolvingConflict,
 } from './resolve-conflict.js';
-import type { AgentProgress, Card } from '../shared/types.js';
 
 function makeProgress(overrides: Partial<AgentProgress> = {}): AgentProgress {
   return {
@@ -76,19 +78,27 @@ describe('resolve conflict UI state helpers', () => {
         makeCard({
           column: 'pr_review',
           agentStatus: 'idle',
-          agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'completed' }),
+          agentProgress: makeProgress({
+            mode: 'resolve_conflict',
+            phase: 'completed',
+          }),
         }),
       ),
       false,
     );
     assert.equal(
-      isResolvingConflict(makeCard({ column: 'in_progress', agentStatus: 'running' })),
+      isResolvingConflict(
+        makeCard({ column: 'in_progress', agentStatus: 'running' }),
+      ),
       false,
     );
   });
 
   it('keeps the Resolve Conflict button visible and active after moving to in_progress without prUrl', () => {
-    const idlePrReviewCard = makeCard({ column: 'pr_review', prUrl: undefined });
+    const idlePrReviewCard = makeCard({
+      column: 'pr_review',
+      prUrl: undefined,
+    });
     const idleBtn = getResolveConflictButtonState({
       card: idlePrReviewCard,
       isRequesting: false,
@@ -110,7 +120,11 @@ describe('resolve conflict UI state helpers', () => {
     assert.equal(startingBtn.label, 'Starting...');
 
     const awaitingBtn = getResolveConflictButtonState({
-      card: makeCard({ column: 'in_progress', prUrl: undefined, agentStatus: 'idle' }),
+      card: makeCard({
+        column: 'in_progress',
+        prUrl: undefined,
+        agentStatus: 'idle',
+      }),
       isRequesting: false,
       awaitingPickup: true,
     });
@@ -156,7 +170,10 @@ describe('resolve conflict UI state helpers', () => {
       column: 'in_progress',
       prUrl: undefined,
       agentStatus: 'idle',
-      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'stopped' }),
+      agentProgress: makeProgress({
+        mode: 'resolve_conflict',
+        phase: 'stopped',
+      }),
     });
     const stoppedBtn = getResolveConflictButtonState({
       card: stoppedConflictCard,
@@ -171,7 +188,10 @@ describe('resolve conflict UI state helpers', () => {
       column: 'done',
       prUrl: undefined,
       agentStatus: 'idle',
-      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'completed' }),
+      agentProgress: makeProgress({
+        mode: 'resolve_conflict',
+        phase: 'completed',
+      }),
     });
     const doneBtn = getResolveConflictButtonState({
       card: doneConflictCard,
@@ -185,7 +205,10 @@ describe('resolve conflict UI state helpers', () => {
       column: 'cancelled',
       prUrl: 'https://github.com/org/repo/pull/55',
       agentStatus: 'idle',
-      agentProgress: makeProgress({ mode: 'resolve_conflict', phase: 'stopped' }),
+      agentProgress: makeProgress({
+        mode: 'resolve_conflict',
+        phase: 'stopped',
+      }),
     });
     const cancelledBtn = getResolveConflictButtonState({
       card: cancelledConflictCard,
@@ -270,7 +293,9 @@ describe('resolve conflict UI state helpers', () => {
       card: makeCard({
         column: 'in_progress',
         agentStatus: 'running',
-        agentProgress: makeProgress({ lastActivityAt: '2026-12-28T03:00:00.000Z' }),
+        agentProgress: makeProgress({
+          lastActivityAt: '2026-12-28T03:00:00.000Z',
+        }),
       }),
       isRequesting: false,
       awaitingPickup: false,
@@ -358,7 +383,8 @@ describe('resolve conflict UI state helpers', () => {
       isRequesting: false,
       awaitingPickup: false,
       triggeredInSession: false,
-      actionError: 'Cannot run agent: invalid or missing local repo path "(empty)".',
+      actionError:
+        'Cannot run agent: invalid or missing local repo path "(empty)".',
       nowMs: baseNow,
     });
     assert.equal(actionErr?.tone, 'error');
@@ -369,9 +395,12 @@ describe('resolve conflict UI state helpers', () => {
   it('builds distinct board/header status badges for resolving conflicts and other agent states', () => {
     assert.equal(getCardStatusBadge(makeCard({ agentStatus: 'idle' })), null);
 
-    const startingBadge = getCardStatusBadge(makeCard({ agentStatus: 'idle' }), {
-      resolvingStarting: true,
-    });
+    const startingBadge = getCardStatusBadge(
+      makeCard({ agentStatus: 'idle' }),
+      {
+        resolvingStarting: true,
+      },
+    );
     assert.deepEqual(startingBadge, {
       label: 'Starting conflict fix',
       variant: 'resolving',
@@ -420,11 +449,14 @@ describe('resolve conflict UI state helpers', () => {
       spinning: false,
     });
 
-    assert.deepEqual(getCardStatusBadge(makeCard({ agentStatus: 'out_of_credit' })), {
-      label: 'Out of credit',
-      variant: 'out_of_credit',
-      spinning: false,
-    });
+    assert.deepEqual(
+      getCardStatusBadge(makeCard({ agentStatus: 'out_of_credit' })),
+      {
+        label: 'Out of credit',
+        variant: 'out_of_credit',
+        spinning: false,
+      },
+    );
 
     assert.deepEqual(
       getCardStatusBadge(
@@ -464,7 +496,11 @@ describe('resolve conflict UI state helpers', () => {
 
     // Shown and enabled for conflicting PR cards in active columns
     const conflictBtn = getCardResolveConflictButtonState({
-      card: makeCard({ column: 'pr_review', prStatus: conflictingStatus, agentStatus: 'idle' }),
+      card: makeCard({
+        column: 'pr_review',
+        prStatus: conflictingStatus,
+        agentStatus: 'idle',
+      }),
       isRequesting: false,
     });
     assert.equal(conflictBtn.visible, true);
@@ -474,7 +510,11 @@ describe('resolve conflict UI state helpers', () => {
 
     // Shows active spinning state while POST request is in flight
     const startingBtn = getCardResolveConflictButtonState({
-      card: makeCard({ column: 'pr_review', prStatus: conflictingStatus, agentStatus: 'idle' }),
+      card: makeCard({
+        column: 'pr_review',
+        prStatus: conflictingStatus,
+        agentStatus: 'idle',
+      }),
       isRequesting: true,
     });
     assert.equal(startingBtn.visible, true);

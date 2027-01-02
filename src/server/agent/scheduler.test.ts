@@ -3,9 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it, mock } from 'node:test';
+
 import { DEFAULT_NEW_CARD_COLUMN, type ColumnId } from '../../shared/types.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-sched-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-agent-sched-test-'),
+);
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('../store.js');
@@ -24,12 +27,20 @@ const {
 const createdCardIds: string[] = [];
 
 function createTestCard(column?: ColumnId) {
-  const card = store.createCard({ title: 'Test card', description: 'desc', column });
+  const card = store.createCard({
+    title: 'Test card',
+    description: 'desc',
+    column,
+  });
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
 }
 
-async function waitFor(predicate: () => boolean, timeoutMs = 5000, label = 'condition'): Promise<void> {
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 5000,
+  label = 'condition',
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
@@ -98,9 +109,17 @@ describe('triage auto-move to TODO and agent pickup', () => {
         if (current?.column === 'pr_review') {
           resolve();
         } else if (current?.agentStatus === 'error') {
-          reject(new Error(`Agent entered error state: ${JSON.stringify(current.comments)}`));
+          reject(
+            new Error(
+              `Agent entered error state: ${JSON.stringify(current.comments)}`,
+            ),
+          );
         } else if (Date.now() > deadline) {
-          reject(new Error(`Timed out waiting for agent completion; got ${JSON.stringify(current)}`));
+          reject(
+            new Error(
+              `Timed out waiting for agent completion; got ${JSON.stringify(current)}`,
+            ),
+          );
         } else {
           setTimeout(check, 20);
         }
@@ -110,7 +129,12 @@ describe('triage auto-move to TODO and agent pickup', () => {
 
     unsubscribe();
 
-    assert.deepEqual(transitions, ['triage', 'todo', 'in_progress', 'pr_review']);
+    assert.deepEqual(transitions, [
+      'triage',
+      'todo',
+      'in_progress',
+      'pr_review',
+    ]);
     assert.equal(store.getCard(card.id)?.agentStatus, 'idle');
   });
 
@@ -141,7 +165,10 @@ describe('triage auto-move to TODO and agent pickup', () => {
     assert.deepEqual(transitions, ['triage', 'todo']);
     assert.equal(latest?.column, 'todo');
     assert.equal(latest?.agentStatus, 'error');
-    assert.match(latest?.comments.at(-1)?.text ?? '', /invalid or missing local repo path/);
+    assert.match(
+      latest?.comments.at(-1)?.text ?? '',
+      /invalid or missing local repo path/,
+    );
   });
 
   it('does not auto-promote cards moved into triage without promoteFromTriage', () => {
@@ -267,15 +294,26 @@ describe('auto-pickup pause and resume', () => {
 
   it('cancels queued cards on pause without interrupting already-running agents', async () => {
     const slowScript = path.join(tempDir, 'slow-pause-test.mjs');
-    fs.writeFileSync(slowScript, 'setTimeout(() => process.exit(0), 200);\n', 'utf8');
-    store.updateConfig({ agentCommand: `node ${slowScript}`, autoPickDelaySec: 10 });
+    fs.writeFileSync(
+      slowScript,
+      'setTimeout(() => process.exit(0), 200);\n',
+      'utf8',
+    );
+    store.updateConfig({
+      agentCommand: `node ${slowScript}`,
+      autoPickDelaySec: 10,
+    });
 
     const runningCard = createTestCard('todo');
     const queuedTodoCard = createTestCard('todo');
     const queuedTriageCard = createTestCard('triage');
 
     const runPromise = runAgentForCard(runningCard.id);
-    await waitFor(() => isAgentRunning(runningCard.id), 3000, 'running agent to start');
+    await waitFor(
+      () => isAgentRunning(runningCard.id),
+      3000,
+      'running agent to start',
+    );
 
     mock.timers.enable({ apis: ['setTimeout'] });
     try {

@@ -1,19 +1,35 @@
+import { Box } from 'braid-design-system';
 import { useEffect, useRef, useState } from 'react';
-import { Box, Heading } from 'braid-design-system';
-import { Ban, RefreshCw, X } from 'lucide-react';
+
 import { getCardAction, getCardCreditError } from '../../shared/credit-error';
 import { canDraftPlanForCard } from '../../shared/plan';
 import { getAgentProgressSummary } from '../../shared/progress';
-import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type RepoEntry, type SyncStatus } from '../../shared/types';
-import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
-import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
-import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
+import type { Card, RepoEntry, SyncStatus } from '../../shared/types';
+import {
+  draftCardPlanApi,
+  resolveCardConflictApi,
+  triggerCardAgentApi,
+} from '../api/boardApi';
+import {
+  formatCardSyncFeedback,
+  hasPrConflict,
+  type CardSyncFeedback,
+  type CardSyncResultSummary,
+} from '../pr-status';
+import {
+  getCardStatusBadge,
+  getResolveConflictButtonState,
+  getResolveConflictFeedbackState,
+  isResolvingConflict,
+} from '../resolve-conflict';
+
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';
-import { CardKeyBadge } from './CardKeyBadge';
 import { CardModalFooter } from './CardModalFooter';
+import { CardModalHeader } from './CardModalHeader';
 import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
+import { CardStatusColumnField } from './CardStatusColumnField';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { CardRepoField } from './RepoListEditor';
 
@@ -26,15 +42,25 @@ interface CardModalProps {
   onClose: () => void;
 }
 
-export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncStatusUpdated, onClose }: CardModalProps) {
+export function CardModal({
+  card,
+  repos,
+  defaultRepoId,
+  onCardUpdated,
+  onSyncStatusUpdated,
+  onClose,
+}: CardModalProps) {
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
+  const [prevPrUrl, setPrevPrUrl] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [checkingPrStatus, setCheckingPrStatus] = useState(false);
-  const [prSyncFeedback, setPrSyncFeedback] = useState<CardSyncFeedback | null>(null);
+  const [prSyncFeedback, setPrSyncFeedback] = useState<CardSyncFeedback | null>(
+    null,
+  );
   const [resolving, setResolving] = useState(false);
   const [awaitingResolvePickup, setAwaitingResolvePickup] = useState(false);
-  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(() =>
-    isResolvingConflict(card),
+  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(
+    () => isResolvingConflict(card),
   );
   const [startingRun, setStartingRun] = useState(false);
   const [draftingPlan, setDraftingPlan] = useState(false);
@@ -44,87 +70,71 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
   const commentsRef = useRef<HTMLDivElement | null>(null);
   const stepsRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    setActionError(null);
-    setPrSyncFeedback(null);
-    setCheckingPrStatus(false);
-    setResolving(false);
-    setAwaitingResolvePickup(false);
-    setResolveTriggeredInSession(isResolvingConflict(card));
-    setStartingRun(false);
-    setDraftingPlan(false);
-    setStoppingAgent(false);
-  }, [card.id]);
-
-  useEffect(() => {
-    if (isResolvingConflict(card)) {
-      setResolveTriggeredInSession(true);
-    }
-    if (card.agentStatus !== 'running' && card.agentStatus !== 'queued') {
-      setStoppingAgent(false);
-    }
-  }, [card]);
-
-  useEffect(() => {
-    if (!awaitingResolvePickup) return;
-    const reachedTerminalConflictState =
-      card.agentProgress?.mode === 'resolve_conflict' &&
-      (card.agentProgress.phase === 'completed' ||
-        card.agentProgress.phase === 'stopped' ||
-        card.agentProgress.phase === 'out_of_credit' ||
-        card.agentProgress.phase === 'error');
-    if (
-      isResolvingConflict(card) ||
-      card.agentStatus === 'running' ||
-      card.agentStatus === 'queued' ||
-      card.agentStatus === 'error' ||
-      card.agentStatus === 'out_of_credit' ||
-      reachedTerminalConflictState
-    ) {
-      setAwaitingResolvePickup(false);
-    }
-  }, [awaitingResolvePickup, card]);
-
-  useEffect(() => {
+  if ((card.prUrl ?? '') !== prevPrUrl) {
+    setPrevPrUrl(card.prUrl ?? '');
     setPrUrlDraft(card.prUrl ?? '');
-  }, [card.id, card.prUrl]);
+  }
+
+  const isAwaitingResolvePickup =
+    awaitingResolvePickup &&
+    !isResolvingConflict(card) &&
+    !['running', 'queued', 'error', 'out_of_credit'].includes(
+      card.agentStatus ?? '',
+    ) &&
+    !(
+      card.agentProgress?.mode === 'resolve_conflict' &&
+      ['completed', 'stopped', 'out_of_credit', 'error'].includes(
+        card.agentProgress.phase,
+      )
+    );
+  const effectiveResolveTriggered =
+    resolveTriggeredInSession || isResolvingConflict(card);
+  const effectiveStoppingAgent =
+    stoppingAgent &&
+    (card.agentStatus === 'running' || card.agentStatus === 'queued');
 
   useEffect(() => {
     const intervalMs = card.agentStatus === 'running' ? 1000 : 60_000;
-    setNow(new Date());
     const id = window.setInterval(() => setNow(new Date()), intervalMs);
     return () => window.clearInterval(id);
   }, [card.agentStatus]);
 
   useEffect(() => {
     if (card.agentStatus !== 'running') return;
-    if (commentsRef.current) commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
-    if (stepsRef.current) stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
+    if (commentsRef.current)
+      commentsRef.current.scrollTop = commentsRef.current.scrollHeight;
+    if (stepsRef.current)
+      stepsRef.current.scrollTop = stepsRef.current.scrollHeight;
   }, [card.agentStatus, card.updatedAt, card.comments.length]);
 
   const progressSummary = card.agentProgress
-    ? getAgentProgressSummary(card.agentProgress, card.agentStatus, now.getTime())
+    ? getAgentProgressSummary(
+        card.agentProgress,
+        card.agentStatus,
+        now.getTime(),
+      )
     : null;
 
   const resolvingNow = isResolvingConflict(card);
   const headerStatusBadge = getCardStatusBadge(card, {
-    resolvingStarting: resolving || awaitingResolvePickup,
+    resolvingStarting: resolving || isAwaitingResolvePickup,
   });
   const resolveButton = getResolveConflictButtonState({
     card,
     isRequesting: resolving,
-    awaitingPickup: awaitingResolvePickup,
+    awaitingPickup: isAwaitingResolvePickup,
   });
   const resolveFeedback = getResolveConflictFeedbackState({
     card,
     isRequesting: resolving,
-    awaitingPickup: awaitingResolvePickup,
-    triggeredInSession: resolveTriggeredInSession,
+    awaitingPickup: isAwaitingResolvePickup,
+    triggeredInSession: effectiveResolveTriggered,
     actionError,
     nowMs: now.getTime(),
   });
   const cardHasConflict = hasPrConflict(card);
-  const creditError = card.column === 'cancelled' ? null : getCardCreditError(card);
+  const creditError =
+    card.column === 'cancelled' ? null : getCardCreditError(card);
   const primaryAction = getCardAction(card);
 
   async function updateField(patch: Partial<Card>) {
@@ -133,7 +143,7 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-  if (res.ok) onCardUpdated((await res.json()) as Card);
+    if (res.ok) onCardUpdated((await res.json()) as Card);
   }
 
   async function savePrUrl(e: React.FormEvent) {
@@ -153,14 +163,18 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
     setCheckingPrStatus(true);
     try {
       const res = await fetch(`/api/cards/${card.id}/sync`, { method: 'POST' });
-      const data = (await res.json().catch(() => ({}))) as CardSyncResultSummary & {
+      const data = (await res
+        .json()
+        .catch(() => ({}))) as CardSyncResultSummary & {
         error?: string;
         card?: Card;
         syncStatus?: SyncStatus;
       };
       if (!res.ok) {
-        const message = data.error ?? `Failed to check PR status (${res.status}).`;
-        setPrSyncFeedback({ tone: 'error', message });
+        setPrSyncFeedback({
+          tone: 'error',
+          message: data.error ?? `Failed to check PR status (${res.status}).`,
+        });
         return;
       }
       const nextCard = data.card ?? card;
@@ -168,7 +182,10 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
       if (data.syncStatus) onSyncStatusUpdated(data.syncStatus);
       setPrSyncFeedback(formatCardSyncFeedback(nextCard, data));
     } catch {
-      setPrSyncFeedback({ tone: 'error', message: 'Failed to check PR status.' });
+      setPrSyncFeedback({
+        tone: 'error',
+        message: 'Failed to check PR status.',
+      });
     } finally {
       setCheckingPrStatus(false);
     }
@@ -221,8 +238,8 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
         setResolveTriggeredInSession(false);
         setActionError(result.error ?? 'Failed to start conflict resolution.');
       } else if (
-        !result.card ||
-        (result.card.agentStatus !== 'running' && result.card.agentStatus !== 'queued')
+        result.card?.agentStatus !== 'running' &&
+        result.card?.agentStatus !== 'queued'
       ) {
         setAwaitingResolvePickup(true);
       }
@@ -248,63 +265,30 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
         className="modal modal-card-detail"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <div className="modal-header-title">
-            <CardKeyBadge card={card} showCopyLink />
-            <Heading level="4">{card.title}</Heading>
-            {headerStatusBadge && (
-              <span className={`status-pill status-${headerStatusBadge.variant}`}>
-                {headerStatusBadge.spinning && <RefreshCw size={10} className="spin" />}
-                {headerStatusBadge.label}
-              </span>
-            )}
-          </div>
-          <button type="button" className="btn" onClick={onClose} aria-label="Close card modal">
-            <X size={15} />
-          </button>
-        </div>
+        <CardModalHeader
+          card={card}
+          headerStatusBadge={headerStatusBadge}
+          onClose={onClose}
+        />
 
         <div className="modal-body modal-body-card-detail">
           <div className="card-detail-layout">
             <div className="card-detail-main">
-              <div className="field">
-                <label>Status Column</label>
-                <div className="status-select-row">
-                  <select
-                    className="select"
-                    value={card.column}
-                    onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
-                  >
-                    {COLUMNS.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
-                  {!isTerminalColumn(card.column) && (
-                    <button
-                      type="button"
-                      className="btn btn-muted"
-                      onClick={() => void updateField({ column: 'cancelled' })}
-                      title="Mark this card as Cancelled so it will not move forward"
-                    >
-                      <Ban size={14} />
-                      Cancel Card
-                    </button>
-                  )}
-                </div>
-                {card.column === 'cancelled' && (
-                  <div className="cancelled-notice" role="status">
-                    <Ban size={14} />
-                    <span>
-                      This card is <strong>Cancelled</strong> and will not move forward. Change its
-                      status column above to reopen it.
-                    </span>
-                  </div>
-                )}
-              </div>
+              <CardStatusColumnField
+                column={card.column}
+                onChangeColumn={(column) => void updateField({ column })}
+              />
 
-              <CardRepoField repos={repos} value={repos.some((r) => r.id === card.repoId) ? card.repoId! : defaultRepoId} disabled={card.agentStatus === 'running'} onChange={(repoId) => void updateField({ repoId })} />
+              <CardRepoField
+                repos={repos}
+                value={
+                  repos.some((r) => r.id === card.repoId)
+                    ? card.repoId!
+                    : defaultRepoId
+                }
+                disabled={card.agentStatus === 'running'}
+                onChange={(repoId) => void updateField({ repoId })}
+              />
 
               <CardPrSection
                 card={card}
@@ -327,6 +311,7 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
               )}
 
               <CardPlanSection
+                key={card.id}
                 card={card}
                 onCardUpdated={onCardUpdated}
                 onActionError={setActionError}
@@ -344,6 +329,7 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
 
             <div className="card-detail-comments">
               <CardCommentsSection
+                key={card.id}
                 card={card}
                 now={now}
                 commentsRef={commentsRef}
@@ -362,11 +348,13 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
           primaryAction={primaryAction}
           resolvingNow={resolvingNow}
           resolving={resolving}
-          awaitingResolvePickup={awaitingResolvePickup}
+          awaitingResolvePickup={isAwaitingResolvePickup}
           startingRun={startingRun}
           draftingPlan={draftingPlan}
-          canDraftPlan={canDraftPlanForCard(card) && card.column !== 'plan_review'}
-          stoppingAgent={stoppingAgent}
+          canDraftPlan={
+            canDraftPlanForCard(card) && card.column !== 'plan_review'
+          }
+          stoppingAgent={effectiveStoppingAgent}
           resolveButton={resolveButton}
           resolveFeedback={resolveFeedback}
           onDelete={() => void deleteCard()}

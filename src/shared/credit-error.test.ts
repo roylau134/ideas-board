@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import {
   detectOutOfCredit,
   getCardAction,
@@ -63,7 +64,8 @@ describe('detectOutOfCredit', () => {
     const streamResult = JSON.stringify({
       type: 'result',
       is_error: true,
-      result: 'You have exceeded your current quota, please check your plan and billing details.',
+      result:
+        'You have exceeded your current quota, please check your plan and billing details.',
     });
     const detectedRes = detectOutOfCredit(streamResult);
     assert.ok(detectedRes);
@@ -90,10 +92,15 @@ describe('detectOutOfCredit', () => {
   it('returns null for empty output and non-credit failures', () => {
     assert.equal(detectOutOfCredit(''), null);
     assert.equal(detectOutOfCredit('   \n  '), null);
-    assert.equal(detectOutOfCredit('TypeError: Cannot read properties of undefined'), null);
+    assert.equal(
+      detectOutOfCredit('TypeError: Cannot read properties of undefined'),
+      null,
+    );
     assert.equal(detectOutOfCredit('npm test failed: 2 tests failed'), null);
     assert.equal(
-      detectOutOfCredit('AGY_ERROR: {"short_error":"INTERNAL (code 500)","status":"INTERNAL","error_code":500}'),
+      detectOutOfCredit(
+        'AGY_ERROR: {"short_error":"INTERNAL (code 500)","status":"INTERNAL","error_code":500}',
+      ),
       null,
     );
   });
@@ -117,7 +124,10 @@ describe('getCardCreditError, isCardOutOfCredit, getCardAction, and STATUS_LABEL
       updatedAt: '2026-12-28T04:00:00.000Z',
     });
     assert.equal(isCardOutOfCredit(withoutDetails), true);
-    assert.equal(getCardCreditError(withoutDetails)?.detectedAt, '2026-12-28T04:00:00.000Z');
+    assert.equal(
+      getCardCreditError(withoutDetails)?.detectedAt,
+      '2026-12-28T04:00:00.000Z',
+    );
   });
 
   it('detects legacy error cards whose latest agent run hit quota limits and ignores superseded errors', () => {
@@ -139,7 +149,10 @@ describe('getCardCreditError, isCardOutOfCredit, getCardAction, and STATUS_LABEL
       ],
     });
     assert.equal(isCardOutOfCredit(legacyQuotaCard), true);
-    assert.equal(getCardCreditError(legacyQuotaCard)?.resetHint, 'Resets in 3h10m.');
+    assert.equal(
+      getCardCreditError(legacyQuotaCard)?.resetHint,
+      'Resets in 3h10m.',
+    );
 
     const supersededByGenericError = makeCard({
       agentStatus: 'error',
@@ -178,13 +191,16 @@ describe('getCardCreditError, isCardOutOfCredit, getCardAction, and STATUS_LABEL
   });
 
   it('computes Continue for out_of_credit, Retry for regular errors, Running for active runs, and disables cancelled cards', () => {
-    assert.deepEqual(getCardAction(makeCard({ agentStatus: 'out_of_credit' })), {
-      mode: 'continue',
-      label: 'Continue',
-      endpoint: 'continue',
-      variant: 'continue',
-      disabled: false,
-    });
+    assert.deepEqual(
+      getCardAction(makeCard({ agentStatus: 'out_of_credit' })),
+      {
+        mode: 'continue',
+        label: 'Continue',
+        endpoint: 'continue',
+        variant: 'continue',
+        disabled: false,
+      },
+    );
 
     assert.deepEqual(getCardAction(makeCard({ agentStatus: 'error' })), {
       mode: 'run',
@@ -211,7 +227,9 @@ describe('getCardCreditError, isCardOutOfCredit, getCardAction, and STATUS_LABEL
     });
 
     assert.deepEqual(
-      getCardAction(makeCard({ column: 'cancelled', agentStatus: 'out_of_credit' })),
+      getCardAction(
+        makeCard({ column: 'cancelled', agentStatus: 'out_of_credit' }),
+      ),
       {
         mode: 'run',
         label: 'Run Agent Now',

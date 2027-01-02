@@ -1,10 +1,17 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
+
 import { resolveCardRepo } from '../../shared/repos';
-import type { Card, ColumnId, RepoConfig, SyncStatus } from '../../shared/types';
+import type {
+  Card,
+  ColumnId,
+  RepoConfig,
+  SyncStatus,
+} from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
 import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
+
 import { BoardCard } from './BoardCard';
 
 interface BoardColumnProps {
@@ -57,7 +64,9 @@ export function BoardColumn({
   onStopAgentCard,
 }: BoardColumnProps) {
   const untrackedCount =
-    column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
+    column.id === 'pr_review'
+      ? cards.filter((c) => isCardMissingPrLink(c)).length
+      : 0;
   const isTodoPaused = column.id === 'todo' && pickupDisplay.paused;
   const isCancelledCol = column.id === 'cancelled';
   const isPlanReviewCol = column.id === 'plan_review';
@@ -77,8 +86,14 @@ export function BoardColumn({
     >
       <div className="column-header" title={column.description}>
         <span className="column-title">
-          {isCancelledCol && <Ban size={13} className="column-title-icon" aria-hidden="true" />}
-          <Text size="small" weight="strong" tone={isCancelledCol ? 'secondary' : 'neutral'}>
+          {isCancelledCol && (
+            <Ban size={13} className="column-title-icon" aria-hidden="true" />
+          )}
+          <Text
+            size="small"
+            weight="strong"
+            tone={isCancelledCol ? 'secondary' : 'neutral'}
+          >
             {column.title}
           </Text>
         </span>
@@ -153,7 +168,9 @@ export function BoardColumn({
           <BoardCard
             key={card.id}
             card={card}
-            repoName={showRepoBadge ? resolveCardRepo(card, config).name : undefined}
+            repoName={
+              showRepoBadge ? resolveCardRepo(card, config).name : undefined
+            }
             nowMs={nowMs}
             resolvingFromCard={Boolean(resolvingCardIds[card.id])}
             onDragStart={() => onDragStartCard(card.id)}

@@ -32,7 +32,9 @@ export async function waitForServer(baseUrl: string): Promise<void> {
   throw new Error('Server failed to start in time');
 }
 
-export async function stopChildGracefully(proc: ChildProcess | undefined): Promise<number | null> {
+export async function stopChildGracefully(
+  proc: ChildProcess | undefined,
+): Promise<number | null> {
   if (!proc) return null;
   if (proc.exitCode !== null) return proc.exitCode;
   return await new Promise<number | null>((resolve) => {

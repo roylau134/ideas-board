@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+
 import { resolveCardRepo } from '../../shared/repos.js';
 import {
   normalizeMaxConcurrentCards,
@@ -13,6 +14,7 @@ import { AgentProgressTracker } from '../agent-progress/tracker.js';
 import { detectLocalGithubRepoSync } from '../pr-sync/github-cli.js';
 import { extractReferencePrs } from '../pr-sync/parsers.js';
 import { store } from '../store.js';
+
 import {
   buildPrompt,
   getStartActionLabel,
@@ -42,11 +44,16 @@ import {
 import type { AgentRunSpec } from './types.js';
 
 function getMaxConcurrentCards(): number {
-  return normalizeMaxConcurrentCards(store.getState().config.maxConcurrentCards);
+  return normalizeMaxConcurrentCards(
+    store.getState().config.maxConcurrentCards,
+  );
 }
 
 export function drainQueue(): void {
-  while (waitingQueue.length > 0 && runningCards.size < getMaxConcurrentCards()) {
+  while (
+    waitingQueue.length > 0 &&
+    runningCards.size < getMaxConcurrentCards()
+  ) {
     const next = waitingQueue.shift();
     if (!next) continue;
     if (runningCards.has(next.cardId)) continue;
@@ -85,7 +92,10 @@ export function stopAgentForCard(
 
   // Reconcile stale running/queued state when no live process/timer exists (e.g., after server restart).
   const card = store.getCard(cardId);
-  if (card && (card.agentStatus === 'running' || card.agentStatus === 'queued')) {
+  if (
+    card &&
+    (card.agentStatus === 'running' || card.agentStatus === 'queued')
+  ) {
     const reason = options?.reason ?? 'Agent stopped by user.';
     const nowIso = new Date().toISOString();
     const patch: Partial<Pick<Card, 'agentStatus' | 'agentProgress'>> = {
@@ -151,9 +161,13 @@ export async function runAgentForCard(
       triggerCommentId: options?.triggerCommentId,
       heartbeatIntervalMs: options?.heartbeatIntervalMs,
     });
-    const shouldMoveToInProgress = options?.mode === 'implement' && card.column === 'plan_review';
+    const shouldMoveToInProgress =
+      options?.mode === 'implement' && card.column === 'plan_review';
     if (shouldMoveToInProgress) {
-      store.updateCard(cardId, { column: 'in_progress', agentStatus: 'queued' });
+      store.updateCard(cardId, {
+        column: 'in_progress',
+        agentStatus: 'queued',
+      });
     } else if (card.agentStatus !== 'queued') {
       store.updateCard(cardId, { agentStatus: 'queued' });
     }
@@ -175,8 +189,13 @@ export async function runAgentForCard(
     requirePlanApproval: Boolean(config.requirePlanApproval),
   });
   const selectedModel = config.agentModel?.trim() || '';
-  const invocation = buildAgentInvocation(config.agentCommand, prompt, selectedModel);
-  const streamNote = invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';
+  const invocation = buildAgentInvocation(
+    config.agentCommand,
+    prompt,
+    selectedModel,
+  );
+  const streamNote =
+    invocation.streamFormat === 'stream-json' ? ' (live stream-json)' : '';
   const startIcon = runMode === 'continue' ? '▶️' : '🤖';
   const startLabel = getStartActionLabel(mode, runMode);
   const modelNote = selectedModel ? ` (model: \`${selectedModel}\`)` : '';
@@ -259,7 +278,10 @@ export async function runAgentForCard(
         tracker.getCommentText(),
         tracker.getSnapshot(),
       );
-      store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
+      store.updateCard(cardId, {
+        agentStatus: 'error',
+        creditError: undefined,
+      });
       store.addComment(
         cardId,
         'agent',

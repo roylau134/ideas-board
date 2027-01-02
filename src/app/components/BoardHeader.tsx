@@ -1,8 +1,14 @@
 import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
+
+import type {
+  LocalModelsState,
+  RepoEntry,
+  SyncStatus,
+} from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
-import type { LocalModelsState, RepoEntry, SyncStatus } from '../../shared/types';
+
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 

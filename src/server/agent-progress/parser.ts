@@ -7,7 +7,13 @@ import {
   type ParsedProgressEvent,
 } from './text-utils.js';
 
-export { formatClock, stripAnsi, summarizeToolTarget, truncateSingleLine, type ParsedProgressEvent };
+export {
+  formatClock,
+  stripAnsi,
+  summarizeToolTarget,
+  truncateSingleLine,
+  type ParsedProgressEvent,
+};
 
 export function parseProgressLine(
   rawLine: string,

@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
+
 import {
   extractMergedPrNumbersFromGitLog,
   parseGithubRemoteUrl,
@@ -13,13 +14,19 @@ const execFileAsync = promisify(execFile);
 const PR_JSON_FIELDS =
   'number,state,isDraft,url,headRefName,mergeable,mergeStateStatus,reviewDecision,mergedAt';
 
-export async function detectLocalGithubRepo(repoPath: string): Promise<string | null> {
+export async function detectLocalGithubRepo(
+  repoPath: string,
+): Promise<string | null> {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) return null;
   try {
-    const { stdout } = await execFileAsync('git', ['-C', trimmed, 'remote', 'get-url', 'origin'], {
-      timeout: 3000,
-    });
+    const { stdout } = await execFileAsync(
+      'git',
+      ['-C', trimmed, 'remote', 'get-url', 'origin'],
+      {
+        timeout: 3000,
+      },
+    );
     return parseGithubRemoteUrl(stdout);
   } catch {
     return null;
@@ -30,22 +37,34 @@ export function detectLocalGithubRepoSync(repoPath: string): string | null {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) return null;
   try {
-    const stdout = execFileSync('git', ['-C', trimmed, 'remote', 'get-url', 'origin'], {
-      encoding: 'utf8',
-      timeout: 3000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
+    const stdout = execFileSync(
+      'git',
+      ['-C', trimmed, 'remote', 'get-url', 'origin'],
+      {
+        encoding: 'utf8',
+        timeout: 3000,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
     return parseGithubRemoteUrl(stdout);
   } catch {
     return null;
   }
 }
 
-export async function fetchLocalMergedPrNumbers(repoPath: string): Promise<Set<number>> {
+export async function fetchLocalMergedPrNumbers(
+  repoPath: string,
+): Promise<Set<number>> {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) return new Set();
 
-  const candidateRefs = ['origin/main', 'main', 'origin/master', 'master', 'HEAD'];
+  const candidateRefs = [
+    'origin/main',
+    'main',
+    'origin/master',
+    'master',
+    'HEAD',
+  ];
   for (const ref of candidateRefs) {
     try {
       const { stdout } = await execFileAsync(
@@ -61,10 +80,23 @@ export async function fetchLocalMergedPrNumbers(repoPath: string): Promise<Set<n
   return new Set();
 }
 
-export async function fetchMergedPrNumbers(ownerRepo: string): Promise<Set<number>> {
+export async function fetchMergedPrNumbers(
+  ownerRepo: string,
+): Promise<Set<number>> {
   const { stdout } = await execFileAsync(
     'gh',
-    ['pr', 'list', '--repo', ownerRepo, '--state', 'merged', '--limit', '100', '--json', 'number'],
+    [
+      'pr',
+      'list',
+      '--repo',
+      ownerRepo,
+      '--state',
+      'merged',
+      '--limit',
+      '100',
+      '--json',
+      'number',
+    ],
     { timeout: 10000 },
   );
   const items = JSON.parse(stdout) as Array<{ number?: unknown }>;
@@ -85,7 +117,18 @@ export async function fetchRepoPrStates(
 ): Promise<Map<number, RemotePrInfo>> {
   const { stdout } = await execFileAsync(
     'gh',
-    ['pr', 'list', '--repo', ownerRepo, '--state', 'all', '--limit', '100', '--json', PR_JSON_FIELDS],
+    [
+      'pr',
+      'list',
+      '--repo',
+      ownerRepo,
+      '--state',
+      'all',
+      '--limit',
+      '100',
+      '--json',
+      PR_JSON_FIELDS,
+    ],
     { timeout: 10000 },
   );
   const items = JSON.parse(stdout) as unknown;
@@ -113,7 +156,15 @@ export async function fetchRepoPrStates(
     try {
       const { stdout: viewStdout } = await execFileAsync(
         'gh',
-        ['pr', 'view', String(num), '--repo', ownerRepo, '--json', PR_JSON_FIELDS],
+        [
+          'pr',
+          'view',
+          String(num),
+          '--repo',
+          ownerRepo,
+          '--json',
+          PR_JSON_FIELDS,
+        ],
         { timeout: 10000 },
       );
       const parsed = parseRemotePrItem(JSON.parse(viewStdout));

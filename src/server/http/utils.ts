@@ -11,12 +11,18 @@ export const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
-export function sendJson(res: http.ServerResponse, status: number, data: unknown): void {
+export function sendJson(
+  res: http.ServerResponse,
+  status: number,
+  data: unknown,
+): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
 }
 
-export async function readBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+export async function readBody(
+  req: http.IncomingMessage,
+): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);
@@ -30,7 +36,10 @@ export function serveStaticFrontend(
   pathname: string,
   res: http.ServerResponse,
 ): boolean {
-  const filePath = path.join(distDir, pathname === '/' ? 'index.html' : pathname);
+  const filePath = path.join(
+    distDir,
+    pathname === '/' ? 'index.html' : pathname,
+  );
   if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
     const ext = path.extname(filePath);
     const headers: http.OutgoingHttpHeaders = {
