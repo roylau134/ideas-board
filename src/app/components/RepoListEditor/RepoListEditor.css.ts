@@ -1,6 +1,6 @@
 import { style } from '@vanilla-extract/css';
 
-import { borders, surfaces } from '../../styles/tokens/tokens';
+import { borders, surfaces, text } from '../../styles/tokens/tokens';
 
 export const repoEditorList = style({
   display: 'flex',
@@ -31,4 +31,23 @@ export const repoEditorItemHeader = style({
   justifyContent: 'space-between',
   flexWrap: 'wrap',
   gap: '8px',
+});
+
+export const repoEditorToggle = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  padding: '2px 4px',
+  margin: '-2px -4px',
+  border: 'none',
+  borderRadius: '6px',
+  background: 'transparent',
+  color: text.primary,
+  cursor: 'pointer',
+  textAlign: 'left',
+  selectors: {
+    '&:hover': {
+      background: surfaces.hover,
+    },
+  },
 });

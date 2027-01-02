@@ -110,6 +110,7 @@ if (prompt.includes('do NOT modify any files')) {
 
     // Re-enable Require plan approval in Settings -> syncs back to column header
     await page.getByRole('button', { name: /Settings/i }).click();
+    await page.getByRole('tab', { name: 'Workflow & Board' }).click();
     const planCheckbox = page.getByLabel(
       /Require plan approval before implementation/i,
     );

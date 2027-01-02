@@ -210,6 +210,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await page.getByRole('button', { name: 'Repo Settings' }).click();
     const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
+    await modal.getByRole('tab', { name: 'Agent & CLI' }).click();
 
     const settingsModelSelect = modal.getByLabel('Settings LLM model');
     await expect(settingsModelSelect).toHaveValue('gemini-4-neon-high');
@@ -292,6 +293,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await page.getByRole('button', { name: 'Repo Settings' }).click();
     const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
+    await modal.getByRole('tab', { name: 'Agent & CLI' }).click();
 
     // Point agent command to a nonexistent agy binary and click Scan Models
     const cmdInput = modal.getByLabel('Local Agent CLI Command');
