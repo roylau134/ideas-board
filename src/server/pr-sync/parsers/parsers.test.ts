@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import { AUTO_REFRESH_INTERVAL_MS, type Card } from '../../../shared/types.js';
+
 import {
   countPrTracking,
   extractBranchNames,
@@ -32,23 +34,40 @@ describe('PR sync parsers', () => {
   });
 
   it('parses valid GitHub PR URLs and rejects invalid ones', () => {
-    assert.deepEqual(parseGithubPrUrl('https://github.com/acme/ideas/pull/42'), {
-      owner: 'acme',
-      repo: 'ideas',
-      number: 42,
-      canonicalUrl: 'https://github.com/acme/ideas/pull/42',
-    });
+    assert.deepEqual(
+      parseGithubPrUrl('https://github.com/acme/ideas/pull/42'),
+      {
+        owner: 'acme',
+        repo: 'ideas',
+        number: 42,
+        canonicalUrl: 'https://github.com/acme/ideas/pull/42',
+      },
+    );
 
-    assert.deepEqual(parseGithubPrUrl('See https://github.com/acme/ideas-board/pull/7/files?w=1).'), {
-      owner: 'acme',
-      repo: 'ideas-board',
-      number: 7,
-      canonicalUrl: 'https://github.com/acme/ideas-board/pull/7',
-    });
+    assert.deepEqual(
+      parseGithubPrUrl(
+        'See https://github.com/acme/ideas-board/pull/7/files?w=1).',
+      ),
+      {
+        owner: 'acme',
+        repo: 'ideas-board',
+        number: 7,
+        canonicalUrl: 'https://github.com/acme/ideas-board/pull/7',
+      },
+    );
 
-    assert.equal(parseGithubPrUrl('https://github.com/acme/ideas/issues/42'), null);
-    assert.equal(parseGithubPrUrl('https://gitlab.com/acme/ideas/pull/42'), null);
-    assert.equal(parseGithubPrUrl('https://github.com/acme/ideas/pull/0'), null);
+    assert.equal(
+      parseGithubPrUrl('https://github.com/acme/ideas/issues/42'),
+      null,
+    );
+    assert.equal(
+      parseGithubPrUrl('https://gitlab.com/acme/ideas/pull/42'),
+      null,
+    );
+    assert.equal(
+      parseGithubPrUrl('https://github.com/acme/ideas/pull/0'),
+      null,
+    );
     assert.equal(parseGithubPrUrl('not a url'), null);
   });
 
@@ -107,7 +126,10 @@ describe('PR sync parsers', () => {
         },
       ],
     });
-    assert.equal(extractPrUrl(withPrField), 'https://github.com/acme/repo/pull/10');
+    assert.equal(
+      extractPrUrl(withPrField),
+      'https://github.com/acme/repo/pull/10',
+    );
 
     const withExplicitAndBare = makeCard({
       comments: [
@@ -125,7 +147,10 @@ describe('PR sync parsers', () => {
         },
       ],
     });
-    assert.equal(extractPrUrl(withExplicitAndBare), 'https://github.com/acme/repo/pull/12');
+    assert.equal(
+      extractPrUrl(withExplicitAndBare),
+      'https://github.com/acme/repo/pull/12',
+    );
 
     const withAgentBareOnly = makeCard({
       comments: [
@@ -137,7 +162,10 @@ describe('PR sync parsers', () => {
         },
       ],
     });
-    assert.equal(extractPrUrl(withAgentBareOnly), 'https://github.com/acme/repo/pull/21');
+    assert.equal(
+      extractPrUrl(withAgentBareOnly),
+      'https://github.com/acme/repo/pull/21',
+    );
 
     const withUserBareOnly = makeCard({
       comments: [
@@ -161,7 +189,10 @@ describe('PR sync parsers', () => {
       parseGithubRemoteUrl('git@github.com:roylau134/ideas-board.git'),
       'roylau134/ideas-board',
     );
-    assert.equal(parseGithubRemoteUrl('https://gitlab.com/acme/repo.git'), null);
+    assert.equal(
+      parseGithubRemoteUrl('https://gitlab.com/acme/repo.git'),
+      null,
+    );
 
     const log = [
       'feat: add live logs (#11)',
@@ -169,7 +200,10 @@ describe('PR sync parsers', () => {
       'chore: unrelated commit',
     ].join('\n');
     const merged = extractMergedPrNumbersFromGitLog(log);
-    assert.deepEqual(Array.from(merged).sort((a, b) => a - b), [9, 11]);
+    assert.deepEqual(
+      Array.from(merged).sort((a, b) => a - b),
+      [9, 11],
+    );
 
     const branchCard = makeCard({
       comments: [
@@ -186,17 +220,34 @@ describe('PR sync parsers', () => {
     const counts = countPrTracking([
       makeCard({ id: 'a', prUrl: 'https://github.com/acme/app/pull/10' }),
       makeCard({ id: 'b' }),
-      makeCard({ id: 'c', column: 'todo', prUrl: 'https://github.com/acme/app/pull/11' }),
-      makeCard({ id: 'd', column: 'triage', prUrl: 'https://github.com/acme/app/pull/14' }),
-      makeCard({ id: 'e', column: 'plan_review', prUrl: 'https://github.com/acme/app/pull/15' }),
-      makeCard({ id: 'f', column: 'done', prUrl: 'https://github.com/acme/app/pull/12' }),
+      makeCard({
+        id: 'c',
+        column: 'todo',
+        prUrl: 'https://github.com/acme/app/pull/11',
+      }),
+      makeCard({
+        id: 'd',
+        column: 'triage',
+        prUrl: 'https://github.com/acme/app/pull/14',
+      }),
+      makeCard({
+        id: 'e',
+        column: 'plan_review',
+        prUrl: 'https://github.com/acme/app/pull/15',
+      }),
+      makeCard({
+        id: 'f',
+        column: 'done',
+        prUrl: 'https://github.com/acme/app/pull/12',
+      }),
     ]);
     assert.deepEqual(counts, { trackedPrCards: 1, untrackedPrReviewCards: 1 });
   });
 
   it('extracts reference PRs from description and user comments and excludes them from bare/shorthand agent extraction', () => {
     const cardWithDescRef = makeCard({
-      description: 'Follow the pattern in https://github.com/acme/repo/pull/42/files and PR #43.',
+      description:
+        'Follow the pattern in https://github.com/acme/repo/pull/42/files and PR #43.',
       comments: [
         {
           id: 'c1',
@@ -273,10 +324,19 @@ describe('PR sync parsers', () => {
       ],
     });
     // Without expected repo (null/undefined), preserves backward compatibility
-    assert.equal(extractPrUrl(mismatchedCard), 'https://github.com/acme/app/pull/11');
-    assert.equal(extractPrUrl(mismatchedCard, null), 'https://github.com/acme/app/pull/11');
+    assert.equal(
+      extractPrUrl(mismatchedCard),
+      'https://github.com/acme/app/pull/11',
+    );
+    assert.equal(
+      extractPrUrl(mismatchedCard, null),
+      'https://github.com/acme/app/pull/11',
+    );
     // With expected repo, ignores all mismatched URLs
-    assert.equal(extractPrUrl(mismatchedCard, 'roylau134/ideas-board'), undefined);
+    assert.equal(
+      extractPrUrl(mismatchedCard, 'roylau134/ideas-board'),
+      undefined,
+    );
 
     // Case-insensitive match
     const caseCard = makeCard({
@@ -307,12 +367,27 @@ describe('PR sync parsers', () => {
     // countPrTracking supports per-card repo resolver for multi-repo boards
     const multiRepoCounts = countPrTracking(
       [
-        makeCard({ id: 'r1-ok', repoId: 'repo-a', prUrl: 'https://github.com/org/repo-a/pull/1' }),
-        makeCard({ id: 'r1-bad', repoId: 'repo-a', prUrl: 'https://github.com/acme/app/pull/11' }),
-        makeCard({ id: 'r2-ok', repoId: 'repo-b', prUrl: 'https://github.com/org/repo-b/pull/2' }),
+        makeCard({
+          id: 'r1-ok',
+          repoId: 'repo-a',
+          prUrl: 'https://github.com/org/repo-a/pull/1',
+        }),
+        makeCard({
+          id: 'r1-bad',
+          repoId: 'repo-a',
+          prUrl: 'https://github.com/acme/app/pull/11',
+        }),
+        makeCard({
+          id: 'r2-ok',
+          repoId: 'repo-b',
+          prUrl: 'https://github.com/org/repo-b/pull/2',
+        }),
       ],
       (card) => (card.repoId === 'repo-b' ? 'org/repo-b' : 'org/repo-a'),
     );
-    assert.deepEqual(multiRepoCounts, { trackedPrCards: 2, untrackedPrReviewCards: 1 });
+    assert.deepEqual(multiRepoCounts, {
+      trackedPrCards: 2,
+      untrackedPrReviewCards: 1,
+    });
   });
 });

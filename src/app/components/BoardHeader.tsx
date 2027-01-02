@@ -1,7 +1,9 @@
 import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
+
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useModals } from '../context/ModalContext/ModalContext';
+
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 

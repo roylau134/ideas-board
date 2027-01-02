@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
+import type { AgentProgress } from '../types.js';
+
 import {
   formatBytes,
   formatDuration,
@@ -8,7 +11,6 @@ import {
   QUIET_THRESHOLD_MS,
   STUCK_THRESHOLD_MS,
 } from './progress.js';
-import type { AgentProgress } from '../types.js';
 
 describe('progress formatting and health helpers', () => {
   it('formats durations cleanly across seconds, minutes, and hours', () => {
@@ -67,17 +69,27 @@ describe('progress formatting and health helpers', () => {
     const stuck = getAgentProgressSummary(base, 'running', startMs + 130_000);
     assert.equal(stuck.health, 'possibly_stuck');
     assert.equal(stuck.healthLabel, 'Possibly stuck');
-    assert.equal(stuck.activityStatusText, 'No output for 2m 05s — may be stuck');
+    assert.equal(
+      stuck.activityStatusText,
+      'No output for 2m 05s — may be stuck',
+    );
 
     const noEventsYet = getAgentProgressSummary(
       { ...base, eventCount: 0, lastActivityAt: base.startedAt },
       'running',
       startMs + 10_000,
     );
-    assert.equal(noEventsYet.activityStatusText, 'Waiting for first output (10s)');
+    assert.equal(
+      noEventsYet.activityStatusText,
+      'Waiting for first output (10s)',
+    );
 
     const finished = getAgentProgressSummary(
-      { ...base, phase: 'completed', finishedAt: new Date(startMs + 75_000).toISOString() },
+      {
+        ...base,
+        phase: 'completed',
+        finishedAt: new Date(startMs + 75_000).toISOString(),
+      },
       'idle',
       startMs + 500_000,
     );
@@ -86,7 +98,11 @@ describe('progress formatting and health helpers', () => {
     assert.equal(finished.activityStatusText, 'Finished in 1m 15s');
 
     const stopped = getAgentProgressSummary(
-      { ...base, phase: 'stopped', finishedAt: new Date(startMs + 20_000).toISOString() },
+      {
+        ...base,
+        phase: 'stopped',
+        finishedAt: new Date(startMs + 20_000).toISOString(),
+      },
       'idle',
       startMs + 90_000,
     );
@@ -94,7 +110,11 @@ describe('progress formatting and health helpers', () => {
     assert.equal(stopped.healthLabel, 'Stopped');
 
     const outOfCredit = getAgentProgressSummary(
-      { ...base, phase: 'out_of_credit', finishedAt: new Date(startMs + 35_000).toISOString() },
+      {
+        ...base,
+        phase: 'out_of_credit',
+        finishedAt: new Date(startMs + 35_000).toISOString(),
+      },
       'out_of_credit',
       startMs + 90_000,
     );

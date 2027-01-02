@@ -1,8 +1,11 @@
 import path from 'node:path';
+
 import type { LlmModelOption } from '../../shared/types.js';
 
+// eslint-disable-next-line no-control-regex
 const ANSI_REGEX = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
-const NOISE_LINE_REGEX = /^(fetching|loading|scanning|listing|usage:|error:|flags:|available\b)/i;
+const NOISE_LINE_REGEX =
+  /^(fetching|loading|scanning|listing|usage:|error:|flags:|available\b)/i;
 const SEPARATOR_LINE_REGEX = /^[-=_─━\s]+$/;
 const MODEL_ID_REGEX = /^[a-z0-9][a-z0-9._:/@-]*$/i;
 
@@ -15,7 +18,8 @@ function normalizeOutputLines(stdout: string): string[] {
   const lines: string[] = [];
   for (const rawLine of cleaned.split('\n')) {
     const segments = rawLine.split('\r');
-    const lastNonEmpty = [...segments].reverse().find((seg) => seg.trim().length > 0) ?? '';
+    const lastNonEmpty =
+      [...segments].reverse().find((seg) => seg.trim().length > 0) ?? '';
     const trimmed = lastNonEmpty.trim();
     if (!trimmed) continue;
     if (SEPARATOR_LINE_REGEX.test(trimmed)) continue;
@@ -40,10 +44,18 @@ function deduplicateModels(models: LlmModelOption[]): LlmModelOption[] {
   return result;
 }
 
-export function resolveCommandBinary(agentCommand: string): { cmd: string; bin: string } {
+export function resolveCommandBinary(agentCommand: string): {
+  cmd: string;
+  bin: string;
+} {
   const parts = agentCommand.trim().split(/\s+/).filter(Boolean);
   const cmd = parts[0] ?? '';
-  const bin = cmd ? path.basename(cmd).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase() : '';
+  const bin = cmd
+    ? path
+        .basename(cmd)
+        .replace(/\.(exe|cmd|bat)$/i, '')
+        .toLowerCase()
+    : '';
   return { cmd, bin };
 }
 
@@ -58,11 +70,17 @@ export function parseAgyModelsOutput(stdout: string): LlmModelOption[] {
     let label = '';
 
     if (line.includes('\t')) {
-      const cols = line.split(/\t+/).map((col) => col.trim()).filter(Boolean);
+      const cols = line
+        .split(/\t+/)
+        .map((col) => col.trim())
+        .filter(Boolean);
       id = cols[0] ?? '';
       label = cols.slice(1).join(' ').trim() || id;
     } else if (/\s{2,}/.test(line)) {
-      const cols = line.split(/\s{2,}/).map((col) => col.trim()).filter(Boolean);
+      const cols = line
+        .split(/\s{2,}/)
+        .map((col) => col.trim())
+        .filter(Boolean);
       id = cols[0] ?? '';
       label = cols.slice(1).join(' ').trim() || id;
     } else if (!/\s/.test(line)) {
@@ -95,7 +113,9 @@ export function parseOllamaListOutput(stdout: string): LlmModelOption[] {
 export function parseLlmModelsOutput(stdout: string): LlmModelOption[] {
   const parsed: LlmModelOption[] = [];
 
-  for (const rawLine of stripAnsiAndControl(stdout).replace(/\r\n/g, '\n').split('\n')) {
+  for (const rawLine of stripAnsiAndControl(stdout)
+    .replace(/\r\n/g, '\n')
+    .split('\n')) {
     if (!rawLine.trim() || /^\s/.test(rawLine)) continue;
     const line = rawLine.trim();
     if (NOISE_LINE_REGEX.test(line) || /^default:/i.test(line)) continue;
@@ -116,7 +136,10 @@ export function parseLlmModelsOutput(stdout: string): LlmModelOption[] {
   return deduplicateModels(parsed);
 }
 
-export function parseGenericModelsOutput(stdout: string, source: string): LlmModelOption[] {
+export function parseGenericModelsOutput(
+  stdout: string,
+  source: string,
+): LlmModelOption[] {
   const parsed: LlmModelOption[] = [];
 
   for (const line of normalizeOutputLines(stdout)) {
@@ -126,11 +149,17 @@ export function parseGenericModelsOutput(stdout: string, source: string): LlmMod
     let id = '';
     let label = '';
     if (line.includes('\t')) {
-      const cols = line.split(/\t+/).map((col) => col.trim()).filter(Boolean);
+      const cols = line
+        .split(/\t+/)
+        .map((col) => col.trim())
+        .filter(Boolean);
       id = cols[0] ?? '';
       label = cols.slice(1).join(' ').trim() || id;
     } else if (/\s{2,}/.test(line)) {
-      const cols = line.split(/\s{2,}/).map((col) => col.trim()).filter(Boolean);
+      const cols = line
+        .split(/\s{2,}/)
+        .map((col) => col.trim())
+        .filter(Boolean);
       id = cols[0] ?? '';
       label = cols.slice(1).join(' ').trim() || id;
     } else if (!/\s/.test(line)) {

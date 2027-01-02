@@ -1,6 +1,20 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { filterCardsByRepo, getNormalizedRepos } from '../../../shared/repos/repos';
-import { normalizeMaxConcurrentCards, type Card, type RepoEntry } from '../../../shared/types';
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import {
+  filterCardsByRepo,
+  getNormalizedRepos,
+} from '../../../shared/repos/repos';
+import {
+  normalizeMaxConcurrentCards,
+  type Card,
+  type RepoEntry,
+} from '../../../shared/types';
 import { useBoardSync } from '../../hooks/useBoardSync';
 
 export type BoardContextValue = ReturnType<typeof useBoardSync> & {
@@ -28,12 +42,18 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       ? rawRepoFilter
       : 'all';
   const visibleCards = useMemo(
-    () => filterCardsByRepo(boardSync.state.cards, selectedRepoFilter, boardSync.state.config),
+    () =>
+      filterCardsByRepo(
+        boardSync.state.cards,
+        selectedRepoFilter,
+        boardSync.state.config,
+      ),
     [boardSync.state.cards, selectedRepoFilter, boardSync.state.config],
   );
 
   const runningCount = useMemo(
-    () => boardSync.state.cards.filter((c) => c.agentStatus === 'running').length,
+    () =>
+      boardSync.state.cards.filter((c) => c.agentStatus === 'running').length,
     [boardSync.state.cards],
   );
   const maxConcurrentCards = normalizeMaxConcurrentCards(
@@ -62,7 +82,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <BoardContext.Provider value={value}>{children}</BoardContext.Provider>;
+  return (
+    <BoardContext.Provider value={value}>{children}</BoardContext.Provider>
+  );
 }
 
 export function useBoard(): BoardContextValue {

@@ -10,11 +10,7 @@ export const STUCK_THRESHOLD_MS = 120_000;
 export const DEFAULT_HEARTBEAT_INTERVAL_MS = 15_000;
 
 export type AgentProgressDisplayHealth =
-  | AgentProgressHealth
-  | 'done'
-  | 'stopped'
-  | 'out_of_credit'
-  | 'error';
+  AgentProgressHealth | 'done' | 'stopped' | 'out_of_credit' | 'error';
 
 export interface AgentProgressSummary {
   elapsedMs: number;
@@ -100,12 +96,18 @@ export function getAgentProgressSummary(
 ): AgentProgressSummary {
   const startedMs = Date.parse(progress.startedAt);
   const lastActivityMs = Date.parse(progress.lastActivityAt);
-  const finishedMs = progress.finishedAt ? Date.parse(progress.finishedAt) : Number.NaN;
+  const finishedMs = progress.finishedAt
+    ? Date.parse(progress.finishedAt)
+    : Number.NaN;
   const referenceMs =
     agentStatus === 'running' || Number.isNaN(finishedMs) ? nowMs : finishedMs;
 
-  const elapsedMs = Number.isNaN(startedMs) ? 0 : Math.max(0, referenceMs - startedMs);
-  const idleMs = Number.isNaN(lastActivityMs) ? elapsedMs : Math.max(0, referenceMs - lastActivityMs);
+  const elapsedMs = Number.isNaN(startedMs)
+    ? 0
+    : Math.max(0, referenceMs - startedMs);
+  const idleMs = Number.isNaN(lastActivityMs)
+    ? elapsedMs
+    : Math.max(0, referenceMs - lastActivityMs);
 
   const elapsedLabel = formatDuration(elapsedMs);
   const idleLabel = formatDuration(idleMs);
@@ -153,7 +155,10 @@ export function getAgentProgressSummary(
   if (progress.phase === 'stopped') {
     health = 'stopped';
     healthLabel = 'Stopped';
-  } else if (agentStatus === 'out_of_credit' || progress.phase === 'out_of_credit') {
+  } else if (
+    agentStatus === 'out_of_credit' ||
+    progress.phase === 'out_of_credit'
+  ) {
     health = 'out_of_credit';
     healthLabel = 'Out of credit';
   } else if (agentStatus === 'error' || progress.phase === 'error') {

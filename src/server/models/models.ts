@@ -1,9 +1,7 @@
 import type { LocalModelsState } from '../../shared/types.js';
-import {
-  scanLocalModels,
-  type ModelCommandRunner,
-} from './scanner.js';
 import { store } from '../store.js';
+
+import { scanLocalModels, type ModelCommandRunner } from './scanner.js';
 
 export {
   parseAgyModelsOutput,

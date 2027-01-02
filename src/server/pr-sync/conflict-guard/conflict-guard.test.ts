@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-conflict-guard-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-conflict-guard-test-'),
+);
 const tempDataFile = path.join(tempDir, 'board-data.json');
 process.env.IDEAS_BOARD_DATA_FILE = tempDataFile;
 
@@ -18,7 +20,11 @@ function resetBoard() {
   }
 }
 
-function createPrCard(title: string, prUrl: string, column: 'pr_review' | 'todo' = 'pr_review') {
+function createPrCard(
+  title: string,
+  prUrl: string,
+  column: 'pr_review' | 'todo' = 'pr_review',
+) {
   const card = store.createCard({ title, column });
   store.updateCard(card.id, { prUrl });
   return card;
@@ -34,7 +40,10 @@ describe('createPrConflictGuard', () => {
   });
 
   it('checks the PR link and does not ping the agent when PR is mergeable', async () => {
-    const card = createPrCard('Clean PR', 'https://github.com/org/repo/pull/40');
+    const card = createPrCard(
+      'Clean PR',
+      'https://github.com/org/repo/pull/40',
+    );
 
     const triggered: string[] = [];
     const guard = createPrConflictGuard({
@@ -44,7 +53,9 @@ describe('createPrConflictGuard', () => {
           store,
           cardId,
           fetchPrStates: async () =>
-            new Map([[40, { number: 40, state: 'open', mergeable: 'mergeable' }]]),
+            new Map([
+              [40, { number: 40, state: 'open', mergeable: 'mergeable' }],
+            ]),
         }),
       triggerResolveConflict: (cardId) => {
         triggered.push(cardId);
@@ -58,7 +69,10 @@ describe('createPrConflictGuard', () => {
   });
 
   it('detects merge conflicts on the PR and automatically pings the agent to resolve them', async () => {
-    const card = createPrCard('Conflicting PR', 'https://github.com/org/repo/pull/41');
+    const card = createPrCard(
+      'Conflicting PR',
+      'https://github.com/org/repo/pull/41',
+    );
 
     const triggered: string[] = [];
     const guard = createPrConflictGuard({
@@ -68,7 +82,9 @@ describe('createPrConflictGuard', () => {
           store,
           cardId,
           fetchPrStates: async () =>
-            new Map([[41, { number: 41, state: 'open', mergeable: 'conflicting' }]]),
+            new Map([
+              [41, { number: 41, state: 'open', mergeable: 'conflicting' }],
+            ]),
         }),
       triggerResolveConflict: (cardId) => {
         triggered.push(cardId);
@@ -88,7 +104,10 @@ describe('createPrConflictGuard', () => {
   });
 
   it('stops after maxAutoRetries to avoid infinite loops and resets after a clean check', async () => {
-    const card = createPrCard('Persistent conflict PR', 'https://github.com/org/repo/pull/42');
+    const card = createPrCard(
+      'Persistent conflict PR',
+      'https://github.com/org/repo/pull/42',
+    );
 
     let currentMergeable: 'conflicting' | 'mergeable' = 'conflicting';
     const triggered: string[] = [];
@@ -100,7 +119,9 @@ describe('createPrConflictGuard', () => {
           store,
           cardId,
           fetchPrStates: async () =>
-            new Map([[42, { number: 42, state: 'open', mergeable: currentMergeable }]]),
+            new Map([
+              [42, { number: 42, state: 'open', mergeable: currentMergeable }],
+            ]),
         }),
       triggerResolveConflict: (cardId) => {
         triggered.push(cardId);
@@ -108,11 +129,17 @@ describe('createPrConflictGuard', () => {
     });
 
     // First conflict triggers auto-resolve
-    assert.equal(await guard.handleCardReadyForReview(card.id), 'triggered_resolve');
+    assert.equal(
+      await guard.handleCardReadyForReview(card.id),
+      'triggered_resolve',
+    );
     assert.equal(triggered.length, 1);
 
     // Still conflicting after retry -> stops and warns user
-    assert.equal(await guard.handleCardReadyForReview(card.id), 'retry_limit_reached');
+    assert.equal(
+      await guard.handleCardReadyForReview(card.id),
+      'retry_limit_reached',
+    );
     assert.equal(triggered.length, 1);
     assert.match(
       store.getCard(card.id)?.comments.at(-1)?.text ?? '',
@@ -121,17 +148,29 @@ describe('createPrConflictGuard', () => {
 
     // Once resolved cleanly, retry counter resets so a future conflict can be auto-resolved
     currentMergeable = 'mergeable';
-    assert.equal(await guard.handleCardReadyForReview(card.id), 'checked_clean');
+    assert.equal(
+      await guard.handleCardReadyForReview(card.id),
+      'checked_clean',
+    );
 
     currentMergeable = 'conflicting';
-    assert.equal(await guard.handleCardReadyForReview(card.id), 'triggered_resolve');
+    assert.equal(
+      await guard.handleCardReadyForReview(card.id),
+      'triggered_resolve',
+    );
     assert.equal(triggered.length, 2);
   });
 
   it('skips non-pr_review cards, merged PRs, running agents, and sync errors gracefully', async () => {
     const todoCard = store.createCard({ title: 'Todo card', column: 'todo' });
-    const mergedCard = createPrCard('Merged PR', 'https://github.com/org/repo/pull/43');
-    const runningCard = createPrCard('Running card', 'https://github.com/org/repo/pull/44');
+    const mergedCard = createPrCard(
+      'Merged PR',
+      'https://github.com/org/repo/pull/43',
+    );
+    const runningCard = createPrCard(
+      'Running card',
+      'https://github.com/org/repo/pull/44',
+    );
     store.updateCard(runningCard.id, { agentStatus: 'running' });
 
     const triggered: string[] = [];
@@ -153,9 +192,15 @@ describe('createPrConflictGuard', () => {
     });
 
     assert.equal(await guard.handleCardReadyForReview(todoCard.id), 'skipped');
-    assert.equal(await guard.handleCardReadyForReview(mergedCard.id), 'skipped');
+    assert.equal(
+      await guard.handleCardReadyForReview(mergedCard.id),
+      'skipped',
+    );
     assert.equal(store.getCard(mergedCard.id)?.column, 'done');
-    assert.equal(await guard.handleCardReadyForReview(runningCard.id), 'skipped');
+    assert.equal(
+      await guard.handleCardReadyForReview(runningCard.id),
+      'skipped',
+    );
     assert.equal(triggered.length, 0);
 
     const errorGuard = createPrConflictGuard({
@@ -167,8 +212,14 @@ describe('createPrConflictGuard', () => {
         triggered.push(cardId);
       },
     });
-    const prCard = createPrCard('Sync error PR', 'https://github.com/org/repo/pull/45');
-    assert.equal(await errorGuard.handleCardReadyForReview(prCard.id), 'skipped');
+    const prCard = createPrCard(
+      'Sync error PR',
+      'https://github.com/org/repo/pull/45',
+    );
+    assert.equal(
+      await errorGuard.handleCardReadyForReview(prCard.id),
+      'skipped',
+    );
     assert.deepEqual(triggered, []);
   });
 });

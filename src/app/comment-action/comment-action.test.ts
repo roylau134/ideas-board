@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import type { Card, Comment } from '../../shared/types.js';
+
 import { getPendingCommentContinueAction } from './comment-action.js';
 
 function makeComment(
@@ -29,48 +31,80 @@ function makeCard(overrides?: Partial<Card>): Card {
 
 describe('getPendingCommentContinueAction', () => {
   it('returns null when user has not directly submitted a comment in this card session', () => {
-    const existingUserComment = makeComment({ id: 'cmt_old', author: 'user', text: 'Old note' });
+    const existingUserComment = makeComment({
+      id: 'cmt_old',
+      author: 'user',
+      text: 'Old note',
+    });
     const card = makeCard({ comments: [existingUserComment] });
 
     assert.equal(getPendingCommentContinueAction(card, null), null);
   });
 
   it('returns null when the recent user comment belongs to a different card', () => {
-    const userComment = makeComment({ id: 'cmt_1', author: 'user', text: 'Please update tests' });
+    const userComment = makeComment({
+      id: 'cmt_1',
+      author: 'user',
+      text: 'Please update tests',
+    });
     const card = makeCard({ id: 'card_2', comments: [userComment] });
 
     assert.equal(
-      getPendingCommentContinueAction(card, { cardId: 'card_1', comment: userComment }),
+      getPendingCommentContinueAction(card, {
+        cardId: 'card_1',
+        comment: userComment,
+      }),
       null,
     );
   });
 
   it('returns null if the recent comment is authored by agent', () => {
-    const agentComment = makeComment({ id: 'cmt_agent', author: 'agent', text: 'Finished!' });
+    const agentComment = makeComment({
+      id: 'cmt_agent',
+      author: 'agent',
+      text: 'Finished!',
+    });
     const card = makeCard({ comments: [agentComment] });
 
     assert.equal(
-      getPendingCommentContinueAction(card, { cardId: card.id, comment: agentComment }),
+      getPendingCommentContinueAction(card, {
+        cardId: card.id,
+        comment: agentComment,
+      }),
       null,
     );
   });
 
   it('returns null when the card is cancelled', () => {
-    const userComment = makeComment({ id: 'cmt_1', author: 'user', text: 'Note on cancelled card' });
+    const userComment = makeComment({
+      id: 'cmt_1',
+      author: 'user',
+      text: 'Note on cancelled card',
+    });
     const card = makeCard({ column: 'cancelled', comments: [userComment] });
 
     assert.equal(
-      getPendingCommentContinueAction(card, { cardId: card.id, comment: userComment }),
+      getPendingCommentContinueAction(card, {
+        cardId: card.id,
+        comment: userComment,
+      }),
       null,
     );
   });
 
   it('returns null while the card agent is currently running', () => {
-    const userComment = makeComment({ id: 'cmt_1', author: 'user', text: 'One more tweak' });
+    const userComment = makeComment({
+      id: 'cmt_1',
+      author: 'user',
+      text: 'One more tweak',
+    });
     const card = makeCard({ agentStatus: 'running', comments: [userComment] });
 
     assert.equal(
-      getPendingCommentContinueAction(card, { cardId: card.id, comment: userComment }),
+      getPendingCommentContinueAction(card, {
+        cardId: card.id,
+        comment: userComment,
+      }),
       null,
     );
   });
@@ -92,14 +126,20 @@ describe('getPendingCommentContinueAction', () => {
     // Before WS/poll snapshot includes cmt_user_1
     const preSyncCard = makeCard({ comments: [priorAgent] });
     assert.deepEqual(
-      getPendingCommentContinueAction(preSyncCard, { cardId: preSyncCard.id, comment: userComment }),
+      getPendingCommentContinueAction(preSyncCard, {
+        cardId: preSyncCard.id,
+        comment: userComment,
+      }),
       userComment,
     );
 
     // After WS/poll snapshot includes cmt_user_1
     const syncedCard = makeCard({ comments: [priorAgent, userComment] });
     assert.deepEqual(
-      getPendingCommentContinueAction(syncedCard, { cardId: syncedCard.id, comment: userComment }),
+      getPendingCommentContinueAction(syncedCard, {
+        cardId: syncedCard.id,
+        comment: userComment,
+      }),
       userComment,
     );
 

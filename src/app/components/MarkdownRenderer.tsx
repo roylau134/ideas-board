@@ -1,5 +1,7 @@
 import { Fragment } from 'react';
+
 import { parseInlineMarkdown, parseMarkdownBlocks } from '../markdown/markdown';
+
 import { MermaidDiagram } from './MermaidDiagram';
 
 interface MarkdownRendererProps {
@@ -27,7 +29,13 @@ function renderInline(text: string) {
         );
       case 'link':
         return (
-          <a key={idx} href={token.href} target="_blank" rel="noreferrer" className="md-link">
+          <a
+            key={idx}
+            href={token.href}
+            target="_blank"
+            rel="noreferrer"
+            className="md-link"
+          >
             {token.text}
           </a>
         );
@@ -41,14 +49,21 @@ function renderInline(text: string) {
             className="md-image-link"
             title={token.alt || 'Open screenshot in new tab'}
           >
-            <img src={token.src} alt={token.alt || 'Screenshot'} className="md-image" />
+            <img
+              src={token.src}
+              alt={token.alt || 'Screenshot'}
+              className="md-image"
+            />
           </a>
         );
     }
   });
 }
 
-export function MarkdownRenderer({ content, className }: MarkdownRendererProps) {
+export function MarkdownRenderer({
+  content,
+  className,
+}: MarkdownRendererProps) {
   const blocks = parseMarkdownBlocks(content);
 
   return (
@@ -71,7 +86,11 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
             );
           case 'code':
             return (
-              <pre key={idx} className="md-code-block" data-lang={block.lang || undefined}>
+              <pre
+                key={idx}
+                className="md-code-block"
+                data-lang={block.lang || undefined}
+              >
                 <code>{block.code}</code>
               </pre>
             );

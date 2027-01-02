@@ -1,7 +1,4 @@
-export {
-  buildAgentInvocation,
-  type AgentInvocation,
-} from './invocation.js';
+export { buildAgentInvocation, type AgentInvocation } from './invocation.js';
 export {
   parseProgressLine,
   stripAnsi,

@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
 import {
   getFreePort,
   stopChildGracefully,
@@ -130,7 +131,10 @@ process.exit(1);
   fs.writeFileSync(ghPath, script, { encoding: 'utf8', mode: 0o755 });
 }
 
-function initTempGitRepo(repoDir: string, remoteUrl = 'https://github.com/acme/demo.git'): void {
+function initTempGitRepo(
+  repoDir: string,
+  remoteUrl = 'https://github.com/acme/demo.git',
+): void {
   fs.mkdirSync(repoDir, { recursive: true });
   execFileSync('git', ['init', '-q'], { cwd: repoDir });
   execFileSync('git', ['remote', 'add', 'origin', remoteUrl], { cwd: repoDir });
@@ -141,7 +145,9 @@ export async function startIsolatedE2eServer(options?: {
   initialState?: Record<string, unknown>;
   remoteUrl?: string;
 }): Promise<IsolatedE2eServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), options?.prefix ?? 'ideas-board-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), options?.prefix ?? 'ideas-board-e2e-'),
+  );
   const repoDir = path.join(tempDir, 'repo');
   const mockBinDir = path.join(tempDir, 'bin');
   const dataFile = path.join(tempDir, 'state.json');
@@ -153,7 +159,11 @@ export async function startIsolatedE2eServer(options?: {
   createMockGhExecutable(mockBinDir, ghStateFile);
 
   if (options?.initialState) {
-    fs.writeFileSync(dataFile, JSON.stringify(options.initialState, null, 2), 'utf8');
+    fs.writeFileSync(
+      dataFile,
+      JSON.stringify(options.initialState, null, 2),
+      'utf8',
+    );
   }
 
   const port = await getFreePort();
@@ -197,7 +207,11 @@ export async function startIsolatedE2eServer(options?: {
         mergedAt: pr.state === 'MERGED' ? new Date().toISOString() : null,
         ...pr,
       }));
-      fs.writeFileSync(ghStateFile, JSON.stringify(normalized, null, 2), 'utf8');
+      fs.writeFileSync(
+        ghStateFile,
+        JSON.stringify(normalized, null, 2),
+        'utf8',
+      );
     },
     writeStubAgent(scriptBody: string, filename = 'stub-agent.mjs') {
       const scriptPath = path.join(tempDir, filename);

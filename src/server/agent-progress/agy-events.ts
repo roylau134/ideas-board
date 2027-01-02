@@ -1,4 +1,8 @@
-import { summarizeToolTarget, truncateSingleLine, type ParsedProgressEvent } from './text-utils.js';
+import {
+  summarizeToolTarget,
+  truncateSingleLine,
+  type ParsedProgressEvent,
+} from './text-utils.js';
 
 export interface AgyEventParseResult {
   handled: boolean;
@@ -6,7 +10,8 @@ export interface AgyEventParseResult {
 }
 
 function formatAgyStatsSummary(payload: Record<string, unknown>): string {
-  const usage = (payload.usage ?? payload.stats) as Record<string, unknown> | undefined;
+  const usage = (payload.usage ?? payload.stats) as
+    Record<string, unknown> | undefined;
   const parts: string[] = [];
 
   if (usage && typeof usage === 'object') {
@@ -44,7 +49,8 @@ function parseAgyStepUpdate(
   su: Record<string, unknown>,
   ts: string,
 ): AgyEventParseResult {
-  const stepType = typeof su.step_type === 'string' ? su.step_type.toLowerCase() : '';
+  const stepType =
+    typeof su.step_type === 'string' ? su.step_type.toLowerCase() : '';
   const state = typeof su.state === 'string' ? su.state.toUpperCase() : '';
 
   if (stepType === 'user_input') {
@@ -90,8 +96,14 @@ function parseAgyStepUpdate(
     undefined;
   if (toolName || stepType === 'tool_use' || stepType === 'tool_call') {
     const name = toolName ?? 'tool';
-    const isDone = state === 'DONE' || state === 'COMPLETED' || state === 'ERROR' || state === 'FAILED';
-    const isError = Boolean(su.is_error || su.error || state === 'ERROR' || state === 'FAILED');
+    const isDone =
+      state === 'DONE' ||
+      state === 'COMPLETED' ||
+      state === 'ERROR' ||
+      state === 'FAILED';
+    const isError = Boolean(
+      su.is_error || su.error || state === 'ERROR' || state === 'FAILED',
+    );
     if (isDone) {
       const statusText = isError ? 'failed' : 'done';
       const label = `${name} (${statusText})`;
@@ -155,9 +167,10 @@ export function parseAgyEvent(
   ts: string,
 ): AgyEventParseResult {
   if (eventName === 'init') {
-    const initObj = (obj.init && typeof obj.init === 'object'
-      ? (obj.init as Record<string, unknown>)
-      : obj);
+    const initObj =
+      obj.init && typeof obj.init === 'object'
+        ? (obj.init as Record<string, unknown>)
+        : obj;
     const model =
       (typeof initObj.model === 'string' && initObj.model) ||
       (typeof obj.model === 'string' && obj.model) ||
@@ -175,15 +188,21 @@ export function parseAgyEvent(
     };
   }
 
-  if (eventName === 'step_update' && obj.step_update && typeof obj.step_update === 'object') {
+  if (
+    eventName === 'step_update' &&
+    obj.step_update &&
+    typeof obj.step_update === 'object'
+  ) {
     return parseAgyStepUpdate(obj.step_update as Record<string, unknown>, ts);
   }
 
   if (eventName === 'result') {
-    const payload = (obj.result && typeof obj.result === 'object'
-      ? (obj.result as Record<string, unknown>)
-      : obj);
-    const rawStatus = typeof payload.status === 'string' ? payload.status : 'success';
+    const payload =
+      obj.result && typeof obj.result === 'object'
+        ? (obj.result as Record<string, unknown>)
+        : obj;
+    const rawStatus =
+      typeof payload.status === 'string' ? payload.status : 'success';
     const lowerStatus = rawStatus.toLowerCase();
     const isError = Boolean(
       payload.is_error || lowerStatus === 'error' || lowerStatus === 'failed',

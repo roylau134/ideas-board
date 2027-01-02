@@ -27,25 +27,36 @@ export async function syncBoardNowApi(): Promise<
   if (!res.ok) {
     return { ok: false, error: `Sync failed (${res.status})` };
   }
-  const payload = (await res.json()) as { state?: BoardState; syncStatus?: SyncStatus };
+  const payload = (await res.json()) as {
+    state?: BoardState;
+    syncStatus?: SyncStatus;
+  };
   return { ok: true, ...payload };
 }
 
 export async function setAutoPickupApi(
   paused: boolean,
-): Promise<{ ok: true; data: PickupToggleResponse } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; data: PickupToggleResponse } | { ok: false; error: string }
+> {
   const res = await fetch('/api/pickup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paused }),
   });
   if (!res.ok) {
-    return { ok: false, error: `Failed to update LLM pickup state (${res.status})` };
+    return {
+      ok: false,
+      error: `Failed to update LLM pickup state (${res.status})`,
+    };
   }
   return { ok: true, data: (await res.json()) as PickupToggleResponse };
 }
 
-export async function moveCardApi(cardId: string, column: ColumnId): Promise<Card | null> {
+export async function moveCardApi(
+  cardId: string,
+  column: ColumnId,
+): Promise<Card | null> {
   const res = await fetch(`/api/cards/${cardId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -62,7 +73,9 @@ export async function triggerCardAgentApi(
   cardId: string,
   endpoint: 'run' | 'continue',
 ): Promise<{ ok: boolean; error?: string; card?: Card }> {
-  const res = await fetch(`/api/cards/${cardId}/${endpoint}`, { method: 'POST' });
+  const res = await fetch(`/api/cards/${cardId}/${endpoint}`, {
+    method: 'POST',
+  });
   const data = (await res.json().catch(() => ({}))) as {
     ok?: boolean;
     error?: string;
@@ -75,14 +88,16 @@ export async function triggerCardAgentApi(
   return {
     ok: res.ok,
     card: data.card,
-    error: res.ok ? undefined : data.error ?? fallback,
+    error: res.ok ? undefined : (data.error ?? fallback),
   };
 }
 
 export async function resolveCardConflictApi(
   cardId: string,
 ): Promise<{ ok: boolean; error?: string; card?: Card }> {
-  const res = await fetch(`/api/cards/${cardId}/resolve-conflict`, { method: 'POST' });
+  const res = await fetch(`/api/cards/${cardId}/resolve-conflict`, {
+    method: 'POST',
+  });
   const data = (await res.json().catch(() => ({}))) as {
     ok?: boolean;
     error?: string;
@@ -91,7 +106,9 @@ export async function resolveCardConflictApi(
   return {
     ok: res.ok,
     card: data.card,
-    error: res.ok ? undefined : data.error ?? `Failed to start conflict resolution (${res.status}).`,
+    error: res.ok
+      ? undefined
+      : (data.error ?? `Failed to start conflict resolution (${res.status}).`),
   };
 }
 
@@ -107,14 +124,18 @@ export async function draftCardPlanApi(
   return {
     ok: res.ok,
     card: data.card,
-    error: res.ok ? undefined : data.error ?? `Failed to draft plan (${res.status}).`,
+    error: res.ok
+      ? undefined
+      : (data.error ?? `Failed to draft plan (${res.status}).`),
   };
 }
 
 export async function approveCardPlanApi(
   cardId: string,
 ): Promise<{ ok: boolean; error?: string; card?: Card }> {
-  const res = await fetch(`/api/cards/${cardId}/approve-plan`, { method: 'POST' });
+  const res = await fetch(`/api/cards/${cardId}/approve-plan`, {
+    method: 'POST',
+  });
   const data = (await res.json().catch(() => ({}))) as {
     ok?: boolean;
     error?: string;
@@ -123,7 +144,9 @@ export async function approveCardPlanApi(
   return {
     ok: res.ok,
     card: data.card,
-    error: res.ok ? undefined : data.error ?? `Failed to approve plan (${res.status}).`,
+    error: res.ok
+      ? undefined
+      : (data.error ?? `Failed to approve plan (${res.status}).`),
   };
 }
 
@@ -144,7 +167,9 @@ export async function updateCardPlanApi(
   return {
     ok: res.ok,
     card: data.card,
-    error: res.ok ? undefined : data.error ?? `Failed to save plan (${res.status}).`,
+    error: res.ok
+      ? undefined
+      : (data.error ?? `Failed to save plan (${res.status}).`),
   };
 }
 
@@ -174,7 +199,9 @@ export async function uploadCardAttachmentApi(
     ok: res.ok,
     url: data.url,
     markdown: data.markdown,
-    error: res.ok ? undefined : data.error ?? `Failed to upload screenshot (${res.status}).`,
+    error: res.ok
+      ? undefined
+      : (data.error ?? `Failed to upload screenshot (${res.status}).`),
   };
 }
 
@@ -206,7 +233,10 @@ export async function scanLocalModelsApi(
   if (!res.ok) {
     return { ok: false, error: `Failed to scan local models (${res.status})` };
   }
-  const data = (await res.json()) as { localModels: LocalModelsState; state?: BoardState };
+  const data = (await res.json()) as {
+    localModels: LocalModelsState;
+    state?: BoardState;
+  };
   return { ok: true, localModels: data.localModels, state: data.state };
 }
 
@@ -222,7 +252,10 @@ export async function fetchCliArgsApi(
     signal: options?.signal,
   });
   if (!res.ok) {
-    return { ok: false, error: `Failed to fetch CLI arguments (${res.status})` };
+    return {
+      ok: false,
+      error: `Failed to fetch CLI arguments (${res.status})`,
+    };
   }
   return { ok: true, data: (await res.json()) as CliArgsResponse };
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+
 import type { BoardState, SyncStatus } from '../../shared/types';
 
 const WS_RECONNECT_MAX_DELAY_MS = 5000;
@@ -34,7 +35,10 @@ export function useBoardWebSocket({
         if (disposed) return;
         onConnectionChange(false);
         const delay = reconnectDelayMs;
-        reconnectDelayMs = Math.min(WS_RECONNECT_MAX_DELAY_MS, reconnectDelayMs * 2);
+        reconnectDelayMs = Math.min(
+          WS_RECONNECT_MAX_DELAY_MS,
+          reconnectDelayMs * 2,
+        );
         reconnectTimer = window.setTimeout(connectWs, delay);
       };
       ws.onmessage = (ev) => {

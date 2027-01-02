@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
+
 import type { LlmModelOption, LocalModelsState } from '../../shared/types.js';
+
 import {
   parseAgyModelsOutput,
   parseGenericModelsOutput,
@@ -32,7 +34,11 @@ interface ModelProviderProbe {
 
 const DEFAULT_SCAN_TIMEOUT_MS = 15_000;
 
-export const defaultModelCommandRunner: ModelCommandRunner = (cmd, args, timeoutMs) =>
+export const defaultModelCommandRunner: ModelCommandRunner = (
+  cmd,
+  args,
+  timeoutMs,
+) =>
   new Promise((resolve) => {
     execFile(
       cmd,
@@ -51,9 +57,13 @@ export const defaultModelCommandRunner: ModelCommandRunner = (cmd, args, timeout
           });
           return;
         }
-        const execErr = err as NodeJS.ErrnoException & { code?: string | number; killed?: boolean };
+        const execErr = err as NodeJS.ErrnoException & {
+          code?: string | number;
+          killed?: boolean;
+        };
         const exitCode = typeof execErr.code === 'number' ? execErr.code : null;
-        const errorCode = typeof execErr.code === 'string' ? execErr.code : undefined;
+        const errorCode =
+          typeof execErr.code === 'string' ? execErr.code : undefined;
         resolve({
           stdout: String(stdout ?? ''),
           stderr: String(stderr ?? ''),
@@ -67,14 +77,32 @@ export const defaultModelCommandRunner: ModelCommandRunner = (cmd, args, timeout
     );
   });
 
-function probeForKnownBinary(cmd: string, bin: string): ModelProviderProbe | null {
+function probeForKnownBinary(
+  cmd: string,
+  bin: string,
+): ModelProviderProbe | null {
   switch (bin) {
     case 'agy':
-      return { source: 'agy', cmd, args: ['models'], parse: parseAgyModelsOutput };
+      return {
+        source: 'agy',
+        cmd,
+        args: ['models'],
+        parse: parseAgyModelsOutput,
+      };
     case 'ollama':
-      return { source: 'ollama', cmd, args: ['list'], parse: parseOllamaListOutput };
+      return {
+        source: 'ollama',
+        cmd,
+        args: ['list'],
+        parse: parseOllamaListOutput,
+      };
     case 'llm':
-      return { source: 'llm', cmd, args: ['models'], parse: parseLlmModelsOutput };
+      return {
+        source: 'llm',
+        cmd,
+        args: ['models'],
+        parse: parseLlmModelsOutput,
+      };
     case 'opencode':
       return {
         source: 'opencode',
@@ -89,9 +117,24 @@ function probeForKnownBinary(cmd: string, bin: string): ModelProviderProbe | nul
 
 function defaultProbes(): ModelProviderProbe[] {
   return [
-    { source: 'agy', cmd: 'agy', args: ['models'], parse: parseAgyModelsOutput },
-    { source: 'ollama', cmd: 'ollama', args: ['list'], parse: parseOllamaListOutput },
-    { source: 'llm', cmd: 'llm', args: ['models'], parse: parseLlmModelsOutput },
+    {
+      source: 'agy',
+      cmd: 'agy',
+      args: ['models'],
+      parse: parseAgyModelsOutput,
+    },
+    {
+      source: 'ollama',
+      cmd: 'ollama',
+      args: ['list'],
+      parse: parseOllamaListOutput,
+    },
+    {
+      source: 'llm',
+      cmd: 'llm',
+      args: ['models'],
+      parse: parseLlmModelsOutput,
+    },
     {
       source: 'opencode',
       cmd: 'opencode',
@@ -101,12 +144,19 @@ function defaultProbes(): ModelProviderProbe[] {
   ];
 }
 
-function formatProbeError(probe: ModelProviderProbe, result: CommandRunResult): string {
+function formatProbeError(
+  probe: ModelProviderProbe,
+  result: CommandRunResult,
+): string {
   const commandLabel = [probe.cmd, ...probe.args].join(' ');
   if (result.errorCode === 'ENOENT') {
     return `Command "${probe.cmd}" was not found on this machine.`;
   }
-  const cleanStderr = stripAnsiAndControl(result.stderr).trim().split('\n').pop()?.trim();
+  const cleanStderr = stripAnsiAndControl(result.stderr)
+    .trim()
+    .split('\n')
+    .pop()
+    ?.trim();
   if (cleanStderr) {
     return `${commandLabel} failed: ${cleanStderr}`;
   }

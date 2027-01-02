@@ -1,4 +1,5 @@
 import { globalStyle } from '@vanilla-extract/css';
+
 import { borders, fonts, surfaces, text, tones } from './tokens/tokens';
 
 globalStyle('.card', {
@@ -7,7 +8,8 @@ globalStyle('.card', {
   borderRadius: '8px',
   padding: '12px',
   cursor: 'pointer',
-  transition: 'border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.1s',
+  transition:
+    'border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.1s',
 });
 
 globalStyle('.card:hover', {

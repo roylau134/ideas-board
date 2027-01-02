@@ -7,13 +7,7 @@ import {
 } from '../../shared/types.js';
 
 export type PrStatusBadgeTone =
-  | 'merged'
-  | 'closed'
-  | 'conflict'
-  | 'approved'
-  | 'changes'
-  | 'draft'
-  | 'open';
+  'merged' | 'closed' | 'conflict' | 'approved' | 'changes' | 'draft' | 'open';
 
 export interface PrStatusBadge {
   tone: PrStatusBadgeTone;
@@ -34,7 +28,8 @@ export interface CardSyncFeedback {
   message: string;
 }
 
-const GITHUB_PR_NUMBER_RE = /https?:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/(\d+)/i;
+const GITHUB_PR_NUMBER_RE =
+  /https?:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/(\d+)/i;
 
 export function extractPrNumber(prUrl?: string): number | null {
   if (!prUrl) return null;
@@ -44,7 +39,9 @@ export function extractPrNumber(prUrl?: string): number | null {
   return Number.isInteger(num) && num > 0 ? num : null;
 }
 
-export function isCardMissingPrLink(card: Pick<Card, 'column' | 'prUrl'>): boolean {
+export function isCardMissingPrLink(
+  card: Pick<Card, 'column' | 'prUrl'>,
+): boolean {
   return card.column === 'pr_review' && extractPrNumber(card.prUrl) === null;
 }
 
@@ -54,11 +51,15 @@ export function isPrConflicting(prStatus?: CardPrStatus): boolean {
   return prStatus.mergeable === 'conflicting';
 }
 
-export function hasPrConflict(card: Pick<Card, 'column' | 'prStatus'>): boolean {
+export function hasPrConflict(
+  card: Pick<Card, 'column' | 'prStatus'>,
+): boolean {
   return !isTerminalColumn(card.column) && isPrConflicting(card.prStatus);
 }
 
-export function getPrStatusBadge(prStatus?: CardPrStatus): PrStatusBadge | null {
+export function getPrStatusBadge(
+  prStatus?: CardPrStatus,
+): PrStatusBadge | null {
   if (!prStatus) return null;
   const checkedSuffix = prStatus.checkedAt
     ? ` (checked ${new Date(prStatus.checkedAt).toLocaleTimeString()})`
@@ -113,7 +114,9 @@ export function getPrStatusBadge(prStatus?: CardPrStatus): PrStatusBadge | null 
   };
 }
 
-export function formatSyncNotice(syncStatus: SyncStatus | null | undefined): string | null {
+export function formatSyncNotice(
+  syncStatus: SyncStatus | null | undefined,
+): string | null {
   if (!syncStatus) return null;
   const mergedCount = syncStatus.lastMergedCount ?? 0;
   const closedCount = syncStatus.lastClosedCount ?? 0;
@@ -121,10 +124,14 @@ export function formatSyncNotice(syncStatus: SyncStatus | null | undefined): str
 
   const parts: string[] = [];
   if (mergedCount > 0) {
-    parts.push(`moved ${mergedCount} merged PR${mergedCount === 1 ? '' : 's'} to Done`);
+    parts.push(
+      `moved ${mergedCount} merged PR${mergedCount === 1 ? '' : 's'} to Done`,
+    );
   }
   if (closedCount > 0) {
-    parts.push(`moved ${closedCount} closed PR${closedCount === 1 ? '' : 's'} to Triage`);
+    parts.push(
+      `moved ${closedCount} closed PR${closedCount === 1 ? '' : 's'} to Triage`,
+    );
   }
   return `Auto-synced: ${parts.join(' and ')}.`;
 }
@@ -163,7 +170,10 @@ export function formatCardSyncFeedback(
   const badge = getPrStatusBadge(card.prStatus);
   if (badge && card.prStatus) {
     return {
-      tone: badge.tone === 'conflict' || badge.tone === 'changes' ? 'warning' : 'info',
+      tone:
+        badge.tone === 'conflict' || badge.tone === 'changes'
+          ? 'warning'
+          : 'info',
       message: `PR #${card.prStatus.number} status: ${badge.label}.`,
     };
   }
@@ -171,7 +181,8 @@ export function formatCardSyncFeedback(
   if (!extractPrNumber(card.prUrl)) {
     return {
       tone: 'warning',
-      message: 'No GitHub PR linked yet — attach a PR URL to enable status checks and auto-move.',
+      message:
+        'No GitHub PR linked yet — attach a PR URL to enable status checks and auto-move.',
     };
   }
 

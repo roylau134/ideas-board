@@ -47,7 +47,10 @@ export function segmentAgentComment(text: string): CommentSegment[] {
 
   const flushLogs = () => {
     if (pendingLogEntries.length > 0) {
-      segments.push({ type: 'log', entries: collapseConsecutiveLogEntries(pendingLogEntries) });
+      segments.push({
+        type: 'log',
+        entries: collapseConsecutiveLogEntries(pendingLogEntries),
+      });
       pendingLogEntries = [];
     }
   };
@@ -100,7 +103,10 @@ export function segmentAgentComment(text: string): CommentSegment[] {
   return segments;
 }
 
-export function filterComments(comments: Comment[], filter: CommentFilter): Comment[] {
+export function filterComments(
+  comments: Comment[],
+  filter: CommentFilter,
+): Comment[] {
   if (filter === 'all') return comments;
   return comments.filter((comment) => comment.author === filter);
 }

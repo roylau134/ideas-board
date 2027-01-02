@@ -5,6 +5,7 @@ import {
   extractExplicitPrUrl,
   parseGithubPrUrl,
 } from '../pr-sync/parsers/parsers.js';
+
 import { formatClock, parseProgressLine } from './parser.js';
 
 const MAX_LOG_LENGTH = 8000;
@@ -50,11 +51,16 @@ export class AgentProgressTracker {
 
   constructor(options: AgentProgressTrackerOptions) {
     const startIso = (options.now ?? new Date()).toISOString();
-    const initialActivity = options.initialActivity ?? 'Starting agent process...';
+    const initialActivity =
+      options.initialActivity ?? 'Starting agent process...';
     this.ignoredPrUrls = new Set(
-      Array.from(options.ignoredPrUrls ?? [], (url) => url.trim().toLowerCase()).filter(Boolean),
+      Array.from(options.ignoredPrUrls ?? [], (url) =>
+        url.trim().toLowerCase(),
+      ).filter(Boolean),
     );
-    const normalizedExpectedRepo = options.expectedGithubRepo?.trim().toLowerCase();
+    const normalizedExpectedRepo = options.expectedGithubRepo
+      ?.trim()
+      .toLowerCase();
     this.expectedGithubRepo = normalizedExpectedRepo || undefined;
     this.progress = {
       pid: options.pid,
@@ -62,7 +68,9 @@ export class AgentProgressTracker {
       mode: options.mode,
       command: options.command,
       streamFormat: options.streamFormat,
-      ...(options.initialPrompt ? { initialPrompt: options.initialPrompt } : {}),
+      ...(options.initialPrompt
+        ? { initialPrompt: options.initialPrompt }
+        : {}),
       startedAt: startIso,
       lastActivityAt: startIso,
       lastHeartbeatAt: startIso,
@@ -70,7 +78,9 @@ export class AgentProgressTracker {
       currentActivity: initialActivity,
       eventCount: 0,
       outputBytes: 0,
-      recentSteps: [`[${formatClock(options.now ?? new Date())}] 🚀 ${initialActivity}`],
+      recentSteps: [
+        `[${formatClock(options.now ?? new Date())}] 🚀 ${initialActivity}`,
+      ],
     };
     this.baseLog = options.initialLog;
   }
@@ -90,13 +100,18 @@ export class AgentProgressTracker {
     if (!this.expectedGithubRepo) return true;
     const parsed = parseGithubPrUrl(url);
     if (!parsed) return false;
-    return `${parsed.owner}/${parsed.repo}`.toLowerCase() === this.expectedGithubRepo;
+    return (
+      `${parsed.owner}/${parsed.repo}`.toLowerCase() === this.expectedGithubRepo
+    );
   }
 
   private scanPermissionDenial(text: string): void {
     if (!text) return;
     const scanWindow = this.permissionScanTail + text;
-    if (!this.headlessPermissionDenied && HEADLESS_PERMISSION_DENIED_RE.test(scanWindow)) {
+    if (
+      !this.headlessPermissionDenied &&
+      HEADLESS_PERMISSION_DENIED_RE.test(scanWindow)
+    ) {
       this.headlessPermissionDenied = true;
     }
     this.permissionScanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
@@ -113,7 +128,10 @@ export class AgentProgressTracker {
       const bareUrls = extractAllGithubPrUrls(scanWindow);
       for (let i = bareUrls.length - 1; i >= 0; i--) {
         const candidate = bareUrls[i];
-        if (!this.ignoredPrUrls.has(candidate.toLowerCase()) && this.matchesExpectedRepo(candidate)) {
+        if (
+          !this.ignoredPrUrls.has(candidate.toLowerCase()) &&
+          this.matchesExpectedRepo(candidate)
+        ) {
           this.detectedAnyPrUrl = candidate;
           break;
         }
@@ -155,7 +173,9 @@ export class AgentProgressTracker {
     if (!text) return;
     this.parsedOutputTail += text;
     if (this.parsedOutputTail.length > MAX_PARSED_OUTPUT_ANALYSIS_CHARS) {
-      this.parsedOutputTail = this.parsedOutputTail.slice(-MAX_PARSED_OUTPUT_ANALYSIS_CHARS);
+      this.parsedOutputTail = this.parsedOutputTail.slice(
+        -MAX_PARSED_OUTPUT_ANALYSIS_CHARS,
+      );
     }
   }
 
@@ -163,21 +183,30 @@ export class AgentProgressTracker {
     if (!text) return;
     this.baseLog += text;
     if (this.baseLog.length > MAX_LOG_LENGTH) {
-      this.baseLog = '...(truncated)\n' + this.baseLog.slice(-TRUNCATED_LOG_TAIL);
+      this.baseLog =
+        '...(truncated)\n' + this.baseLog.slice(-TRUNCATED_LOG_TAIL);
     }
   }
 
   private pushStep(step: string): void {
     if (!step) return;
-    const prev = this.progress.recentSteps[this.progress.recentSteps.length - 1];
+    const prev =
+      this.progress.recentSteps[this.progress.recentSteps.length - 1];
     if (prev === step) return;
     this.progress.recentSteps.push(step);
     if (this.progress.recentSteps.length > MAX_RECENT_STEPS) {
-      this.progress.recentSteps.splice(0, this.progress.recentSteps.length - MAX_RECENT_STEPS);
+      this.progress.recentSteps.splice(
+        0,
+        this.progress.recentSteps.length - MAX_RECENT_STEPS,
+      );
     }
   }
 
-  private handleLine(line: string, source: 'stdout' | 'stderr', now: Date): boolean {
+  private handleLine(
+    line: string,
+    source: 'stdout' | 'stderr',
+    now: Date,
+  ): boolean {
     const event = parseProgressLine(line, source, now);
     if (!event) return false;
 
@@ -230,13 +259,16 @@ export class AgentProgressTracker {
     const text = buf.toString('utf8');
     this.rawOutputTail += text;
     if (this.rawOutputTail.length > MAX_RAW_OUTPUT_ANALYSIS_CHARS) {
-      this.rawOutputTail = this.rawOutputTail.slice(-MAX_RAW_OUTPUT_ANALYSIS_CHARS);
+      this.rawOutputTail = this.rawOutputTail.slice(
+        -MAX_RAW_OUTPUT_ANALYSIS_CHARS,
+      );
     }
     this.scanPermissionDenial(text);
     if (this.progress.streamFormat !== 'stream-json') {
       this.scanPrUrls(text);
     }
-    const combined = (source === 'stdout' ? this.stdoutBuf : this.stderrBuf) + text;
+    const combined =
+      (source === 'stdout' ? this.stdoutBuf : this.stderrBuf) + text;
     const lines = combined.split('\n');
     const remainder = lines.pop() ?? '';
 
@@ -272,7 +304,11 @@ export class AgentProgressTracker {
 
   onHeartbeat(now: Date = new Date()): void {
     this.progress.lastHeartbeatAt = now.toISOString();
-    const summary = getAgentProgressSummary(this.progress, 'running', now.getTime());
+    const summary = getAgentProgressSummary(
+      this.progress,
+      'running',
+      now.getTime(),
+    );
     const ts = formatClock(now);
     const pidPart = this.progress.pid ? `, PID ${this.progress.pid}` : '';
 

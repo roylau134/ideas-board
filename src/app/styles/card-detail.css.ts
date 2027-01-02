@@ -1,4 +1,5 @@
 import { globalStyle } from '@vanilla-extract/css';
+
 import { borders, surfaces, text, tones } from './tokens/tokens';
 
 globalStyle('.modal-card-detail', {

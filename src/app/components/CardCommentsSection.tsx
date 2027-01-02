@@ -1,5 +1,6 @@
-import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Bot, MessageSquare, Play, User, X } from 'lucide-react';
+import { useState, type KeyboardEvent, type RefObject } from 'react';
+
 import type { Card, Comment } from '../../shared/types';
 import {
   getPendingCommentContinueAction,
@@ -12,6 +13,7 @@ import {
   type CommentFilter,
 } from '../comment-format/comment-format';
 import { formatLogTimestamp } from '../date/date';
+
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardCommentsSectionProps {
@@ -31,25 +33,22 @@ export function CardCommentsSection({
 }: CardCommentsSectionProps) {
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [recentUserComment, setRecentUserComment] = useState<RecentUserComment | null>(null);
+  const [recentUserComment, setRecentUserComment] =
+    useState<RecentUserComment | null>(null);
   const [continuing, setContinuing] = useState(false);
-  const [rawCommentIds, setRawCommentIds] = useState<Record<string, boolean>>({});
+  const [rawCommentIds, setRawCommentIds] = useState<Record<string, boolean>>(
+    {},
+  );
   const [filter, setFilter] = useState<CommentFilter>('all');
-
-  useEffect(() => {
-    setCommentText('');
-    setSubmittingComment(false);
-    setRecentUserComment(null);
-    setContinuing(false);
-    setRawCommentIds({});
-    setFilter('all');
-  }, [card.id]);
 
   function toggleRawLog(commentId: string) {
     setRawCommentIds((prev) => ({ ...prev, [commentId]: !prev[commentId] }));
   }
 
-  const pendingContinueComment = getPendingCommentContinueAction(card, recentUserComment);
+  const pendingContinueComment = getPendingCommentContinueAction(
+    card,
+    recentUserComment,
+  );
   const counts = getCommentCounts(card.comments);
   const visibleComments = filterComments(card.comments, filter);
 
@@ -117,7 +116,9 @@ export function CardCommentsSection({
         onCardUpdated(data.card);
       }
       if (!res.ok) {
-        onActionError(data.error ?? `Failed to continue with comment (${res.status}).`);
+        onActionError(
+          data.error ?? `Failed to continue with comment (${res.status}).`,
+        );
         return;
       }
       setRecentUserComment(null);
@@ -135,7 +136,11 @@ export function CardCommentsSection({
           <MessageSquare size={15} />
           Activity ({counts.all})
         </span>
-        <div className="jira-comments-tabs" role="tablist" aria-label="Filter activity">
+        <div
+          className="jira-comments-tabs"
+          role="tablist"
+          aria-label="Filter activity"
+        >
           {(
             [
               { id: 'all', label: 'All', count: counts.all },
@@ -169,7 +174,8 @@ export function CardCommentsSection({
           visibleComments.map((c) => {
             const isAgent = c.author === 'agent';
             const showRaw = Boolean(rawCommentIds[c.id]);
-            const segments = isAgent && !showRaw ? segmentAgentComment(c.text) : null;
+            const segments =
+              isAgent && !showRaw ? segmentAgentComment(c.text) : null;
             return (
               <article
                 key={c.id}
@@ -177,7 +183,9 @@ export function CardCommentsSection({
               >
                 <div
                   className={`jira-comment-avatar ${
-                    isAgent ? 'jira-comment-avatar-agent' : 'jira-comment-avatar-user'
+                    isAgent
+                      ? 'jira-comment-avatar-agent'
+                      : 'jira-comment-avatar-user'
                   }`}
                   aria-hidden="true"
                 >
@@ -189,7 +197,9 @@ export function CardCommentsSection({
                       <strong>{isAgent ? 'Agent' : 'You'}</strong>
                       <span
                         className={`jira-role-badge ${
-                          isAgent ? 'jira-role-badge-agent' : 'jira-role-badge-user'
+                          isAgent
+                            ? 'jira-role-badge-agent'
+                            : 'jira-role-badge-user'
                         }`}
                       >
                         {isAgent ? 'AI' : 'Author'}
@@ -201,12 +211,19 @@ export function CardCommentsSection({
                           type="button"
                           className="comment-raw-toggle"
                           onClick={() => toggleRawLog(c.id)}
-                          title={showRaw ? 'Switch to readable view' : 'Show raw output'}
+                          title={
+                            showRaw
+                              ? 'Switch to readable view'
+                              : 'Show raw output'
+                          }
                         >
                           {showRaw ? 'Readable' : 'Raw'}
                         </button>
                       )}
-                      <time dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>
+                      <time
+                        dateTime={c.createdAt}
+                        title={new Date(c.createdAt).toLocaleString()}
+                      >
                         {formatLogTimestamp(c.createdAt, now)}
                       </time>
                     </span>
@@ -219,7 +236,10 @@ export function CardCommentsSection({
                       ) : (
                         segments?.map((segment, segIdx) =>
                           segment.type === 'log' ? (
-                            <div key={`${c.id}-log-${segIdx}`} className="agent-log-list">
+                            <div
+                              key={`${c.id}-log-${segIdx}`}
+                              className="agent-log-list"
+                            >
                               {segment.entries.map((entry, idx) => (
                                 <div
                                   key={`${c.id}-${segIdx}-${idx}`}
@@ -227,9 +247,15 @@ export function CardCommentsSection({
                                   title={entry.raw}
                                 >
                                   {entry.timestamp && (
-                                    <span className="log-time">{entry.timestamp}</span>
+                                    <span className="log-time">
+                                      {entry.timestamp}
+                                    </span>
                                   )}
-                                  {entry.icon && <span className="log-icon">{entry.icon}</span>}
+                                  {entry.icon && (
+                                    <span className="log-icon">
+                                      {entry.icon}
+                                    </span>
+                                  )}
                                   <span className="log-text">{entry.text}</span>
                                   {entry.count && entry.count > 1 && (
                                     <span
@@ -252,7 +278,10 @@ export function CardCommentsSection({
                         )
                       )
                     ) : (
-                      <MarkdownRenderer content={c.text} className="comment-markdown" />
+                      <MarkdownRenderer
+                        content={c.text}
+                        className="comment-markdown"
+                      />
                     )}
                   </div>
                 </div>
@@ -272,7 +301,9 @@ export function CardCommentsSection({
             onKeyDown={handleComposerKeyDown}
           />
           <div className="jira-comment-form-footer">
-            <span className="jira-comment-hint">Markdown supported · ⌘/Ctrl + Enter to send</span>
+            <span className="jira-comment-hint">
+              Markdown supported · ⌘/Ctrl + Enter to send
+            </span>
             <button
               type="submit"
               className="btn btn-primary"
@@ -284,7 +315,11 @@ export function CardCommentsSection({
         </form>
 
         {pendingContinueComment && (
-          <div className="comment-continue-bar" role="region" aria-label="Continue with comment">
+          <div
+            className="comment-continue-bar"
+            role="region"
+            aria-label="Continue with comment"
+          >
             <span className="comment-continue-label">Comment added</span>
             <div className="comment-continue-actions">
               <button

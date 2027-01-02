@@ -1,10 +1,18 @@
 import { useCallback, useState } from 'react';
-import type { BoardState, LocalModelsState, RepoConfig } from '../../shared/types';
+
+import type {
+  BoardState,
+  LocalModelsState,
+  RepoConfig,
+} from '../../shared/types';
 import { scanLocalModelsApi, updateConfigApi } from '../api/boardApi';
 
 interface UseLocalModelsOptions {
   onConfigUpdated: (config: RepoConfig) => void;
-  onLocalModelsUpdated: (localModels: LocalModelsState, state?: BoardState) => void;
+  onLocalModelsUpdated: (
+    localModels: LocalModelsState,
+    state?: BoardState,
+  ) => void;
 }
 
 export function useLocalModels({
@@ -52,7 +60,9 @@ export function useLocalModels({
         onConfigUpdated(result.config);
       } catch (err) {
         setModelActionError(
-          err instanceof Error ? err.message : 'Failed to update selected model.',
+          err instanceof Error
+            ? err.message
+            : 'Failed to update selected model.',
         );
       } finally {
         setUpdatingModel(false);

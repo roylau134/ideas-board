@@ -1,12 +1,12 @@
 import { isCardOutOfCredit } from '../../shared/credit-error/credit-error.js';
 import { getAgentProgressSummary } from '../../shared/progress/progress.js';
-import { hasPrConflict } from '../refresh-state/refresh-state.js';
 import {
   canResolveConflict,
   isTerminalColumn,
   type AgentTaskMode,
   type Card,
 } from '../../shared/types.js';
+import { hasPrConflict } from '../refresh-state/refresh-state.js';
 
 export interface ResolveConflictButtonState {
   visible: boolean;
@@ -24,7 +24,8 @@ export interface CardResolveConflictButtonState {
   title: string;
 }
 
-export type ResolveConflictFeedbackTone = 'info' | 'running' | 'success' | 'warning' | 'error';
+export type ResolveConflictFeedbackTone =
+  'info' | 'running' | 'success' | 'warning' | 'error';
 
 export interface ResolveConflictFeedbackState {
   tone: ResolveConflictFeedbackTone;
@@ -35,7 +36,13 @@ export interface ResolveConflictFeedbackState {
 
 export interface CardStatusBadge {
   label: string;
-  variant: 'running' | 'resolving' | 'queued' | 'out_of_credit' | 'error' | 'plan_ready';
+  variant:
+    | 'running'
+    | 'resolving'
+    | 'queued'
+    | 'out_of_credit'
+    | 'error'
+    | 'plan_ready';
   spinning: boolean;
 }
 
@@ -65,14 +72,17 @@ export function isResolvingConflict(
 
 export function getCardStatusBadge(
   card: Pick<Card, 'agentStatus' | 'agentProgress'> &
-    Partial<Pick<Card, 'column' | 'plan' | 'creditError' | 'comments' | 'updatedAt'>>,
+    Partial<
+      Pick<Card, 'column' | 'plan' | 'creditError' | 'comments' | 'updatedAt'>
+    >,
   options?: { resolvingStarting?: boolean },
 ): CardStatusBadge | null {
   if (options?.resolvingStarting || isResolvingConflict(card)) {
     return {
-      label: options?.resolvingStarting && !isResolvingConflict(card)
-        ? 'Starting conflict fix'
-        : 'Resolving conflicts',
+      label:
+        options?.resolvingStarting && !isResolvingConflict(card)
+          ? 'Starting conflict fix'
+          : 'Resolving conflicts',
       variant: 'resolving',
       spinning: true,
     };
@@ -151,9 +161,11 @@ export function getResolveConflictButtonState(input: {
   const starting = isRequesting || awaitingPickup;
   const active = starting || runningConflictFix;
   const retryableConflictFix =
-    !isTerminalColumn(card.column) && card.agentProgress?.mode === 'resolve_conflict';
+    !isTerminalColumn(card.column) &&
+    card.agentProgress?.mode === 'resolve_conflict';
   const visible = canResolveConflict(card) || active || retryableConflictFix;
-  const otherAgentRunning = card.agentStatus === 'running' && !runningConflictFix;
+  const otherAgentRunning =
+    card.agentStatus === 'running' && !runningConflictFix;
 
   if (starting && !runningConflictFix) {
     return {
@@ -190,7 +202,8 @@ export function getResolveConflictButtonState(input: {
     disabled: false,
     active: false,
     label: 'Resolve Conflict',
-    title: 'Ask the AI agent to fetch the latest base branch, resolve merge conflicts, and push',
+    title:
+      'Ask the AI agent to fetch the latest base branch, resolve merge conflicts, and push',
   };
 }
 
@@ -246,7 +259,8 @@ export function getCardResolveConflictButtonState(input: {
     disabled: false,
     active: false,
     label: 'Resolve Conflict',
-    title: 'Merge conflicts detected — click to ask AI agent to resolve conflicts',
+    title:
+      'Merge conflicts detected — click to ask AI agent to resolve conflicts',
   };
 }
 
@@ -283,7 +297,8 @@ export function getResolveConflictFeedbackState(input: {
       tone: 'info',
       spinning: true,
       title: 'Starting conflict resolution…',
-      detail: 'Sending request to local agent runner and moving card to In Progress.',
+      detail:
+        'Sending request to local agent runner and moving card to In Progress.',
     };
   }
 
@@ -291,7 +306,8 @@ export function getResolveConflictFeedbackState(input: {
     const progress = card.agentProgress;
     if (progress) {
       const summary = getAgentProgressSummary(progress, 'running', nowMs);
-      const pidPart = progress.pid !== undefined ? ` · PID ${progress.pid}` : '';
+      const pidPart =
+        progress.pid !== undefined ? ` · PID ${progress.pid}` : '';
       const activityPart = progress.currentActivity
         ? `${progress.currentActivity} (${summary.activityStatusText})`
         : summary.activityStatusText;
@@ -311,7 +327,10 @@ export function getResolveConflictFeedbackState(input: {
   }
 
   if (triggeredInSession && card.agentProgress?.mode === 'resolve_conflict') {
-    if (card.agentProgress.phase === 'completed' && card.agentStatus === 'idle') {
+    if (
+      card.agentProgress.phase === 'completed' &&
+      card.agentStatus === 'idle'
+    ) {
       return {
         tone: 'success',
         spinning: false,
@@ -324,7 +343,8 @@ export function getResolveConflictFeedbackState(input: {
         tone: 'warning',
         spinning: false,
         title: 'Conflict resolution stopped',
-        detail: card.agentProgress.currentActivity || 'Stopped before completion.',
+        detail:
+          card.agentProgress.currentActivity || 'Stopped before completion.',
       };
     }
     if (

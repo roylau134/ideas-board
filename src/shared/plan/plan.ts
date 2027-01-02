@@ -1,6 +1,7 @@
 import { isTerminalColumn, type Card } from '../types.js';
 
 const MAX_PLAN_LENGTH = 16_000;
+// eslint-disable-next-line no-control-regex
 const ANSI_ESCAPE_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
 const JSON_ESCAPE_TOKEN_RE = /\\(u[0-9a-fA-F]{4}|["\\/bfnrt])/g;
 
@@ -88,13 +89,20 @@ export function isCardAwaitingPlanApproval(
   card: Pick<Card, 'column' | 'plan'>,
 ): boolean {
   if (isTerminalColumn(card.column)) return false;
-  return card.column === 'plan_review' || card.plan?.status === 'awaiting_approval';
+  return (
+    card.column === 'plan_review' || card.plan?.status === 'awaiting_approval'
+  );
 }
 
 export function canDraftPlanForCard(
   card: Pick<Card, 'column' | 'agentStatus'>,
 ): boolean {
   if (isTerminalColumn(card.column)) return false;
-  if (card.agentStatus === 'running' || card.agentStatus === 'queued') return false;
-  return card.column === 'triage' || card.column === 'todo' || card.column === 'plan_review';
+  if (card.agentStatus === 'running' || card.agentStatus === 'queued')
+    return false;
+  return (
+    card.column === 'triage' ||
+    card.column === 'todo' ||
+    card.column === 'plan_review'
+  );
 }

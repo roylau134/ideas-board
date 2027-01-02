@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Check, Copy, FileText, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
 import type { AgentProgress } from '../../shared/types';
 import { getAgentTaskModeLabel } from '../resolve-conflict/resolve-conflict';
 
@@ -8,7 +9,10 @@ interface InitialPromptModalProps {
   onClose: () => void;
 }
 
-export function InitialPromptModal({ progress, onClose }: InitialPromptModalProps) {
+export function InitialPromptModal({
+  progress,
+  onClose,
+}: InitialPromptModalProps) {
   const [copied, setCopied] = useState(false);
   const promptText = progress.initialPrompt ?? '';
 
@@ -58,7 +62,9 @@ export function InitialPromptModal({ progress, onClose }: InitialPromptModalProp
           <div className="modal-header-title">
             <FileText size={16} />
             <strong>Initial LLM Prompt</strong>
-            <span className="progress-tag">{getAgentTaskModeLabel(progress.mode)}</span>
+            <span className="progress-tag">
+              {getAgentTaskModeLabel(progress.mode)}
+            </span>
           </div>
           <div className="prompt-modal-header-actions">
             <button
@@ -86,7 +92,9 @@ export function InitialPromptModal({ progress, onClose }: InitialPromptModalProp
             <span>
               Command: <code>{progress.command}</code>
             </span>
-            <span>Started: {new Date(progress.startedAt).toLocaleString()}</span>
+            <span>
+              Started: {new Date(progress.startedAt).toLocaleString()}
+            </span>
           </div>
           <pre className="prompt-modal-content">{promptText}</pre>
         </div>

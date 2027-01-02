@@ -7,7 +7,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { findCardByRef, parseCardRefFromLocation } from '../../../shared/card-key/card-key';
+
+import {
+  findCardByRef,
+  parseCardRefFromLocation,
+} from '../../../shared/card-key/card-key';
 import type { Card } from '../../../shared/types';
 import { useBoard } from '../BoardContext/BoardContext';
 
@@ -29,7 +33,9 @@ const ModalContext = createContext<ModalContextValue | null>(null);
 export function ModalProvider({ children }: { children: ReactNode }) {
   const { state } = useBoard();
   const [selectedCardRef, setSelectedCardRef] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? parseCardRefFromLocation(window.location) : null,
+    typeof window !== 'undefined'
+      ? parseCardRefFromLocation(window.location)
+      : null,
   );
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
@@ -99,7 +105,9 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <ModalContext.Provider value={value}>{children}</ModalContext.Provider>;
+  return (
+    <ModalContext.Provider value={value}>{children}</ModalContext.Provider>
+  );
 }
 
 export function useModals(): ModalContextValue {

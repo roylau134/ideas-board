@@ -1,6 +1,10 @@
-import { useState, type RefObject } from 'react';
 import { Activity, FileText } from 'lucide-react';
-import { formatBytes, type AgentProgressSummary } from '../../shared/progress/progress';
+import { useState, type RefObject } from 'react';
+
+import {
+  formatBytes,
+  type AgentProgressSummary,
+} from '../../shared/progress/progress';
 import type { AgentProgress, Card } from '../../shared/types';
 import {
   collapseConsecutiveLogEntries,
@@ -9,6 +13,7 @@ import {
   type ReadableLogEntry,
 } from '../log-format/log-format';
 import { getAgentTaskModeLabel } from '../resolve-conflict/resolve-conflict';
+
 import { InitialPromptModal } from './InitialPromptModal';
 
 interface AgentProgressPanelProps {
@@ -116,11 +121,16 @@ export function AgentProgressPanel({
               className={`progress-step progress-step-${entry.kind}`}
               title={entry.raw}
             >
-              {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
+              {entry.timestamp && (
+                <span className="log-time">{entry.timestamp}</span>
+              )}
               {entry.icon && <span className="log-icon">{entry.icon}</span>}
               <span className="log-text">{entry.text}</span>
               {entry.count && entry.count > 1 && (
-                <span className="log-repeat-badge" title={`Repeated ${entry.count} times`}>
+                <span
+                  className="log-repeat-badge"
+                  title={`Repeated ${entry.count} times`}
+                >
                   ×{entry.count}
                 </span>
               )}
@@ -143,7 +153,10 @@ export function AgentProgressPanel({
       )}
 
       {showPromptModal && hasInitialPrompt && (
-        <InitialPromptModal progress={progress} onClose={() => setShowPromptModal(false)} />
+        <InitialPromptModal
+          progress={progress}
+          onClose={() => setShowPromptModal(false)}
+        />
       )}
     </div>
   );

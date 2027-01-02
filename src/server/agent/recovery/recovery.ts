@@ -1,4 +1,5 @@
 import path from 'node:path';
+
 import type { Card } from '../../../shared/types.js';
 import { AgentProgressTracker } from '../../agent-progress/tracker.js';
 import { extractReferencePrs } from '../../pr-sync/parsers/parsers.js';
@@ -12,7 +13,12 @@ import {
 } from '../run-files.js';
 import { attachToRun, RUN_STARTUP_GRACE_MS } from '../run-watcher.js';
 import { pendingTimers, runningCards } from '../state.js';
-import type { AgentRecoveryResult, ExitMeta, RunnerMeta, StopSpec } from '../types.js';
+import type {
+  AgentRecoveryResult,
+  ExitMeta,
+  RunnerMeta,
+  StopSpec,
+} from '../types.js';
 
 function markCardStaleInterrupted(
   card: Card,
@@ -52,10 +58,13 @@ export function recoverAgentsOnStartup(options?: {
       if (persisted) {
         const { runDir, spec } = persisted;
         const exitMeta = readJsonSafe<ExitMeta>(path.join(runDir, 'exit.json'));
-        const runnerMeta = readJsonSafe<RunnerMeta>(path.join(runDir, 'runner.json'));
+        const runnerMeta = readJsonSafe<RunnerMeta>(
+          path.join(runDir, 'runner.json'),
+        );
         const stopSpec = readJsonSafe<StopSpec>(path.join(runDir, 'stop.json'));
         const startedMs = Date.parse(spec.startedAt) || 0;
-        const withinStartupGrace = !runnerMeta && Date.now() - startedMs < RUN_STARTUP_GRACE_MS;
+        const withinStartupGrace =
+          !runnerMeta && Date.now() - startedMs < RUN_STARTUP_GRACE_MS;
         const alive =
           isProcessAlive(runnerMeta?.runnerPid) ||
           isProcessAlive(runnerMeta?.childPid) ||
@@ -64,11 +73,15 @@ export function recoverAgentsOnStartup(options?: {
         if (exitMeta || alive) {
           const tracker = new AgentProgressTracker({
             runId: spec.runId,
-            pid: runnerMeta?.childPid ?? runnerMeta?.runnerPid ?? card.agentProgress?.pid,
+            pid:
+              runnerMeta?.childPid ??
+              runnerMeta?.runnerPid ??
+              card.agentProgress?.pid,
             mode: spec.mode,
             command: spec.command,
             streamFormat: spec.streamFormat,
-            initialPrompt: spec.initialPrompt ?? card.agentProgress?.initialPrompt,
+            initialPrompt:
+              spec.initialPrompt ?? card.agentProgress?.initialPrompt,
             initialLog: spec.initialLog,
             initialActivity: spec.initialActivity,
             ignoredPrUrls: extractReferencePrs(card),

@@ -1,6 +1,10 @@
 import { Cpu, RefreshCw } from 'lucide-react';
+
 import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
-import { buildModelSelectOptions, formatModelScanStatus } from '../model-state/model-state';
+import {
+  buildModelSelectOptions,
+  formatModelScanStatus,
+} from '../model-state/model-state';
 
 export function ModelSelector() {
   const {
@@ -14,7 +18,11 @@ export function ModelSelector() {
   } = useLocalModelsContext();
 
   const options = buildModelSelectOptions(localModels, agentModel);
-  const scanStatus = formatModelScanStatus(localModels, scanningModels, modelActionError);
+  const scanStatus = formatModelScanStatus(
+    localModels,
+    scanningModels,
+    modelActionError,
+  );
   const hasError = scanStatus.tone === 'error';
 
   return (

@@ -1,7 +1,9 @@
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function toLocalDayNumber(date: Date): number {
-  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY;
+  return (
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY
+  );
 }
 
 export function formatLogTimestamp(

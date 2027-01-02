@@ -14,7 +14,8 @@ export {
   type PrStatusBadgeTone,
 } from '../pr-status/pr-status.js';
 
-export type RefreshPhase = 'syncing' | 'active' | 'paused' | 'error' | 'offline';
+export type RefreshPhase =
+  'syncing' | 'active' | 'paused' | 'error' | 'offline';
 
 export interface RefreshDisplayInput {
   connected: boolean;
@@ -40,7 +41,10 @@ export interface RefreshDisplayState {
   errorSummary: string | null;
 }
 
-function formatClock(dateOrIso: Date | string | null, locale?: string): string | null {
+function formatClock(
+  dateOrIso: Date | string | null,
+  locale?: string,
+): string | null {
   if (!dateOrIso) return null;
   const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
   if (Number.isNaN(d.getTime())) return null;
@@ -70,7 +74,14 @@ function buildTooltip(
   errorSummary: string | null,
   isSyncing: boolean,
 ): string {
-  const { autoRefreshEnabled, intervalMs, syncStatus, lastUpdatedAt, lastFetchError, locale } = input;
+  const {
+    autoRefreshEnabled,
+    intervalMs,
+    syncStatus,
+    lastUpdatedAt,
+    lastFetchError,
+    locale,
+  } = input;
   const lines: string[] = [];
   const intervalSec = Math.max(1, Math.round(intervalMs / 1000));
 
@@ -119,11 +130,15 @@ function buildTooltip(
     }
 
     if (syncStatus.lastMergedCount > 0) {
-      lines.push(`Last sync moved ${syncStatus.lastMergedCount} merged PR(s) to Done`);
+      lines.push(
+        `Last sync moved ${syncStatus.lastMergedCount} merged PR(s) to Done`,
+      );
     }
 
     if ((syncStatus.lastClosedCount ?? 0) > 0) {
-      lines.push(`Last sync moved ${syncStatus.lastClosedCount} closed PR(s) to Triage`);
+      lines.push(
+        `Last sync moved ${syncStatus.lastClosedCount} closed PR(s) to Triage`,
+      );
     }
   }
 
@@ -136,7 +151,9 @@ function buildTooltip(
   return lines.join('\n');
 }
 
-export function computeRefreshDisplayState(input: RefreshDisplayInput): RefreshDisplayState {
+export function computeRefreshDisplayState(
+  input: RefreshDisplayInput,
+): RefreshDisplayState {
   const {
     connected,
     autoRefreshEnabled,

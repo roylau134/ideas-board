@@ -29,7 +29,10 @@ export function humanizeIdentifier(raw: string): string {
 }
 
 function humanizeStatus(status: string): string {
-  const normalized = status.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const normalized = status
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
   switch (normalized) {
     case 'in_progress':
     case 'running':
@@ -69,25 +72,36 @@ function pickFirstString(obj: Record<string, unknown>, keys: string[]): string {
 }
 
 function summarizeStepsArray(steps: unknown[]): string | null {
-  const items = steps.filter(
-    (item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'),
+  const items = steps.filter((item): item is Record<string, unknown> =>
+    Boolean(item && typeof item === 'object'),
   );
   if (items.length === 0) return null;
 
   const doneCount = items.filter((item) => {
-    const status = typeof item.status === 'string' ? item.status.toLowerCase() : '';
+    const status =
+      typeof item.status === 'string' ? item.status.toLowerCase() : '';
     return status === 'done' || status === 'completed' || status === 'complete';
   }).length;
 
   const active = items.find((item) => {
-    const status = typeof item.status === 'string' ? item.status.toLowerCase() : '';
-    return status === 'in_progress' || status === 'running' || status === 'active';
+    const status =
+      typeof item.status === 'string' ? item.status.toLowerCase() : '';
+    return (
+      status === 'in_progress' || status === 'running' || status === 'active'
+    );
   });
 
   if (active) {
-    const title = pickFirstString(active, ['title', 'name', 'label', 'description', 'step']);
+    const title = pickFirstString(active, [
+      'title',
+      'name',
+      'label',
+      'description',
+      'step',
+    ]);
     if (title) {
-      const progressSuffix = items.length > 1 ? ` (${doneCount}/${items.length} done)` : '';
+      const progressSuffix =
+        items.length > 1 ? ` (${doneCount}/${items.length} done)` : '';
       return `Working on: ${truncateSingleLine(title, 80)}${progressSuffix}`;
     }
   }
@@ -98,7 +112,13 @@ function summarizeStepsArray(steps: unknown[]): string | null {
       : `Completed all ${items.length} steps`;
   }
 
-  const firstTitle = pickFirstString(items[0], ['title', 'name', 'label', 'description', 'step']);
+  const firstTitle = pickFirstString(items[0], [
+    'title',
+    'name',
+    'label',
+    'description',
+    'step',
+  ]);
   if (firstTitle && items.length === 1) {
     return `Step: ${truncateSingleLine(firstTitle, 80)}`;
   }
@@ -108,9 +128,18 @@ function summarizeStepsArray(steps: unknown[]): string | null {
     : `Updated plan (${items.length} steps)`;
 }
 
-export function isNoisyProtocolEvent(eventType: string | undefined, obj: Record<string, unknown>): boolean {
+export function isNoisyProtocolEvent(
+  eventType: string | undefined,
+  obj: Record<string, unknown>,
+): boolean {
   if (!eventType || !NOISY_PROTOCOL_EVENTS.has(eventType)) return false;
-  const msg = pickFirstString(obj, ['message', 'text', 'title', 'summary', 'description']);
+  const msg = pickFirstString(obj, [
+    'message',
+    'text',
+    'title',
+    'summary',
+    'description',
+  ]);
   return !msg;
 }
 
@@ -133,12 +162,22 @@ export function parseStepUpdateEvent(
 
   if (!summary && obj.step && typeof obj.step === 'object') {
     const stepObj = obj.step as Record<string, unknown>;
-    const title = pickFirstString(stepObj, ['title', 'name', 'label', 'description', 'message', 'text']);
-    const status = typeof stepObj.status === 'string' && stepObj.status.trim()
-      ? humanizeStatus(stepObj.status)
-      : '';
+    const title = pickFirstString(stepObj, [
+      'title',
+      'name',
+      'label',
+      'description',
+      'message',
+      'text',
+    ]);
+    const status =
+      typeof stepObj.status === 'string' && stepObj.status.trim()
+        ? humanizeStatus(stepObj.status)
+        : '';
     if (title) {
-      summary = status ? `${truncateSingleLine(title, 80)} (${status})` : truncateSingleLine(title, 90);
+      summary = status
+        ? `${truncateSingleLine(title, 80)} (${status})`
+        : truncateSingleLine(title, 90);
     }
   }
 
@@ -147,10 +186,18 @@ export function parseStepUpdateEvent(
   }
 
   if (!summary) {
-    const directText = pickFirstString(obj, ['title', 'summary', 'description', 'detail', 'message', 'text']);
-    const status = typeof obj.status === 'string' && obj.status.trim()
-      ? humanizeStatus(obj.status)
-      : '';
+    const directText = pickFirstString(obj, [
+      'title',
+      'summary',
+      'description',
+      'detail',
+      'message',
+      'text',
+    ]);
+    const status =
+      typeof obj.status === 'string' && obj.status.trim()
+        ? humanizeStatus(obj.status)
+        : '';
     if (directText) {
       summary = status
         ? `${truncateSingleLine(directText, 80)} (${status})`
@@ -176,7 +223,15 @@ export function parseFallbackJsonEvent(
   obj: Record<string, unknown>,
   ts: string,
 ): ParsedProgressEvent | null {
-  const msg = pickFirstString(obj, ['message', 'text', 'title', 'summary', 'description', 'detail', 'status']);
+  const msg = pickFirstString(obj, [
+    'message',
+    'text',
+    'title',
+    'summary',
+    'description',
+    'detail',
+    'status',
+  ]);
   const readableEvent = eventLabel ? humanizeIdentifier(eventLabel) : '';
 
   if (!readableEvent && !msg) return null;

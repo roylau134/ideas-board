@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -13,14 +12,22 @@ import {
   TextField,
 } from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
-import { DEFAULT_CARD_KEY_PREFIX, normalizeCardKeyPrefix } from '../../shared/card-key/card-key';
+import { useEffect, useState } from 'react';
+
+import {
+  DEFAULT_CARD_KEY_PREFIX,
+  normalizeCardKeyPrefix,
+} from '../../shared/card-key/card-key';
 import {
   extractCliBinaryName,
   isCliArgEnabled,
   toggleCliArg,
   type CliArgOption,
 } from '../../shared/cli-args/cli-args';
-import { getNormalizedRepos, normalizeRepoConfig } from '../../shared/repos/repos';
+import {
+  getNormalizedRepos,
+  normalizeRepoConfig,
+} from '../../shared/repos/repos';
 import {
   normalizeMaxConcurrentCards,
   type RepoConfig,
@@ -28,9 +35,13 @@ import {
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
 import { useBoard } from '../context/BoardContext/BoardContext';
-import { useModals } from '../context/ModalContext/ModalContext';
 import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
-import { buildModelSelectOptions, formatModelScanStatus } from '../model-state/model-state';
+import { useModals } from '../context/ModalContext/ModalContext';
+import {
+  buildModelSelectOptions,
+  formatModelScanStatus,
+} from '../model-state/model-state';
+
 import { RepoListEditor } from './RepoListEditor';
 
 export function SettingsModal() {
@@ -54,22 +65,24 @@ export function SettingsModal() {
   const [loadingCliArgs, setLoadingCliArgs] = useState(false);
 
   const modelOptions = buildModelSelectOptions(localModels, form.agentModel);
-  const scanStatus = formatModelScanStatus(localModels, scanningModels, modelActionError);
+  const scanStatus = formatModelScanStatus(
+    localModels,
+    scanningModels,
+    modelActionError,
+  );
   const cliBinaryName = extractCliBinaryName(form.agentCommand);
-  const cliRawBinary = form.agentCommand.trim().split(/\s+/).filter(Boolean)[0] ?? '';
+  const cliRawBinary =
+    form.agentCommand.trim().split(/\s+/).filter(Boolean)[0] ?? '';
 
   useEffect(() => {
-    if (!cliRawBinary) {
-      setCliArgOptions([]);
-      setLoadingCliArgs(false);
-      return;
-    }
+    if (!cliRawBinary) return;
 
     const controller = new AbortController();
     let cancelled = false;
-    setLoadingCliArgs(true);
 
     const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      setLoadingCliArgs(true);
       void fetchCliArgsApi(cliRawBinary, { signal: controller.signal })
         .then((res) => {
           if (cancelled) return;
@@ -109,8 +122,12 @@ export function SettingsModal() {
     }
   }
 
-  function handleReposChange(nextRepos: RepoEntry[], nextDefaultRepoId: string) {
-    const defaultRepo = nextRepos.find((r) => r.id === nextDefaultRepoId) ?? nextRepos[0];
+  function handleReposChange(
+    nextRepos: RepoEntry[],
+    nextDefaultRepoId: string,
+  ) {
+    const defaultRepo =
+      nextRepos.find((r) => r.id === nextDefaultRepoId) ?? nextRepos[0];
     setForm({
       ...form,
       repos: nextRepos,
@@ -143,7 +160,12 @@ export function SettingsModal() {
       >
         <div className="modal-header">
           <Heading level="4">Repository &amp; Agent Settings</Heading>
-          <button type="button" className="btn" onClick={onClose} aria-label="Close settings modal">
+          <button
+            type="button"
+            className="btn"
+            onClick={onClose}
+            aria-label="Close settings modal"
+          >
             <X size={15} />
           </button>
         </div>
@@ -161,14 +183,18 @@ export function SettingsModal() {
               characterLimit={10}
               description={`New cards will be numbered like ${normalizeCardKeyPrefix(form.cardKeyPrefix)}-1`}
               value={form.cardKeyPrefix ?? ''}
-              onChange={(e) => setForm({ ...form, cardKeyPrefix: e.currentTarget.value })}
+              onChange={(e) =>
+                setForm({ ...form, cardKeyPrefix: e.currentTarget.value })
+              }
             />
             <Stack space="xsmall">
               <TextField
                 id="settings-agent-command"
                 label="Local Agent CLI Command"
                 value={form.agentCommand}
-                onChange={(e) => setForm({ ...form, agentCommand: e.currentTarget.value })}
+                onChange={(e) =>
+                  setForm({ ...form, agentCommand: e.currentTarget.value })
+                }
               />
               {(loadingCliArgs || cliArgOptions.length > 0) && (
                 <div
@@ -188,14 +214,20 @@ export function SettingsModal() {
                       disabled={loadingCliArgs}
                       title={`Refresh ${cliBinaryName} --help arguments`}
                     >
-                      <RefreshCw size={12} className={loadingCliArgs ? 'spin' : ''} />
+                      <RefreshCw
+                        size={12}
+                        className={loadingCliArgs ? 'spin' : ''}
+                      />
                       {loadingCliArgs ? 'Fetching...' : 'Refresh'}
                     </button>
                   </div>
                   {cliArgOptions.length > 0 && (
                     <div className="cli-args-list">
                       {cliArgOptions.map((option) => {
-                        const checked = isCliArgEnabled(form.agentCommand, option);
+                        const checked = isCliArgEnabled(
+                          form.agentCommand,
+                          option,
+                        );
                         return (
                           <label key={option.flag} className="cli-arg-item">
                             <input
@@ -213,8 +245,12 @@ export function SettingsModal() {
                               }
                             />
                             <span className="cli-arg-text">
-                              <code className="cli-arg-flag">{option.label}</code>
-                              <span className="cli-arg-desc">{option.description}</span>
+                              <code className="cli-arg-flag">
+                                {option.label}
+                              </code>
+                              <span className="cli-arg-desc">
+                                {option.description}
+                              </span>
                             </span>
                           </label>
                         );
@@ -232,7 +268,9 @@ export function SettingsModal() {
                     label="Available LLM Model (Local Machine)"
                     aria-label="Settings LLM model"
                     value={form.agentModel ?? ''}
-                    onChange={(e) => setForm({ ...form, agentModel: e.currentTarget.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, agentModel: e.currentTarget.value })
+                    }
                   >
                     {[
                       <option key="__default" value="">
@@ -254,7 +292,10 @@ export function SettingsModal() {
                     loading={scanningModels}
                   >
                     <span className="braid-btn-inner">
-                      <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
+                      <RefreshCw
+                        size={14}
+                        className={scanningModels ? 'spin' : ''}
+                      />
                       {scanningModels ? 'Scanning...' : 'Scan Models'}
                     </span>
                   </Button>
@@ -275,7 +316,10 @@ export function SettingsModal() {
               type="number"
               value={String(form.autoPickDelaySec)}
               onChange={(e) =>
-                setForm({ ...form, autoPickDelaySec: Number(e.currentTarget.value) || 5 })
+                setForm({
+                  ...form,
+                  autoPickDelaySec: Number(e.currentTarget.value) || 5,
+                })
               }
             />
             <TextField
@@ -289,14 +333,19 @@ export function SettingsModal() {
               id="settings-pause-pickup"
               label="Pause automatic LLM pickup (keep TODO cards waiting until resumed)"
               checked={Boolean(form.autoPickupPaused)}
-              onChange={(e) => setForm({ ...form, autoPickupPaused: e.currentTarget.checked })}
+              onChange={(e) =>
+                setForm({ ...form, autoPickupPaused: e.currentTarget.checked })
+              }
             />
             <Checkbox
               id="settings-require-plan-approval"
               label="Require plan approval before implementation (LLM drafts a plan in Plan Review before making code changes)"
               checked={Boolean(form.requirePlanApproval)}
               onChange={(e) =>
-                setForm({ ...form, requirePlanApproval: e.currentTarget.checked })
+                setForm({
+                  ...form,
+                  requirePlanApproval: e.currentTarget.checked,
+                })
               }
             />
           </Stack>
@@ -304,7 +353,12 @@ export function SettingsModal() {
         <div className="modal-footer">
           <Box width="full">
             <Inline space="small" align="right">
-              <Button type="button" size="small" variant="soft" onClick={onClose}>
+              <Button
+                type="button"
+                size="small"
+                variant="soft"
+                onClick={onClose}
+              >
                 Cancel
               </Button>
               <Button type="submit" size="small" variant="solid">

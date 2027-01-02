@@ -23,7 +23,9 @@ export function getPendingCommentContinueAction(
   if (card.column === 'cancelled') return null;
   if (card.agentStatus === 'running') return null;
 
-  const idx = card.comments.findIndex((c) => c.id === recentUserComment.comment.id);
+  const idx = card.comments.findIndex(
+    (c) => c.id === recentUserComment.comment.id,
+  );
   if (idx !== -1) {
     const hasSubsequentAgentComment = card.comments
       .slice(idx + 1)

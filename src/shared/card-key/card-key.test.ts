@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import {
   buildCardShareUrl,
   DEFAULT_CARD_KEY_PREFIX,
@@ -51,15 +52,27 @@ describe('card-key helpers', () => {
   });
 
   it('parses card reference from query string or /card(s)/:key path', () => {
-    assert.equal(parseCardRefFromLocation({ pathname: '/', search: '?card=IDEA-7' }), 'IDEA-7');
-    assert.equal(parseCardRefFromLocation({ pathname: '/card/IDEA-7', search: '' }), 'IDEA-7');
-    assert.equal(parseCardRefFromLocation({ pathname: '/cards/PROJ-12/', search: '' }), 'PROJ-12');
+    assert.equal(
+      parseCardRefFromLocation({ pathname: '/', search: '?card=IDEA-7' }),
+      'IDEA-7',
+    );
+    assert.equal(
+      parseCardRefFromLocation({ pathname: '/card/IDEA-7', search: '' }),
+      'IDEA-7',
+    );
+    assert.equal(
+      parseCardRefFromLocation({ pathname: '/cards/PROJ-12/', search: '' }),
+      'PROJ-12',
+    );
     assert.equal(parseCardRefFromLocation({ pathname: '/', search: '' }), null);
   });
 
   it('builds shareable deep-link URLs', () => {
     assert.equal(
-      buildCardShareUrl({ id: 'card_1', key: 'IDEA-3' }, 'http://localhost:3000'),
+      buildCardShareUrl(
+        { id: 'card_1', key: 'IDEA-3' },
+        'http://localhost:3000',
+      ),
       'http://localhost:3000/?card=IDEA-3',
     );
     assert.equal(

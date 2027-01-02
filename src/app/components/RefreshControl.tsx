@@ -1,4 +1,5 @@
 import { AlertTriangle, Pause, Play, RefreshCw } from 'lucide-react';
+
 import type { RefreshDisplayState } from '../refresh-state/refresh-state.js';
 
 export interface RefreshControlProps {
@@ -16,7 +17,9 @@ export function RefreshControl({
   onRefreshNow,
   onToggleAutoRefresh,
 }: RefreshControlProps) {
-  const toggleLabel = autoRefreshEnabled ? 'Pause auto-refresh' : 'Resume auto-refresh';
+  const toggleLabel = autoRefreshEnabled
+    ? 'Pause auto-refresh'
+    : 'Resume auto-refresh';
 
   return (
     <div
@@ -46,7 +49,9 @@ export function RefreshControl({
             </>
           )}
           <span className="refresh-label">{display.label}</span>
-          {display.detail && <span className="refresh-detail">{display.detail}</span>}
+          {display.detail && (
+            <span className="refresh-detail">{display.detail}</span>
+          )}
         </button>
         <button
           type="button"

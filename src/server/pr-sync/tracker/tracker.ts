@@ -1,4 +1,7 @@
-import { AUTO_REFRESH_INTERVAL_MS, type SyncStatus } from '../../../shared/types.js';
+import {
+  AUTO_REFRESH_INTERVAL_MS,
+  type SyncStatus,
+} from '../../../shared/types.js';
 import { store as defaultStore } from '../../store.js';
 import { runSyncMergedPrs } from '../engine.js';
 import { countPrTracking } from '../parsers/parsers.js';
@@ -11,7 +14,11 @@ export class SyncStateTracker {
   private activeRuns = 0;
   private now: () => number;
 
-  constructor(options?: { enabled?: boolean; intervalMs?: number; now?: () => number }) {
+  constructor(options?: {
+    enabled?: boolean;
+    intervalMs?: number;
+    now?: () => number;
+  }) {
     const enabled = options?.enabled ?? false;
     const intervalMs = options?.intervalMs ?? AUTO_REFRESH_INTERVAL_MS;
     this.now = options?.now ?? (() => Date.now());
@@ -49,12 +56,18 @@ export class SyncStateTracker {
   }
 
   configure(
-    config: { enabled: boolean; intervalMs: number; nextSyncAt?: string | null },
+    config: {
+      enabled: boolean;
+      intervalMs: number;
+      nextSyncAt?: string | null;
+    },
     targetStore?: typeof defaultStore,
   ): SyncStatus {
     this.status.enabled = config.enabled;
     this.status.intervalMs = config.enabled ? config.intervalMs : 0;
-    this.status.nextSyncAt = config.enabled ? (config.nextSyncAt ?? null) : null;
+    this.status.nextSyncAt = config.enabled
+      ? (config.nextSyncAt ?? null)
+      : null;
     if (!this.status.inFlight) {
       if (!config.enabled && this.status.lastCompletedAt === null) {
         this.status.status = 'disabled';
@@ -67,10 +80,14 @@ export class SyncStateTracker {
   }
 
   getStatus(targetStore?: typeof defaultStore): SyncStatus {
-    const counts = targetStore ? countPrTracking(targetStore.getState().cards) : null;
+    const counts = targetStore
+      ? countPrTracking(targetStore.getState().cards)
+      : null;
     return {
       ...this.status,
-      trackedPrCards: counts ? counts.trackedPrCards : this.status.trackedPrCards,
+      trackedPrCards: counts
+        ? counts.trackedPrCards
+        : this.status.trackedPrCards,
       untrackedPrReviewCards: counts
         ? counts.untrackedPrReviewCards
         : this.status.untrackedPrReviewCards,
@@ -96,7 +113,10 @@ export class SyncStateTracker {
 
     const run = (async (): Promise<SyncResult> => {
       try {
-        const result = await runSyncMergedPrs({ ...options, now: options?.now ?? this.now });
+        const result = await runSyncMergedPrs({
+          ...options,
+          now: options?.now ?? this.now,
+        });
         const completedMs = this.now();
         this.activeRuns = Math.max(0, this.activeRuns - 1);
         this.status.inFlight = this.activeRuns > 0;
@@ -117,7 +137,9 @@ export class SyncStateTracker {
             ? 'error'
             : 'ok';
         this.status.nextSyncAt =
-          !this.status.inFlight && this.status.enabled && this.status.intervalMs > 0
+          !this.status.inFlight &&
+          this.status.enabled &&
+          this.status.intervalMs > 0
             ? new Date(completedMs + this.status.intervalMs).toISOString()
             : null;
         this.emit(targetStore);
@@ -151,7 +173,9 @@ export class SyncStateTracker {
         this.status.errors = fallback.errors;
         this.status.status = this.status.inFlight ? 'syncing' : 'error';
         this.status.nextSyncAt =
-          !this.status.inFlight && this.status.enabled && this.status.intervalMs > 0
+          !this.status.inFlight &&
+          this.status.enabled &&
+          this.status.intervalMs > 0
             ? new Date(completedMs + this.status.intervalMs).toISOString()
             : null;
         this.emit(targetStore);
@@ -179,13 +203,18 @@ export interface SyncSchedulerOptions {
   initialDelayMs?: number;
 }
 
-export function createSyncScheduler(options: SyncSchedulerOptions): { stop: () => void } {
+export function createSyncScheduler(options: SyncSchedulerOptions): {
+  stop: () => void;
+} {
   const tracker = options.tracker ?? syncTracker;
   const targetStore = options.syncOptions?.store ?? defaultStore;
   const { intervalMs } = options;
 
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
-    tracker.configure({ enabled: false, intervalMs: 0, nextSyncAt: null }, targetStore);
+    tracker.configure(
+      { enabled: false, intervalMs: 0, nextSyncAt: null },
+      targetStore,
+    );
     return { stop: () => {} };
   }
 
@@ -217,7 +246,10 @@ export function createSyncScheduler(options: SyncSchedulerOptions): { stop: () =
       stopped = true;
       clearTimeout(initialTimer);
       clearInterval(recurringTimer);
-      tracker.configure({ enabled: false, intervalMs: 0, nextSyncAt: null }, targetStore);
+      tracker.configure(
+        { enabled: false, intervalMs: 0, nextSyncAt: null },
+        targetStore,
+      );
     },
   };
 }

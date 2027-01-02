@@ -54,7 +54,9 @@ export function countPickupCards(
   };
 }
 
-export function computePickupDisplayState(input: PickupDisplayInput): PickupDisplayState {
+export function computePickupDisplayState(
+  input: PickupDisplayInput,
+): PickupDisplayState {
   const paused = Boolean(input.autoPickupPaused);
   const counts = countPickupCards(input.cards);
 
@@ -90,7 +92,8 @@ export function computePickupDisplayState(input: PickupDisplayInput): PickupDisp
         ? `Resume automatic LLM pickup (${counts.totalWaitingCount} waiting card${counts.totalWaitingCount === 1 ? '' : 's'})`
         : 'Resume automatic LLM pickup for TODO cards',
     todoColumnLabel: 'Paused · Resume',
-    todoColumnTitle: 'LLM auto-pickup is paused — click to resume picking up TODO cards',
+    todoColumnTitle:
+      'LLM auto-pickup is paused — click to resume picking up TODO cards',
     bannerText: `Cards in TODO won't be picked up automatically (${waitingDetail}; ${runningDetail}).`,
   };
 }

@@ -3,9 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
+
 import type { ColumnId } from '../../../shared/types.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-agent-recovery-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-agent-recovery-test-'),
+);
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('../../store.js');
@@ -25,12 +28,20 @@ const {
 const createdCardIds: string[] = [];
 
 function createTestCard(column?: ColumnId) {
-  const card = store.createCard({ title: 'Recovery test card', description: 'desc', column });
+  const card = store.createCard({
+    title: 'Recovery test card',
+    description: 'desc',
+    column,
+  });
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
 }
 
-async function waitFor(predicate: () => boolean, timeoutMs = 5000, label = 'condition'): Promise<void> {
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 5000,
+  label = 'condition',
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
@@ -121,7 +132,9 @@ describe('server hot reload agent recovery', () => {
     await waitFor(
       () =>
         isAgentRunning(card.id) &&
-        (store.getCard(card.id)?.agentProgress?.currentActivity.includes('src/server/server.ts') ??
+        (store
+          .getCard(card.id)
+          ?.agentProgress?.currentActivity.includes('src/server/server.ts') ??
           false),
       4000,
       'pre-reload step to appear',
@@ -168,10 +181,16 @@ describe('server hot reload agent recovery', () => {
     const finalCard = store.getCard(card.id)!;
     assert.equal(finalCard.column, 'pr_review');
     assert.equal(finalCard.agentStatus, 'idle');
-    assert.equal(finalCard.prUrl, 'https://github.com/acme/ideas-board/pull/321');
+    assert.equal(
+      finalCard.prUrl,
+      'https://github.com/acme/ideas-board/pull/321',
+    );
     assert.equal(finalCard.agentProgress?.phase, 'completed');
     assert.ok(finalCard.agentProgress?.reattachedAt);
-    assert.match(finalCard.comments[0]?.text ?? '', /read_file: src\/server\/server\.ts/);
+    assert.match(
+      finalCard.comments[0]?.text ?? '',
+      /read_file: src\/server\/server\.ts/,
+    );
     assert.match(finalCard.comments[0]?.text ?? '', /run_command: npm test/);
     assert.match(
       finalCard.comments.at(-1)?.text ?? '',
@@ -183,7 +202,10 @@ describe('server hot reload agent recovery', () => {
 
   it('finalizes an agent that finished while the server was restarting', async () => {
     const gateFile = path.join(tempDir, `gate-mid-restart-${Date.now()}.txt`);
-    const agentScript = path.join(tempDir, `mid-restart-agent-${Date.now()}.mjs`);
+    const agentScript = path.join(
+      tempDir,
+      `mid-restart-agent-${Date.now()}.mjs`,
+    );
     fs.writeFileSync(
       agentScript,
       [
@@ -206,7 +228,10 @@ describe('server hot reload agent recovery', () => {
     const initialRun = runAgentForCard(card.id, { heartbeatIntervalMs: 0 });
 
     await waitFor(
-      () => store.getCard(card.id)?.comments.some((c) => c.text.includes('BEFORE_RELOAD')) ?? false,
+      () =>
+        store
+          .getCard(card.id)
+          ?.comments.some((c) => c.text.includes('BEFORE_RELOAD')) ?? false,
       4000,
       'agent output before reload',
     );
@@ -218,7 +243,11 @@ describe('server hot reload agent recovery', () => {
     await initialRun;
 
     fs.writeFileSync(gateFile, 'finish', 'utf8');
-    await waitFor(() => fs.existsSync(exitFile), 4000, 'detached agent to write exit.json');
+    await waitFor(
+      () => fs.existsSync(exitFile),
+      4000,
+      'detached agent to write exit.json',
+    );
 
     const recovery = recoverAgentsOnStartup({ heartbeatIntervalMs: 0 });
     assert.deepEqual(recovery.reattached, []);
@@ -228,7 +257,10 @@ describe('server hot reload agent recovery', () => {
     const finalCard = store.getCard(card.id)!;
     assert.equal(finalCard.column, 'pr_review');
     assert.equal(finalCard.agentStatus, 'idle');
-    assert.equal(finalCard.prUrl, 'https://github.com/acme/ideas-board/pull/654');
+    assert.equal(
+      finalCard.prUrl,
+      'https://github.com/acme/ideas-board/pull/654',
+    );
     assert.equal(finalCard.agentProgress?.phase, 'completed');
     assert.match(finalCard.comments[0]?.text ?? '', /FINISHED_DURING_RELOAD/);
     assert.equal(fs.existsSync(path.join(getRunsDir(), runId)), false);
@@ -236,7 +268,8 @@ describe('server hot reload agent recovery', () => {
 
   it('kills a reattached running agent cleanly after hot reload', async () => {
     store.updateConfig({
-      agentCommand: "node -e console.log('REATTACH_KILL_READY');setInterval(()=>{},1000)",
+      agentCommand:
+        "node -e console.log('REATTACH_KILL_READY');setInterval(()=>{},1000)",
     });
 
     const card = createTestCard('todo');
@@ -244,7 +277,9 @@ describe('server hot reload agent recovery', () => {
 
     await waitFor(
       () =>
-        store.getCard(card.id)?.comments.some((c) => c.text.includes('REATTACH_KILL_READY')) ??
+        store
+          .getCard(card.id)
+          ?.comments.some((c) => c.text.includes('REATTACH_KILL_READY')) ??
         false,
       4000,
       'agent ready before reload',
@@ -259,7 +294,10 @@ describe('server hot reload agent recovery', () => {
 
     const activePromise = waitForActiveRun(card.id);
     assert.ok(activePromise);
-    assert.equal(stopAgentForCard(card.id, { reason: 'Stopped after reload.' }), true);
+    assert.equal(
+      stopAgentForCard(card.id, { reason: 'Stopped after reload.' }),
+      true,
+    );
     await activePromise;
 
     assert.equal(isAgentRunning(card.id), false);

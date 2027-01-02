@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-multi-repo-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-multi-repo-'),
+);
 const repoAlphaDir = path.join(tempDir, 'repo-alpha');
 const repoBetaDir = path.join(tempDir, 'repo-beta');
 fs.mkdirSync(repoAlphaDir, { recursive: true });
@@ -153,7 +155,10 @@ describe('Multi-repo server integration', () => {
       }),
     });
     assert.equal(createBetaRes.status, 201);
-    const betaCard = (await createBetaRes.json()) as { id: string; repoId?: string };
+    const betaCard = (await createBetaRes.json()) as {
+      id: string;
+      repoId?: string;
+    };
     assert.equal(betaCard.repoId, 'beta');
 
     // Create card without repoId -> defaults to defaultRepoId ('alpha').
@@ -167,21 +172,34 @@ describe('Multi-repo server integration', () => {
       }),
     });
     assert.equal(createAlphaRes.status, 201);
-    const alphaCard = (await createAlphaRes.json()) as { id: string; repoId?: string };
+    const alphaCard = (await createAlphaRes.json()) as {
+      id: string;
+      repoId?: string;
+    };
     assert.equal(alphaCard.repoId, 'alpha');
 
     // Run both cards and verify each executes in its own repo cwd with its own repo prompt.
     await runAgentForCard(alphaCard.id);
     await runAgentForCard(betaCard.id);
 
-    const alphaLogs = (store.getCard(alphaCard.id)?.comments ?? []).map((c) => c.text).join('\n');
-    const betaLogs = (store.getCard(betaCard.id)?.comments ?? []).map((c) => c.text).join('\n');
+    const alphaLogs = (store.getCard(alphaCard.id)?.comments ?? [])
+      .map((c) => c.text)
+      .join('\n');
+    const betaLogs = (store.getCard(betaCard.id)?.comments ?? [])
+      .map((c) => c.text)
+      .join('\n');
 
-    assert.ok(alphaLogs.includes(`CWD=${fs.realpathSync(repoAlphaDir)}`), `alpha logs: ${alphaLogs}`);
+    assert.ok(
+      alphaLogs.includes(`CWD=${fs.realpathSync(repoAlphaDir)}`),
+      `alpha logs: ${alphaLogs}`,
+    );
     assert.ok(alphaLogs.includes('HAS_ALPHA=true'), `alpha logs: ${alphaLogs}`);
     assert.ok(alphaLogs.includes('HAS_BETA=false'), `alpha logs: ${alphaLogs}`);
 
-    assert.ok(betaLogs.includes(`CWD=${fs.realpathSync(repoBetaDir)}`), `beta logs: ${betaLogs}`);
+    assert.ok(
+      betaLogs.includes(`CWD=${fs.realpathSync(repoBetaDir)}`),
+      `beta logs: ${betaLogs}`,
+    );
     assert.ok(betaLogs.includes('HAS_BETA=true'), `beta logs: ${betaLogs}`);
     assert.ok(betaLogs.includes('HAS_ALPHA=false'), `beta logs: ${betaLogs}`);
 
@@ -202,14 +220,20 @@ describe('Multi-repo server integration', () => {
       column: 'pr_review',
       repoId: 'alpha',
     });
-    store.addComment(cardAlpha.id, 'agent', 'Pushed branch `feat/alpha-only` for review.');
+    store.addComment(
+      cardAlpha.id,
+      'agent',
+      'Pushed branch `feat/alpha-only` for review.',
+    );
 
     const cardBeta = store.createCard({
       title: 'Beta PR card',
       column: 'pr_review',
       repoId: 'beta',
     });
-    store.updateCard(cardBeta.id, { prUrl: 'https://github.com/org/repo-beta/pull/42' });
+    store.updateCard(cardBeta.id, {
+      prUrl: 'https://github.com/org/repo-beta/pull/42',
+    });
 
     const localFallbackPaths: string[] = [];
 

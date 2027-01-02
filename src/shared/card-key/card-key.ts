@@ -32,7 +32,9 @@ export function formatCardKey(prefix: string, num: number): string {
  * Extract the trailing positive integer from a card key (e.g. "IDEA-42" -> 42).
  * Returns null if the string is not a valid "<PREFIX>-<NUMBER>" key.
  */
-export function parseCardKeyNumber(key: string | undefined | null): number | null {
+export function parseCardKeyNumber(
+  key: string | undefined | null,
+): number | null {
   if (typeof key !== 'string') return null;
   const match = key.trim().match(/^[A-Za-z][A-Za-z0-9]{0,9}-(\d+)$/);
   if (!match) return null;
@@ -51,7 +53,9 @@ export function findCardByRef<T extends Pick<Card, 'id' | 'key'>>(
   const trimmed = ref.trim();
   if (!trimmed) return undefined;
   const upper = trimmed.toUpperCase();
-  return cards.find((c) => c.id === trimmed || (c.key && c.key.toUpperCase() === upper));
+  return cards.find(
+    (c) => c.id === trimmed || (c.key && c.key.toUpperCase() === upper),
+  );
 }
 
 /**

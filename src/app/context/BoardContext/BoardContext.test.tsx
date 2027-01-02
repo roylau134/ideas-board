@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BoardProvider, useBoard, type BoardContextValue } from './BoardContext';
+
+import {
+  BoardProvider,
+  useBoard,
+  type BoardContextValue,
+} from './BoardContext';
 
 describe('BoardContext', () => {
   it('throws when useBoard is called outside BoardProvider', () => {

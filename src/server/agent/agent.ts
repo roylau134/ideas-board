@@ -22,5 +22,12 @@ export {
   scheduleCardIfEligible,
   setAutoPickupPaused,
 } from './scheduler/scheduler.js';
-export { drainQueue, runAgentForCard, stopAgentForCard } from './executor/executor.js';
-export { reconcileStaleAgentState, recoverAgentsOnStartup } from './recovery/recovery.js';
+export {
+  drainQueue,
+  runAgentForCard,
+  stopAgentForCard,
+} from './executor/executor.js';
+export {
+  reconcileStaleAgentState,
+  recoverAgentsOnStartup,
+} from './recovery/recovery.js';

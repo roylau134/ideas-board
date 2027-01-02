@@ -10,8 +10,12 @@ import {
   RefreshCw,
   Square,
 } from 'lucide-react';
+
 import { getAgentProgressSummary } from '../../shared/progress/progress';
 import type { Card } from '../../shared/types';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useCardDrag } from '../context/CardDragContext/CardDragContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import {
   extractPrNumber,
   getPrStatusBadge,
@@ -24,9 +28,7 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict/resolve-conflict';
-import { useBoard } from '../context/BoardContext/BoardContext';
-import { useCardDrag } from '../context/CardDragContext/CardDragContext';
-import { useModals } from '../context/ModalContext/ModalContext';
+
 import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
@@ -93,10 +95,14 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
         <div className={`card-progress card-progress-${runningSummary.health}`}>
           <div className="card-progress-row">
             <span className="card-progress-status">
-              <span className={`progress-dot progress-dot-${runningSummary.health}`} />
+              <span
+                className={`progress-dot progress-dot-${runningSummary.health}`}
+              />
               <span>{runningSummary.phaseLabel}</span>
               {card.agentProgress.mode !== 'implement' && (
-                <span className={`card-mode-tag card-mode-${card.agentProgress.mode}`}>
+                <span
+                  className={`card-mode-tag card-mode-${card.agentProgress.mode}`}
+                >
                   {getAgentTaskModeLabel(card.agentProgress.mode)}
                 </span>
               )}
@@ -106,15 +112,22 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
               {runningSummary.elapsedLabel}
             </span>
           </div>
-          <div className="card-progress-activity" title={card.agentProgress.currentActivity}>
+          <div
+            className="card-progress-activity"
+            title={card.agentProgress.currentActivity}
+          >
             {card.agentProgress.currentActivity}
           </div>
-          <div className="card-progress-sub">{runningSummary.activityStatusText}</div>
+          <div className="card-progress-sub">
+            {runningSummary.activityStatusText}
+          </div>
         </div>
       )}
       <div className="card-meta">
         <span className="card-meta-left">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          >
             <MessageSquare size={12} /> {card.comments.length}
           </span>
           {prNumber !== null && card.prUrl && (

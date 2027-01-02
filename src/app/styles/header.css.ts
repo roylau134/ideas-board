@@ -1,4 +1,5 @@
 import { globalStyle, keyframes } from '@vanilla-extract/css';
+
 import { borders, surfaces, text, tones } from './tokens/tokens';
 
 const refreshPulseDot = keyframes({
@@ -175,9 +176,12 @@ globalStyle('.refresh-syncing .refresh-progress-fill', {
   background: surfaces.formAccent,
 });
 
-globalStyle('.refresh-error .refresh-progress-fill, .refresh-offline .refresh-progress-fill', {
-  background: surfaces.critical,
-});
+globalStyle(
+  '.refresh-error .refresh-progress-fill, .refresh-offline .refresh-progress-fill',
+  {
+    background: surfaces.critical,
+  },
+);
 
 globalStyle('.refresh-paused .refresh-progress-fill', {
   background: surfaces.caution,

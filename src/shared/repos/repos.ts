@@ -6,14 +6,20 @@ export function createRepoId(): string {
   return `repo_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function deriveRepoName(repoPath: string | undefined, fallback = 'Default Repo'): string {
+export function deriveRepoName(
+  repoPath: string | undefined,
+  fallback = 'Default Repo',
+): string {
   const trimmed = (repoPath ?? '').trim().replace(/[\\/]+$/, '');
   if (!trimmed) return fallback;
   const segments = trimmed.split(/[\\/]/).filter(Boolean);
   return segments[segments.length - 1] || fallback;
 }
 
-type RepoConfigSlice = Pick<RepoConfig, 'repos' | 'defaultRepoId' | 'repoPath' | 'repoPrompt'>;
+type RepoConfigSlice = Pick<
+  RepoConfig,
+  'repos' | 'defaultRepoId' | 'repoPath' | 'repoPrompt'
+>;
 
 export function getNormalizedRepos(config: RepoConfigSlice): {
   repos: RepoEntry[];
@@ -27,7 +33,10 @@ export function getNormalizedRepos(config: RepoConfigSlice): {
   for (let i = 0; i < rawRepos.length; i += 1) {
     const raw = rawRepos[i];
     if (!raw || typeof raw !== 'object') continue;
-    const baseId = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `repo_${i + 1}`;
+    const baseId =
+      typeof raw.id === 'string' && raw.id.trim()
+        ? raw.id.trim()
+        : `repo_${i + 1}`;
     let id = baseId;
     let suffix = 2;
     while (seenIds.has(id)) {
@@ -39,15 +48,18 @@ export function getNormalizedRepos(config: RepoConfigSlice): {
     const repoPath = typeof raw.path === 'string' ? raw.path.trim() : '';
     const prompt = typeof raw.prompt === 'string' ? raw.prompt : '';
     const rawName = typeof raw.name === 'string' ? raw.name.trim() : '';
-    const fallbackName = repos.length === 0 ? 'Default Repo' : `Repo ${repos.length + 1}`;
+    const fallbackName =
+      repos.length === 0 ? 'Default Repo' : `Repo ${repos.length + 1}`;
     const name = rawName || deriveRepoName(repoPath, fallbackName);
 
     repos.push({ id, name, path: repoPath, prompt });
   }
 
   if (repos.length === 0) {
-    const legacyPath = typeof config.repoPath === 'string' ? config.repoPath.trim() : '';
-    const legacyPrompt = typeof config.repoPrompt === 'string' ? config.repoPrompt : '';
+    const legacyPath =
+      typeof config.repoPath === 'string' ? config.repoPath.trim() : '';
+    const legacyPrompt =
+      typeof config.repoPrompt === 'string' ? config.repoPrompt : '';
     const fallbackId =
       typeof config.defaultRepoId === 'string' && config.defaultRepoId.trim()
         ? config.defaultRepoId.trim()
@@ -62,7 +74,8 @@ export function getNormalizedRepos(config: RepoConfigSlice): {
 
   const requestedDefaultId =
     typeof config.defaultRepoId === 'string' ? config.defaultRepoId.trim() : '';
-  const defaultRepo = repos.find((r) => r.id === requestedDefaultId) ?? repos[0];
+  const defaultRepo =
+    repos.find((r) => r.id === requestedDefaultId) ?? repos[0];
 
   return {
     repos,
@@ -87,7 +100,8 @@ export function resolveCardRepo(
   config: RepoConfigSlice,
 ): RepoEntry {
   const { repos, defaultRepo } = getNormalizedRepos(config);
-  const requestedId = typeof card?.repoId === 'string' ? card.repoId.trim() : '';
+  const requestedId =
+    typeof card?.repoId === 'string' ? card.repoId.trim() : '';
   if (requestedId) {
     const matched = repos.find((r) => r.id === requestedId);
     if (matched) return matched;
@@ -103,5 +117,7 @@ export function filterCardsByRepo<T extends Pick<Card, 'repoId'>>(
   if (!selectedRepoId || selectedRepoId === 'all') {
     return cards;
   }
-  return cards.filter((card) => resolveCardRepo(card, config).id === selectedRepoId);
+  return cards.filter(
+    (card) => resolveCardRepo(card, config).id === selectedRepoId,
+  );
 }
