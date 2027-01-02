@@ -1,6 +1,5 @@
 import { Box, Button, Inline, Stack, Strong, Text } from 'braid-design-system';
 import {
-  CheckCircle2,
   ClipboardList,
   Eye,
   ImagePlus,
@@ -14,7 +13,6 @@ import { useRef, useState } from 'react';
 import { normalizePlanContent } from '../../../shared/plan/plan';
 import { isTerminalColumn, type Card } from '../../../shared/types';
 import {
-  approveCardPlanApi,
   draftCardPlanApi,
   updateCardPlanApi,
   uploadCardAttachmentApi,
@@ -37,7 +35,6 @@ export function CardPlanSection({
   onCardUpdated,
   onActionError,
 }: CardPlanSectionProps) {
-  const [approvingPlan, setApprovingPlan] = useState(false);
   const [draftingPlan, setDraftingPlan] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editorTab, setEditorTab] = useState<'write' | 'preview'>('write');
@@ -59,7 +56,6 @@ export function CardPlanSection({
 
   const isTerminal = isTerminalColumn(card.column);
   const isBusy =
-    approvingPlan ||
     draftingPlan ||
     savingPlan ||
     uploadingImage ||
@@ -132,25 +128,17 @@ export function CardPlanSection({
     }
   }
 
-  async function handlePlanAction(kind: 'draft' | 'approve') {
+  async function handleDraftPlan() {
     onActionError(null);
-    const setBusy = kind === 'approve' ? setApprovingPlan : setDraftingPlan;
-    setBusy(true);
+    setDraftingPlan(true);
     try {
-      const result =
-        kind === 'approve'
-          ? await approveCardPlanApi(card.id)
-          : await draftCardPlanApi(card.id);
+      const result = await draftCardPlanApi(card.id);
       if (result.card) onCardUpdated(result.card);
       if (!result.ok && result.error) onActionError(result.error);
     } catch {
-      onActionError(
-        kind === 'approve'
-          ? 'Failed to approve plan.'
-          : 'Failed to start planning.',
-      );
+      onActionError('Failed to start planning.');
     } finally {
-      setBusy(false);
+      setDraftingPlan(false);
     }
   }
 
@@ -356,25 +344,8 @@ export function CardPlanSection({
           <Button
             type="button"
             size="small"
-            variant="solid"
-            tone="formAccent"
-            onClick={() => void handlePlanAction('approve')}
-            loading={isBusy}
-          >
-            <Box component="span" className={baseStyles.braidBtnInner}>
-              {approvingPlan ? (
-                <RefreshCw size={14} className={baseStyles.spin} />
-              ) : (
-                <CheckCircle2 size={14} />
-              )}
-              {approvingPlan ? 'Starting...' : 'Approve & Implement'}
-            </Box>
-          </Button>
-          <Button
-            type="button"
-            size="small"
             variant="soft"
-            onClick={() => void handlePlanAction('draft')}
+            onClick={() => void handleDraftPlan()}
             loading={isBusy}
           >
             <Box component="span" className={baseStyles.braidBtnInner}>

@@ -1,4 +1,10 @@
-import type { AgentStatus, Card, CreditErrorInfo, RunMode } from '../types.js';
+import {
+  isTerminalColumn,
+  type AgentStatus,
+  type Card,
+  type CreditErrorInfo,
+  type RunMode,
+} from '../types.js';
 
 export interface DetectedCreditError {
   message: string;
@@ -7,9 +13,14 @@ export interface DetectedCreditError {
 
 export interface CardAction {
   mode: RunMode;
-  label: 'Run Agent Now' | 'Running...' | 'Retry' | 'Continue';
-  endpoint: 'run' | 'continue';
-  variant: 'primary' | 'continue';
+  label:
+    | 'Run Agent Now'
+    | 'Running...'
+    | 'Retry'
+    | 'Continue'
+    | 'Approve & Implement';
+  endpoint: 'run' | 'continue' | 'approve-plan';
+  variant: 'primary' | 'continue' | 'approve';
   disabled: boolean;
 }
 
@@ -216,7 +227,7 @@ export function isCardOutOfCredit(
 export function getCardAction(
   card: Pick<
     Card,
-    'column' | 'agentStatus' | 'creditError' | 'comments' | 'updatedAt'
+    'column' | 'agentStatus' | 'creditError' | 'comments' | 'updatedAt' | 'plan'
   >,
 ): CardAction {
   if (card.column === 'cancelled') {
@@ -255,6 +266,19 @@ export function getCardAction(
       label: 'Retry',
       endpoint: 'run',
       variant: 'primary',
+      disabled: false,
+    };
+  }
+
+  if (
+    !isTerminalColumn(card.column) &&
+    card.plan?.status === 'awaiting_approval'
+  ) {
+    return {
+      mode: 'run',
+      label: 'Approve & Implement',
+      endpoint: 'approve-plan',
+      variant: 'approve',
       disabled: false,
     };
   }

@@ -110,6 +110,7 @@ if (prompt.includes('do NOT modify any files')) {
 
     // Re-enable Require plan approval in Settings -> syncs back to column header
     await page.getByRole('button', { name: /Settings/i }).click();
+    await page.getByRole('tab', { name: 'Workflow & Board' }).click();
     const planCheckbox = page.getByLabel(
       /Require plan approval before implementation/i,
     );
@@ -210,11 +211,21 @@ if (prompt.includes('do NOT modify any files')) {
         .locator('[data-testid="card-status-pill"]'),
     ).toHaveText('Plan ready');
 
-    // Re-open card and click Approve & Implement
+    // Re-open card and verify sticky footer primary action is Approve & Implement (not Run Agent Now)
     await planReviewCol
       .locator('[data-testid="card"]', { hasText: 'Plan-first feature' })
       .click();
-    await page.getByRole('button', { name: /Approve & Implement/i }).click();
+    const footerPrimaryBtn = page.locator(
+      '[data-testid="modal-footer"] [data-testid="primary-action-btn"]',
+    );
+    await expect(footerPrimaryBtn).toHaveText('Approve & Implement');
+    await expect(footerPrimaryBtn).toHaveAttribute('data-variant', 'approve');
+    await expect(
+      page
+        .locator('[data-testid="modal-footer"]')
+        .getByRole('button', { name: /Run Agent Now/i }),
+    ).toHaveCount(0);
+    await footerPrimaryBtn.click();
 
     // Plan becomes Approved and card moves to PR Review with PR #99
     await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText(

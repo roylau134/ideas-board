@@ -84,6 +84,17 @@ export const btnContinue = style({
   },
 });
 
+export const btnApprove = style({
+  background: surfaces.positive,
+  borderColor: borders.positive,
+  color: text.inverted,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      opacity: 0.92,
+    },
+  },
+});
+
 export const btnDanger = style({
   background: tones.critical.background,
   borderColor: tones.critical.border,

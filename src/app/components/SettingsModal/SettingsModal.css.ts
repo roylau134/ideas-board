@@ -10,6 +10,27 @@ import {
 
 import { field } from '../../styles/modal.css';
 
+export const settingsTabsBar = style({
+  padding: '0 18px',
+  background: surfaces.surface,
+  flexShrink: 0,
+});
+
+export const settingsSectionGroup = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '12px',
+  padding: '14px',
+  borderRadius: '8px',
+  background: surfaces.subtle,
+  border: `1px solid ${borders.standard}`,
+});
+
+export const settingsSectionHeading = style({
+  paddingBottom: '6px',
+  borderBottom: `1px solid ${borders.standard}`,
+});
+
 export const cliArgsBox = style({
   marginTop: '4px',
   padding: '10px 12px',
