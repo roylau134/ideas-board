@@ -275,4 +275,80 @@ describe('Multi-repo server integration', () => {
     assert.equal(store.getCard(cardBeta.id)?.column, 'done');
     assert.deepEqual(localFallbackPaths, [repoBetaDir]);
   });
+
+  it('persists valid repo color overrides, sanitizes invalid values, and clears overrides back to auto', async () => {
+    const putRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repos: [
+          {
+            id: 'alpha',
+            name: 'Alpha Repo',
+            path: repoAlphaDir,
+            prompt: 'Alpha prompt',
+            color: 'emerald',
+          },
+          {
+            id: 'beta',
+            name: 'Beta Repo',
+            path: repoBetaDir,
+            prompt: 'Beta prompt',
+            color: '#ABCDEF',
+          },
+          {
+            id: 'gamma',
+            name: 'Gamma Repo',
+            path: repoAlphaDir,
+            prompt: '',
+            color: 'not-a-color',
+          },
+        ],
+        defaultRepoId: 'alpha',
+      }),
+    });
+    assert.equal(putRes.status, 200);
+
+    const stateRes = await fetch(`${baseUrl}/api/state`);
+    assert.equal(stateRes.status, 200);
+    const state = (await stateRes.json()) as {
+      config: { repos?: Array<{ id: string; color?: string }> };
+    };
+    const byId = new Map(
+      (state.config.repos ?? []).map((repo) => [repo.id, repo]),
+    );
+    assert.equal(byId.get('alpha')?.color, 'emerald');
+    assert.equal(byId.get('beta')?.color, '#abcdef');
+    assert.equal(byId.get('gamma')?.color, undefined);
+
+    // Clearing color returns to auto (undefined).
+    const clearRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repos: [
+          {
+            id: 'alpha',
+            name: 'Alpha Repo',
+            path: repoAlphaDir,
+            prompt: 'Alpha prompt',
+          },
+          {
+            id: 'beta',
+            name: 'Beta Repo',
+            path: repoBetaDir,
+            prompt: 'Beta prompt',
+            color: '',
+          },
+        ],
+        defaultRepoId: 'alpha',
+      }),
+    });
+    assert.equal(clearRes.status, 200);
+    const cleared = (await clearRes.json()) as {
+      repos?: Array<{ id: string; color?: string }>;
+    };
+    assert.equal(cleared.repos?.[0]?.color, undefined);
+    assert.equal(cleared.repos?.[1]?.color, undefined);
+  });
 });

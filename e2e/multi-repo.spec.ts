@@ -103,23 +103,70 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
     await page.locator('#new-card-repo').selectOption({ label: 'Backend API' });
     await page.getByRole('button', { name: 'Create Card' }).click();
 
-    // Both cards should be visible with their repo badges.
+    // Both cards should be visible with their repo badges and distinct auto-assigned colors.
+    const alphaWrap = page.locator('[data-testid="card-repo-accent-wrap"]', {
+      hasText: 'Build navbar',
+    });
+    const betaWrap = page.locator('[data-testid="card-repo-accent-wrap"]', {
+      hasText: 'Add health endpoint',
+    });
+    await expect(alphaWrap).toBeVisible();
     await expect(
-      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }),
-    ).toBeVisible();
-    await expect(
-      page
-        .locator('[data-testid="card"]', { hasText: 'Build navbar' })
-        .locator('[data-testid="card-repo-badge"]'),
+      alphaWrap.locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('frontend-app');
+    await expect(betaWrap).toBeVisible();
     await expect(
-      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }),
-    ).toBeVisible();
-    await expect(
-      page
-        .locator('[data-testid="card"]', { hasText: 'Add health endpoint' })
-        .locator('[data-testid="card-repo-badge"]'),
+      betaWrap.locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('Backend API');
+
+    const alphaAutoColor = await alphaWrap.getAttribute('data-repo-color');
+    const betaAutoColor = await betaWrap.getAttribute('data-repo-color');
+    expect(alphaAutoColor).toBeTruthy();
+    expect(betaAutoColor).toBeTruthy();
+    expect(alphaAutoColor).not.toBe(betaAutoColor);
+
+    // Override Backend API's color in Repo Settings to "rose" and verify persistence across reload.
+    await page.getByRole('button', { name: 'Repo Settings' }).click();
+    await page
+      .getByRole('button', { name: 'Expand repository Backend API' })
+      .click();
+    const backendColorGroup = page.getByRole('group', {
+      name: 'Color for Backend API',
+    });
+    await backendColorGroup.locator('[data-color-preset="rose"]').click();
+    await expect(
+      backendColorGroup.locator('[data-color-preset="rose"]'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+
+    await expect(betaWrap).toHaveAttribute('data-repo-color', 'rose');
+
+    await page.reload();
+    await expect(
+      page.locator('[data-testid="card-repo-accent-wrap"]', {
+        hasText: 'Add health endpoint',
+      }),
+    ).toHaveAttribute('data-repo-color', 'rose');
+
+    // Reset Backend API back to Auto and verify deterministic color is restored.
+    await page.getByRole('button', { name: 'Repo Settings' }).click();
+    await page
+      .getByRole('button', { name: 'Expand repository Backend API' })
+      .click();
+    const reloadedGroup = page.getByRole('group', {
+      name: 'Color for Backend API',
+    });
+    await reloadedGroup.getByRole('button', { name: 'Auto' }).click();
+    await expect(
+      reloadedGroup.getByRole('button', { name: 'Auto' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+
+    await expect(
+      page.locator('[data-testid="card-repo-accent-wrap"]', {
+        hasText: 'Add health endpoint',
+      }),
+    ).toHaveAttribute('data-repo-color', betaAutoColor!);
 
     // Filter board to Backend API only.
     await repoFilter.selectOption({ label: 'Backend API' });

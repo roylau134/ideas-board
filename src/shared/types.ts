@@ -181,6 +181,7 @@ export interface RepoEntry {
   name: string;
   path: string;
   prompt: string;
+  color?: string;
 }
 
 export interface RepoConfig {

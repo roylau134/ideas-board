@@ -2,6 +2,11 @@ import { style, styleVariants } from '@vanilla-extract/css';
 
 import { borders, surfaces, text, tones } from '../../styles/tokens/tokens';
 
+export const cardRepoAccentWrap = style({
+  borderRadius: '8px',
+  position: 'relative',
+});
+
 export const card = style({
   background: surfaces.surface,
   border: `1px solid ${borders.standard}`,
