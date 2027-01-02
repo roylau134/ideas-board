@@ -8,10 +8,10 @@ import {
   syncBoardNowApi,
   updateConfigApi,
 } from '../api/boardApi';
-import { computePickupDisplayState } from '../pickup-state';
-import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state';
+import { computePickupDisplayState } from '../pickup-state/pickup-state';
+import { computeRefreshDisplayState, formatSyncNotice } from '../refresh-state/refresh-state';
 import { useBoardWebSocket } from './useBoardWebSocket';
-import { DEFAULT_AGENT_COMMAND } from '../../shared/cli-args';
+import { DEFAULT_AGENT_COMMAND } from '../../shared/cli-args/cli-args';
 import {
   AUTO_REFRESH_INTERVAL_MS,
   DEFAULT_MAX_CONCURRENT_CARDS,

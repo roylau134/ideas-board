@@ -4,14 +4,14 @@ import type { Card, Comment } from '../../shared/types';
 import {
   getPendingCommentContinueAction,
   type RecentUserComment,
-} from '../comment-action';
+} from '../comment-action/comment-action';
 import {
   filterComments,
   getCommentCounts,
   segmentAgentComment,
   type CommentFilter,
-} from '../comment-format';
-import { formatLogTimestamp } from '../date';
+} from '../comment-format/comment-format';
+import { formatLogTimestamp } from '../date/date';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardCommentsSectionProps {

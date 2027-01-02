@@ -905,13 +905,13 @@ describe('Modular repository layout and file sizes', () => {
 
     assert.equal(fs.existsSync(path.join(repoRoot, 'server')), false);
     assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/main.tsx')), true);
-    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/App.tsx')), true);
-    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/App.test.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/App/App.tsx')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/app/App/App.test.ts')), true);
     assert.equal(fs.existsSync(path.join(repoRoot, 'src/server/server.ts')), true);
     assert.equal(fs.existsSync(path.join(repoRoot, 'src/server/server.test.ts')), true);
     assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/types.ts')), true);
-    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/progress.ts')), true);
-    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/progress.test.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/progress/progress.ts')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'src/shared/progress/progress.test.ts')), true);
 
     const srcEntries = fs.readdirSync(path.join(repoRoot, 'src')).sort();
     assert.deepEqual(srcEntries, ['app', 'server', 'shared']);
@@ -947,6 +947,47 @@ describe('Modular repository layout and file sizes', () => {
       oversized,
       [],
       `expected all production source files under 400 lines, found: ${oversized.join(', ')}`,
+    );
+  });
+
+  it('wraps every companion file group (.ts, .tsx, .test.ts, .test.tsx, .css.ts, .mjs) in a matching <name>/ directory', () => {
+    const srcRoot = path.join(process.cwd(), 'src');
+    const companionSuffixes = ['.test.tsx', '.test.ts', '.css.ts', '.tsx', '.ts', '.mjs'];
+    const filesByDir = new Map<string, string[]>();
+
+    for (const file of collectFilesRecursive(srcRoot)) {
+      const dir = path.dirname(file);
+      const list = filesByDir.get(dir) ?? [];
+      list.push(path.basename(file));
+      filesByDir.set(dir, list);
+    }
+
+    const violations: string[] = [];
+    for (const [dir, names] of filesByDir) {
+      const dirBasename = path.basename(dir);
+      const stems = new Map<string, string[]>();
+
+      for (const name of names) {
+        const suffix = companionSuffixes.find((ext) => name.endsWith(ext));
+        if (!suffix) continue;
+        const stem = name.slice(0, -suffix.length);
+        const group = stems.get(stem) ?? [];
+        group.push(name);
+        stems.set(stem, group);
+      }
+
+      for (const [stem, group] of stems) {
+        if (group.length >= 2 && dirBasename !== stem) {
+          const relDir = path.relative(process.cwd(), dir);
+          violations.push(`${relDir}/{${group.sort().join(', ')}} (expected parent dir "${stem}")`);
+        }
+      }
+    }
+
+    assert.deepEqual(
+      violations,
+      [],
+      `expected companion files to be wrapped in matching <name>/ folders, found: ${violations.join('; ')}`,
     );
   });
 });

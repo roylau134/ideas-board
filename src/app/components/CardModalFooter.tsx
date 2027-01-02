@@ -10,12 +10,12 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
-import type { CardAction } from '../../shared/credit-error';
+import type { CardAction } from '../../shared/credit-error/credit-error';
 import type { Card, CreditErrorInfo } from '../../shared/types';
 import type {
   ResolveConflictButtonState,
   ResolveConflictFeedbackState,
-} from '../resolve-conflict';
+} from '../resolve-conflict/resolve-conflict';
 
 interface CardModalFooterProps {
   column: Card['column'];

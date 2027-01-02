@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
-import { buildCardShareUrl } from '../../shared/card-key';
+import { buildCardShareUrl } from '../../shared/card-key/card-key';
 import type { Card } from '../../shared/types';
 
 interface CardKeyBadgeProps {

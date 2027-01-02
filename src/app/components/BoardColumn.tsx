@@ -1,11 +1,11 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
-import { resolveCardRepo } from '../../shared/repos';
+import { resolveCardRepo } from '../../shared/repos/repos';
 import type { ColumnId } from '../../shared/types';
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useCardDrag } from '../context/CardDragContext/CardDragContext';
-import { computePlanReviewDisplayState } from '../plan-review-state';
-import { isCardMissingPrLink } from '../pr-status';
+import { computePlanReviewDisplayState } from '../plan-review-state/plan-review-state';
+import { isCardMissingPrLink } from '../pr-status/pr-status';
 import { BoardCard } from './BoardCard';
 
 interface BoardColumnProps {

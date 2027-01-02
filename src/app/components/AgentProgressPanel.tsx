@@ -1,14 +1,14 @@
 import { useState, type RefObject } from 'react';
 import { Activity, FileText } from 'lucide-react';
-import { formatBytes, type AgentProgressSummary } from '../../shared/progress';
+import { formatBytes, type AgentProgressSummary } from '../../shared/progress/progress';
 import type { AgentProgress, Card } from '../../shared/types';
 import {
   collapseConsecutiveLogEntries,
   formatReadableActivity,
   formatReadableLogLine,
   type ReadableLogEntry,
-} from '../log-format';
-import { getAgentTaskModeLabel } from '../resolve-conflict';
+} from '../log-format/log-format';
+import { getAgentTaskModeLabel } from '../resolve-conflict/resolve-conflict';
 import { InitialPromptModal } from './InitialPromptModal';
 
 interface AgentProgressPanelProps {

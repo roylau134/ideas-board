@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BraidProvider } from 'braid-design-system';
 import seekJobs from 'braid-design-system/themes/seekJobs';
 import './styles';
-import App from './App';
+import App from './App/App';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

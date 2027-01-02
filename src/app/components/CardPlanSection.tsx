@@ -9,7 +9,7 @@ import {
   Save,
   X,
 } from 'lucide-react';
-import { normalizePlanContent } from '../../shared/plan';
+import { normalizePlanContent } from '../../shared/plan/plan';
 import { isTerminalColumn, type Card } from '../../shared/types';
 import {
   approveCardPlanApi,

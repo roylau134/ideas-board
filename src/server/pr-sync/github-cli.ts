@@ -5,7 +5,7 @@ import {
   extractMergedPrNumbersFromGitLog,
   parseGithubRemoteUrl,
   parseRemotePrItem,
-} from './parsers.js';
+} from './parsers/parsers.js';
 import type { RemotePrInfo } from './types.js';
 
 const execFileAsync = promisify(execFile);

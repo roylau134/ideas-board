@@ -1,5 +1,5 @@
 import { globalStyle, keyframes } from '@vanilla-extract/css';
-import { borders, surfaces, text, tones } from './tokens';
+import { borders, surfaces, text, tones } from './tokens/tokens';
 
 const refreshPulseDot = keyframes({
   '0%': { opacity: 1, transform: 'scale(1)' },

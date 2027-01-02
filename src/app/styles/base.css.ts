@@ -1,5 +1,5 @@
 import { globalStyle, keyframes } from '@vanilla-extract/css';
-import { borders, fonts, surfaces, text, tones } from './tokens';
+import { borders, fonts, surfaces, text, tones } from './tokens/tokens';
 
 const spinKeyframes = keyframes({
   from: { transform: 'rotate(0deg)' },

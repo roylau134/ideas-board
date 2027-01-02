@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Heading } from 'braid-design-system';
 import { Ban, RefreshCw, X } from 'lucide-react';
-import { getCardAction, getCardCreditError } from '../../shared/credit-error';
-import { canDraftPlanForCard } from '../../shared/plan';
-import { getAgentProgressSummary } from '../../shared/progress';
+import { getCardAction, getCardCreditError } from '../../shared/credit-error/credit-error';
+import { canDraftPlanForCard } from '../../shared/plan/plan';
+import { getAgentProgressSummary } from '../../shared/progress/progress';
 import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type SyncStatus } from '../../shared/types';
 import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
-import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
-import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
+import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status/pr-status';
+import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict/resolve-conflict';
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useModals } from '../context/ModalContext/ModalContext';
 import { AgentProgressPanel } from './AgentProgressPanel';

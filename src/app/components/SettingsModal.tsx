@@ -13,14 +13,14 @@ import {
   TextField,
 } from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
-import { DEFAULT_CARD_KEY_PREFIX, normalizeCardKeyPrefix } from '../../shared/card-key';
+import { DEFAULT_CARD_KEY_PREFIX, normalizeCardKeyPrefix } from '../../shared/card-key/card-key';
 import {
   extractCliBinaryName,
   isCliArgEnabled,
   toggleCliArg,
   type CliArgOption,
-} from '../../shared/cli-args';
-import { getNormalizedRepos, normalizeRepoConfig } from '../../shared/repos';
+} from '../../shared/cli-args/cli-args';
+import { getNormalizedRepos, normalizeRepoConfig } from '../../shared/repos/repos';
 import {
   normalizeMaxConcurrentCards,
   type RepoConfig,
@@ -30,7 +30,7 @@ import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useModals } from '../context/ModalContext/ModalContext';
 import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
-import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
+import { buildModelSelectOptions, formatModelScanStatus } from '../model-state/model-state';
 import { RepoListEditor } from './RepoListEditor';
 
 export function SettingsModal() {

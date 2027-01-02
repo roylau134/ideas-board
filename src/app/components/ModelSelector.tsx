@@ -1,6 +1,6 @@
 import { Cpu, RefreshCw } from 'lucide-react';
 import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
-import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
+import { buildModelSelectOptions, formatModelScanStatus } from '../model-state/model-state';
 
 export function ModelSelector() {
   const {

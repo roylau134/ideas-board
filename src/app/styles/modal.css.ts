@@ -1,5 +1,5 @@
 import { globalStyle } from '@vanilla-extract/css';
-import { borders, fonts, scrim, surfaces, text, tones } from './tokens';
+import { borders, fonts, scrim, surfaces, text, tones } from './tokens/tokens';
 
 globalStyle('.pr-link', {
   display: 'inline-flex',

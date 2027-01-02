@@ -1,10 +1,10 @@
-import { getAgentProgressSummary } from '../../shared/progress.js';
+import { getAgentProgressSummary } from '../../shared/progress/progress.js';
 import type { AgentProgress, AgentTaskMode } from '../../shared/types.js';
 import {
   extractAllGithubPrUrls,
   extractExplicitPrUrl,
   parseGithubPrUrl,
-} from '../pr-sync/parsers.js';
+} from '../pr-sync/parsers/parsers.js';
 import { formatClock, parseProgressLine } from './parser.js';
 
 const MAX_LOG_LENGTH = 8000;

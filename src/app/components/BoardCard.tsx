@@ -10,20 +10,20 @@ import {
   RefreshCw,
   Square,
 } from 'lucide-react';
-import { getAgentProgressSummary } from '../../shared/progress';
+import { getAgentProgressSummary } from '../../shared/progress/progress';
 import type { Card } from '../../shared/types';
 import {
   extractPrNumber,
   getPrStatusBadge,
   hasPrConflict,
   isCardMissingPrLink,
-} from '../pr-status';
+} from '../pr-status/pr-status';
 import {
   getAgentTaskModeLabel,
   getCardResolveConflictButtonState,
   getCardStatusBadge,
   isResolvingConflict,
-} from '../resolve-conflict';
+} from '../resolve-conflict/resolve-conflict';
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useCardDrag } from '../context/CardDragContext/CardDragContext';
 import { useModals } from '../context/ModalContext/ModalContext';

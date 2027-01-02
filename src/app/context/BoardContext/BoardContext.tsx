@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { filterCardsByRepo, getNormalizedRepos } from '../../../shared/repos';
+import { filterCardsByRepo, getNormalizedRepos } from '../../../shared/repos/repos';
 import { normalizeMaxConcurrentCards, type Card, type RepoEntry } from '../../../shared/types';
 import { useBoardSync } from '../../hooks/useBoardSync';
 

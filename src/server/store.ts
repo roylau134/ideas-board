@@ -14,9 +14,9 @@ import {
   formatCardKey,
   normalizeCardKeyPrefix,
   parseCardKeyNumber,
-} from '../shared/card-key.js';
-import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args.js';
-import { deriveRepoName, getNormalizedRepos, normalizeRepoConfig } from '../shared/repos.js';
+} from '../shared/card-key/card-key.js';
+import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args/cli-args.js';
+import { deriveRepoName, getNormalizedRepos, normalizeRepoConfig } from '../shared/repos/repos.js';
 import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   DEFAULT_NEW_CARD_COLUMN,

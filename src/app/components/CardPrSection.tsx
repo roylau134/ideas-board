@@ -1,6 +1,6 @@
 import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 import { isTerminalColumn, type Card } from '../../shared/types';
-import { getPrStatusBadge, type CardSyncFeedback } from '../pr-status';
+import { getPrStatusBadge, type CardSyncFeedback } from '../pr-status/pr-status';
 
 interface CardPrSectionProps {
   card: Card;

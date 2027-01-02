@@ -1,6 +1,6 @@
 import type http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { syncTracker } from '../pr-sync.js';
+import { syncTracker } from '../pr-sync/pr-sync.js';
 import { store } from '../store.js';
 
 export function attachWebSocketServer(

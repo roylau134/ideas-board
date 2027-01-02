@@ -1,4 +1,4 @@
-import { getNormalizedRepos, resolveCardRepo } from '../../shared/repos.js';
+import { getNormalizedRepos, resolveCardRepo } from '../../shared/repos/repos.js';
 import {
   isPreImplementationColumn,
   isTerminalColumn,
@@ -16,7 +16,7 @@ import {
   extractPrUrl,
   matchesOwnerRepo,
   parseGithubPrUrl,
-} from './parsers.js';
+} from './parsers/parsers.js';
 import type { ParsedGithubPr, RemotePrInfo, SyncOptions, SyncResult } from './types.js';
 
 function hasPrStatusChanged(prev: CardPrStatus | undefined, next: CardPrStatus): boolean {
