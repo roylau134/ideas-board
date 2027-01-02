@@ -9,6 +9,11 @@ import {
 } from 'braid-design-system';
 import { FolderGit2, Plus, Star, Trash2 } from 'lucide-react';
 
+import {
+  isPresetRepoColor,
+  REPO_COLOR_PALETTE,
+  resolveRepoColorMap,
+} from '../../shared/repo-color/repo-color';
 import { createRepoId, deriveRepoName } from '../../shared/repos/repos';
 import type { RepoEntry } from '../../shared/types';
 
@@ -47,6 +52,8 @@ export function RepoListEditor({
     onChange(next, nextDefaultId);
   }
 
+  const colorMap = resolveRepoColorMap(repos);
+
   return (
     <div className="repo-editor-list">
       <div className="repo-editor-header">
@@ -71,6 +78,10 @@ export function RepoListEditor({
           const isDefault = repo.id === defaultRepoId;
           const displayLabel =
             repo.name.trim() || deriveRepoName(repo.path, `Repo ${index + 1}`);
+          const resolvedTheme = colorMap.get(repo.id) ?? REPO_COLOR_PALETTE[0];
+          const isAuto = !repo.color;
+          const isCustomOverride =
+            Boolean(repo.color) && !isPresetRepoColor(repo.color);
           return (
             <div
               key={repo.id}
@@ -79,6 +90,11 @@ export function RepoListEditor({
             >
               <div className="repo-editor-item-header">
                 <Inline space="xsmall" alignY="center">
+                  <span
+                    className="repo-color-dot"
+                    style={{ backgroundColor: resolvedTheme.accent }}
+                    aria-hidden="true"
+                  />
                   <FolderGit2 size={14} />
                   <Text size="small" weight="medium">
                     {displayLabel}
@@ -131,6 +147,61 @@ export function RepoListEditor({
                     handleUpdateRepo(repo.id, { path: e.currentTarget.value })
                   }
                 />
+                <div className="repo-color-picker">
+                  <span className="repo-color-picker-label">Color</span>
+                  <div
+                    className="repo-color-controls"
+                    role="group"
+                    aria-label={`Color for ${displayLabel}`}
+                  >
+                    <button
+                      type="button"
+                      className={`repo-color-auto-btn ${isAuto ? 'active' : ''}`}
+                      aria-pressed={isAuto}
+                      onClick={() =>
+                        handleUpdateRepo(repo.id, { color: undefined })
+                      }
+                      title="Use automatic deterministic color"
+                    >
+                      Auto
+                    </button>
+                    {REPO_COLOR_PALETTE.map((preset) => {
+                      const isSelected = repo.color === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className={`repo-color-swatch ${isSelected ? 'active' : ''}`}
+                          style={{ backgroundColor: preset.accent }}
+                          aria-label={`Color ${preset.label}`}
+                          aria-pressed={isSelected}
+                          data-color-preset={preset.id}
+                          title={preset.label}
+                          onClick={() =>
+                            handleUpdateRepo(repo.id, { color: preset.id })
+                          }
+                        />
+                      );
+                    })}
+                    <label
+                      className={`repo-color-custom-label ${isCustomOverride ? 'active' : ''}`}
+                      title="Choose custom hex color"
+                    >
+                      <input
+                        type="color"
+                        className="repo-color-custom-input"
+                        aria-label={`Custom color for ${displayLabel}`}
+                        value={resolvedTheme.accent}
+                        onChange={(e) =>
+                          handleUpdateRepo(repo.id, {
+                            color: e.currentTarget.value,
+                          })
+                        }
+                      />
+                      Custom
+                    </label>
+                  </div>
+                </div>
                 <Textarea
                   id={`settings-repo-prompt-${index}`}
                   label="Repo-Based Prompt (Background Context for LLM)"

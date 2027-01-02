@@ -10,3 +10,4 @@ import './plan.css';
 import './progress.css';
 import './progress-logs.css';
 import './prompt-modal.css';
+import './repo-color.css';
