@@ -79,7 +79,7 @@ export class AgentProgressTracker {
       eventCount: 0,
       outputBytes: 0,
       recentSteps: [
-        `[${formatClock(options.now ?? new Date())}] 🚀 ${initialActivity}`,
+        `[${formatClock(options.now ?? new Date())}] [Server] 🚀 ${initialActivity}`,
       ],
     };
     this.baseLog = options.initialLog;
@@ -93,7 +93,9 @@ export class AgentProgressTracker {
     const iso = now.toISOString();
     this.progress.reattachedAt = iso;
     this.progress.lastHeartbeatAt = iso;
-    this.pushStep(`[${formatClock(now)}] 🔄 Reattached after server reload`);
+    this.pushStep(
+      `[${formatClock(now)}] [Server] 🔄 Reattached after server reload`,
+    );
   }
 
   private matchesExpectedRepo(url: string): boolean {
@@ -313,11 +315,11 @@ export class AgentProgressTracker {
     const pidPart = this.progress.pid ? `, PID ${this.progress.pid}` : '';
 
     if (summary.health === 'possibly_stuck') {
-      this.statusFooter = `\n⚠️ [${ts}] Still running — no output for ${summary.idleLabel} (elapsed ${summary.elapsedLabel}${pidPart}) — may be stuck`;
+      this.statusFooter = `\n[Server] ⚠️ [${ts}] Still running — no output for ${summary.idleLabel} (elapsed ${summary.elapsedLabel}${pidPart}) — may be stuck`;
     } else if (summary.health === 'quiet' || summary.idleMs >= 5000) {
-      this.statusFooter = `\n⏳ [${ts}] Still running (elapsed ${summary.elapsedLabel}, last output ${summary.idleLabel} ago${pidPart})`;
+      this.statusFooter = `\n[Server] ⏳ [${ts}] Still running (elapsed ${summary.elapsedLabel}, last output ${summary.idleLabel} ago${pidPart})`;
     } else {
-      this.statusFooter = `\n⏳ [${ts}] Active (elapsed ${summary.elapsedLabel}, ${this.progress.eventCount} events${pidPart})`;
+      this.statusFooter = `\n[Server] ⏳ [${ts}] Active (elapsed ${summary.elapsedLabel}, ${this.progress.eventCount} events${pidPart})`;
     }
   }
 
@@ -341,7 +343,7 @@ export class AgentProgressTracker {
           : outcome === 'out_of_credit'
             ? '⏸️'
             : '❌';
-    this.pushStep(`[${formatClock(now)}] ${icon} ${summaryText}`);
+    this.pushStep(`[${formatClock(now)}] [Server] ${icon} ${summaryText}`);
   }
 
   getCommentText(): string {

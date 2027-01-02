@@ -42,6 +42,34 @@ globalStyle('.progress-step-result', {
   color: text.positive,
 });
 
+globalStyle('.log-source-badge', {
+  flexShrink: 0,
+  fontSize: '0.62rem',
+  fontWeight: 600,
+  textTransform: 'uppercase',
+  letterSpacing: '0.03em',
+  borderRadius: '999px',
+  padding: '0 6px',
+  lineHeight: 1.5,
+  border: `1px solid ${borders.standard}`,
+});
+
+globalStyle('.log-source-badge-server', {
+  background: tones.neutral.background,
+  borderColor: tones.neutral.border,
+  color: tones.neutral.color,
+});
+
+globalStyle('.log-source-badge-llm', {
+  background: tones.info.background,
+  borderColor: tones.info.border,
+  color: tones.info.color,
+});
+
+globalStyle('.progress-step-source-server, .agent-log-row-source-server', {
+  color: text.secondary,
+});
+
 globalStyle('.log-time', {
   fontFamily: fonts.mono,
   fontSize: '0.7rem',

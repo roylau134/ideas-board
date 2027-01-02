@@ -336,7 +336,7 @@ class Store {
 
   addComment(
     cardId: string,
-    author: 'user' | 'agent',
+    author: Comment['author'],
     text: string,
   ): Comment | undefined {
     const card = this.getCard(cardId);

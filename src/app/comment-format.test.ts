@@ -11,12 +11,17 @@ import {
 } from './comment-format';
 
 describe('isStructuredLogLine', () => {
-  it('recognizes timestamped and icon-prefixed agent log lines', () => {
+  it('recognizes timestamped, [Server]-prefixed, and icon-prefixed agent log lines', () => {
     assert.equal(isStructuredLogLine('[17:00:08] • step_update'), true);
     assert.equal(
       isStructuredLogLine('[17:00:09] 🔧 read_file: src/app/App.tsx'),
       true,
     );
+    assert.equal(
+      isStructuredLogLine('[Server] 🤖 Starting task in `/repo`...'),
+      true,
+    );
+    assert.equal(isStructuredLogLine('🤖 Starting task in `/repo`...'), true);
     assert.equal(isStructuredLogLine('🚀 Session started'), true);
     assert.equal(isStructuredLogLine('✅ Completed successfully'), true);
   });
@@ -120,11 +125,22 @@ describe('filterComments and getCommentCounts', () => {
       text: '[12:00:00] ✅ Passed',
       createdAt: '2026-01-01T00:02:00Z',
     },
+    {
+      id: '4',
+      author: 'system',
+      text: '✅ PR #12 is merged.',
+      createdAt: '2026-01-01T00:03:00Z',
+    },
   ];
 
-  it('counts and filters comments by author', () => {
-    assert.deepEqual(getCommentCounts(sample), { all: 3, user: 1, agent: 2 });
-    assert.equal(filterComments(sample, 'all').length, 3);
+  it('counts and filters comments by author including system', () => {
+    assert.deepEqual(getCommentCounts(sample), {
+      all: 4,
+      user: 1,
+      agent: 2,
+      system: 1,
+    });
+    assert.equal(filterComments(sample, 'all').length, 4);
     assert.deepEqual(
       filterComments(sample, 'user').map((c) => c.id),
       ['1'],
@@ -132,6 +148,10 @@ describe('filterComments and getCommentCounts', () => {
     assert.deepEqual(
       filterComments(sample, 'agent').map((c) => c.id),
       ['2', '3'],
+    );
+    assert.deepEqual(
+      filterComments(sample, 'system').map((c) => c.id),
+      ['4'],
     );
   });
 });

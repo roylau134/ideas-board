@@ -70,7 +70,7 @@ export const COLUMNS: ColumnDef[] = [
 
 export interface Comment {
   id: string;
-  author: 'user' | 'agent';
+  author: 'user' | 'agent' | 'system';
   text: string;
   createdAt: string;
 }

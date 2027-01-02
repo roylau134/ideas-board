@@ -166,6 +166,12 @@ globalStyle('.jira-comment-avatar-user', {
   color: text.primary,
 });
 
+globalStyle('.jira-comment-avatar-system', {
+  background: tones.caution.background,
+  borderColor: tones.caution.border,
+  color: tones.caution.color,
+});
+
 globalStyle('.jira-comment-card', {
   flex: 1,
   minWidth: 0,
@@ -177,6 +183,10 @@ globalStyle('.jira-comment-card', {
 
 globalStyle('.comment-agent .jira-comment-card', {
   borderColor: tones.info.border,
+});
+
+globalStyle('.comment-system .jira-comment-card', {
+  borderColor: tones.caution.border,
 });
 
 globalStyle('.jira-comment-header', {
@@ -216,6 +226,12 @@ globalStyle('.jira-role-badge-user', {
   background: tones.neutral.background,
   color: tones.neutral.color,
   border: `1px solid ${tones.neutral.border}`,
+});
+
+globalStyle('.jira-role-badge-system', {
+  background: tones.caution.background,
+  color: tones.caution.color,
+  border: `1px solid ${tones.caution.border}`,
 });
 
 globalStyle('.jira-comment-content', {

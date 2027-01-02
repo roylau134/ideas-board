@@ -141,7 +141,7 @@ export async function runAgentForCard(
   if (repoPathError) {
     cancelScheduledCard(cardId);
     store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
-    store.addComment(cardId, 'agent', `❌ ${repoPathError}`);
+    store.addComment(cardId, 'system', `❌ ${repoPathError}`);
     return;
   }
 
@@ -149,7 +149,7 @@ export async function runAgentForCard(
   if (commandError) {
     cancelScheduledCard(cardId);
     store.updateCard(cardId, { agentStatus: 'error', creditError: undefined });
-    store.addComment(cardId, 'agent', `❌ ${commandError}`);
+    store.addComment(cardId, 'system', `❌ ${commandError}`);
     return;
   }
 
@@ -199,7 +199,7 @@ export async function runAgentForCard(
   const startIcon = runMode === 'continue' ? '▶️' : '🤖';
   const startLabel = getStartActionLabel(mode, runMode);
   const modelNote = selectedModel ? ` (model: \`${selectedModel}\`)` : '';
-  const initialLog = `${startIcon} ${startLabel} in \`${repoPath}\` using \`${config.agentCommand}\`${modelNote}${streamNote}...\n`;
+  const initialLog = `[Server] ${startIcon} ${startLabel} in \`${repoPath}\` using \`${config.agentCommand}\`${modelNote}${streamNote}...\n`;
   const initialActivity = `${startLabel} using ${config.agentCommand.trim()}${selectedModel ? ` (${selectedModel})` : ''}...`;
 
   const startedAtMs = Date.now();
@@ -284,7 +284,7 @@ export async function runAgentForCard(
       });
       store.addComment(
         cardId,
-        'agent',
+        'system',
         `❌ Failed to launch \`${invocation.cmd}\`: ${message}. Check your Agent CLI Command in Repo Settings.`,
       );
     }
