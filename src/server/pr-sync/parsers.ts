@@ -21,6 +21,16 @@ const GITHUB_HTTPS_REMOTE_RE =
   /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
 const GITHUB_SSH_REMOTE_RE =
   /^(?:ssh:\/\/)?git@github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i;
+const OWNER_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+export function matchesOwnerRepo(
+  pr: ParsedGithubPr,
+  expectedOwnerRepo?: string | null,
+): boolean {
+  const trimmed = expectedOwnerRepo?.trim();
+  if (!trimmed || !OWNER_REPO_RE.test(trimmed)) return true;
+  return `${pr.owner}/${pr.repo}`.toLowerCase() === trimmed.toLowerCase();
+}
 
 export function parseGithubPrUrl(rawUrl: string): ParsedGithubPr | null {
   const match = rawUrl.match(GITHUB_PR_URL_RE);
@@ -162,18 +172,33 @@ export function extractPrUrl(
   card: Card,
   defaultRepo?: string | null,
 ): string | undefined {
+  const trimmedDefaultRepo = defaultRepo?.trim();
+  const validDefaultRepo =
+    trimmedDefaultRepo && OWNER_REPO_RE.test(trimmedDefaultRepo)
+      ? trimmedDefaultRepo
+      : null;
+
   if (card.prUrl) {
     const parsed = parseGithubPrUrl(card.prUrl);
-    if (parsed) return parsed.canonicalUrl;
+    if (parsed && matchesOwnerRepo(parsed, validDefaultRepo)) {
+      return parsed.canonicalUrl;
+    }
   }
 
   for (let i = card.comments.length - 1; i >= 0; i--) {
-    const explicit = extractExplicitPrUrl(card.comments[i].text);
-    if (explicit) return explicit;
+    const explicitMatches = Array.from(
+      card.comments[i].text.matchAll(EXPLICIT_PR_URL_RE),
+    );
+    for (let j = explicitMatches.length - 1; j >= 0; j--) {
+      const parsed = parseGithubPrUrl(explicitMatches[j][1]);
+      if (parsed && matchesOwnerRepo(parsed, validDefaultRepo)) {
+        return parsed.canonicalUrl;
+      }
+    }
   }
 
   const ignoredRefs = new Set(
-    Array.from(extractReferencePrs(card, defaultRepo), (url) =>
+    Array.from(extractReferencePrs(card, validDefaultRepo), (url) =>
       url.toLowerCase(),
     ),
   );
@@ -182,22 +207,31 @@ export function extractPrUrl(
     if (card.comments[i].author !== 'agent') continue;
     const urls = extractAllGithubPrUrls(card.comments[i].text);
     for (let j = urls.length - 1; j >= 0; j--) {
-      if (!ignoredRefs.has(urls[j].toLowerCase())) {
+      const parsed = parseGithubPrUrl(urls[j]);
+      if (
+        parsed &&
+        matchesOwnerRepo(parsed, validDefaultRepo) &&
+        !ignoredRefs.has(urls[j].toLowerCase())
+      ) {
         return urls[j];
       }
     }
   }
 
-  if (defaultRepo && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(defaultRepo)) {
+  if (validDefaultRepo) {
     for (let i = card.comments.length - 1; i >= 0; i--) {
       if (card.comments[i].author !== 'agent') continue;
+      const textWithoutFullUrls = card.comments[i].text.replace(
+        GITHUB_PR_URL_GLOBAL_RE,
+        ' ',
+      );
       const matches = Array.from(
-        card.comments[i].text.matchAll(SHORTHAND_PR_NUMBER_RE),
+        textWithoutFullUrls.matchAll(SHORTHAND_PR_NUMBER_RE),
       );
       for (let j = matches.length - 1; j >= 0; j--) {
         const num = Number(matches[j][1]);
         if (Number.isInteger(num) && num > 0) {
-          const candidate = `https://github.com/${defaultRepo}/pull/${num}`;
+          const candidate = `https://github.com/${validDefaultRepo}/pull/${num}`;
           if (!ignoredRefs.has(candidate.toLowerCase())) {
             return candidate;
           }
@@ -211,7 +245,7 @@ export function extractPrUrl(
 
 export function countPrTracking(
   cards: Card[],
-  defaultRepo?: string | null,
+  defaultRepo?: string | null | ((card: Card) => string | null | undefined),
 ): {
   trackedPrCards: number;
   untrackedPrReviewCards: number;
@@ -222,7 +256,9 @@ export function countPrTracking(
   for (const card of cards) {
     if (isTerminalColumn(card.column) || isPreImplementationColumn(card.column))
       continue;
-    const url = extractPrUrl(card, defaultRepo);
+    const expectedRepo =
+      typeof defaultRepo === 'function' ? defaultRepo(card) : defaultRepo;
+    const url = extractPrUrl(card, expectedRepo);
     if (url) {
       trackedPrCards += 1;
     } else if (card.column === 'pr_review') {

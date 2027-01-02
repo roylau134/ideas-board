@@ -304,4 +304,90 @@ describe('PR sync parsers', () => {
       'https://github.com/acme/repo/pull/100',
     );
   });
+
+  it('validates PR URLs against expected owner/repo case-insensitively and falls back to matching comments', () => {
+    const mismatchedCard = makeCard({
+      prUrl: 'https://github.com/acme/app/pull/11',
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'PR_URL: https://github.com/acme/app/pull/12',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+        {
+          id: 'c2',
+          author: 'agent',
+          text: 'Also saw https://github.com/other/repo/pull/13',
+          createdAt: '2026-12-28T00:01:00.000Z',
+        },
+      ],
+    });
+    // Without expected repo (null/undefined), preserves backward compatibility
+    assert.equal(
+      extractPrUrl(mismatchedCard),
+      'https://github.com/acme/app/pull/11',
+    );
+    assert.equal(
+      extractPrUrl(mismatchedCard, null),
+      'https://github.com/acme/app/pull/11',
+    );
+    // With expected repo, ignores all mismatched URLs
+    assert.equal(
+      extractPrUrl(mismatchedCard, 'roylau134/ideas-board'),
+      undefined,
+    );
+
+    // Case-insensitive match
+    const caseCard = makeCard({
+      prUrl: 'https://github.com/RoyLau134/Ideas-Board/pull/55',
+    });
+    assert.equal(
+      extractPrUrl(caseCard, 'roylau134/ideas-board'),
+      'https://github.com/RoyLau134/Ideas-Board/pull/55',
+    );
+
+    // Fallback from mismatched card.prUrl to matching comment URL
+    const fallbackCard = makeCard({
+      prUrl: 'https://github.com/acme/app/pull/11',
+      comments: [
+        {
+          id: 'c1',
+          author: 'agent',
+          text: 'PR_URL: https://github.com/roylau134/ideas-board/pull/71',
+          createdAt: '2026-12-28T00:00:00.000Z',
+        },
+      ],
+    });
+    assert.equal(
+      extractPrUrl(fallbackCard, 'roylau134/ideas-board'),
+      'https://github.com/roylau134/ideas-board/pull/71',
+    );
+
+    // countPrTracking supports per-card repo resolver for multi-repo boards
+    const multiRepoCounts = countPrTracking(
+      [
+        makeCard({
+          id: 'r1-ok',
+          repoId: 'repo-a',
+          prUrl: 'https://github.com/org/repo-a/pull/1',
+        }),
+        makeCard({
+          id: 'r1-bad',
+          repoId: 'repo-a',
+          prUrl: 'https://github.com/acme/app/pull/11',
+        }),
+        makeCard({
+          id: 'r2-ok',
+          repoId: 'repo-b',
+          prUrl: 'https://github.com/org/repo-b/pull/2',
+        }),
+      ],
+      (card) => (card.repoId === 'repo-b' ? 'org/repo-b' : 'org/repo-a'),
+    );
+    assert.deepEqual(multiRepoCounts, {
+      trackedPrCards: 2,
+      untrackedPrReviewCards: 1,
+    });
+  });
 });
