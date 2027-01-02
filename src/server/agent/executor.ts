@@ -9,6 +9,7 @@ import {
 } from '../../shared/types.js';
 import { buildAgentInvocation } from '../agent-progress/invocation.js';
 import { AgentProgressTracker } from '../agent-progress/tracker.js';
+import { detectLocalGithubRepoSync } from '../pr-sync/github-cli.js';
 import { extractReferencePrs } from '../pr-sync/parsers.js';
 import { store } from '../store.js';
 import {
@@ -185,6 +186,8 @@ export async function runAgentForCard(
   const runId = createRunId(cardId);
   const runDir = path.join(getRunsDir(), runId);
 
+  const expectedGithubRepo = detectLocalGithubRepoSync(repoPath) ?? undefined;
+
   const tracker = new AgentProgressTracker({
     runId,
     mode,
@@ -194,6 +197,7 @@ export async function runAgentForCard(
     initialLog,
     initialActivity,
     ignoredPrUrls: extractReferencePrs(card),
+    expectedGithubRepo,
     now: new Date(startedAtMs),
   });
 
@@ -220,6 +224,7 @@ export async function runAgentForCard(
     progressCommentId: progressComment?.id,
     initialLog,
     initialActivity,
+    expectedGithubRepo,
   };
 
   let runnerPid: number | undefined;

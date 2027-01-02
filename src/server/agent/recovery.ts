@@ -72,6 +72,7 @@ export function recoverAgentsOnStartup(options?: {
             initialLog: spec.initialLog,
             initialActivity: spec.initialActivity,
             ignoredPrUrls: extractReferencePrs(card),
+            expectedGithubRepo: spec.expectedGithubRepo,
             now: new Date(spec.startedAt),
           });
 

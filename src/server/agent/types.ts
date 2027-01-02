@@ -14,6 +14,7 @@ export interface AgentRunSpec {
   progressCommentId?: string;
   initialLog: string;
   initialActivity: string;
+  expectedGithubRepo?: string;
 }
 
 export interface RunnerMeta {

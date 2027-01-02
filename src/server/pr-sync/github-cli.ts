@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
 import {
@@ -19,6 +19,21 @@ export async function detectLocalGithubRepo(repoPath: string): Promise<string | 
   try {
     const { stdout } = await execFileAsync('git', ['-C', trimmed, 'remote', 'get-url', 'origin'], {
       timeout: 3000,
+    });
+    return parseGithubRemoteUrl(stdout);
+  } catch {
+    return null;
+  }
+}
+
+export function detectLocalGithubRepoSync(repoPath: string): string | null {
+  const trimmed = repoPath.trim();
+  if (!trimmed || !fs.existsSync(trimmed)) return null;
+  try {
+    const stdout = execFileSync('git', ['-C', trimmed, 'remote', 'get-url', 'origin'], {
+      encoding: 'utf8',
+      timeout: 3000,
+      stdio: ['ignore', 'pipe', 'ignore'],
     });
     return parseGithubRemoteUrl(stdout);
   } catch {

@@ -537,6 +537,65 @@ for (const ev of events) {
     await waitForCard(baseUrl, created2.id, (c) => c.agentStatus === 'idle');
   });
 
+  it('does not attach card.prUrl during streaming or finalization in plan mode', async () => {
+    const planWithPrStubPath = path.join(tempDir, 'plan-with-pr-stub.mjs');
+    fs.writeFileSync(
+      planWithPrStubPath,
+      `console.log('Reading test fixture: PR_URL: https://github.com/acme/app/pull/11');
+setTimeout(() => {
+  console.log('PLAN_START');
+  console.log('1. Fix PR URL detection');
+  console.log('PLAN_END');
+}, 250);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${planWithPrStubPath}`,
+        requirePlanApproval: true,
+        autoPickupPaused: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Plan mode ignores PR URLs',
+        description: 'Verify plan mode never sets card.prUrl live or on exit',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, { method: 'POST' });
+    assert.equal(planRes.status, 202);
+
+    // Wait for streamed output to be drained while the agent is still running
+    const streamingCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => (c.agentProgress?.outputBytes ?? 0) > 0,
+    );
+    assert.equal(streamingCard.prUrl, undefined);
+
+    // Wait for plan completion and verify prUrl is still unset
+    const finishedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.agentStatus === 'idle' && c.plan?.status === 'awaiting_approval',
+    );
+    assert.equal(finishedCard.prUrl, undefined);
+    assert.match(finishedCard.plan?.content ?? '', /Fix PR URL detection/);
+  });
+
   it('moves approved plan card immediately to in_progress both when running and when queued behind another running card', async () => {
     const releaseFile = path.join(tempDir, 'release-approve-test.txt');
     if (fs.existsSync(releaseFile)) fs.unlinkSync(releaseFile);

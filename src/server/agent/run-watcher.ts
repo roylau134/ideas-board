@@ -189,12 +189,14 @@ export function attachToRun(params: AttachToRunParams): 'running' | 'finalized' 
     const current = store.getCard(cardId);
     if (!current) return false;
 
-    const detectedExplicitPrUrl = tracker.getDetectedExplicitPrUrl();
-    const detectedPrUrl = tracker.getDetectedPrUrl();
-    if (detectedExplicitPrUrl && current.prUrl !== detectedExplicitPrUrl) {
-      store.updateCard(cardId, { prUrl: detectedExplicitPrUrl });
-    } else if (detectedPrUrl && !current.prUrl) {
-      store.updateCard(cardId, { prUrl: detectedPrUrl });
+    if (spec.mode !== 'plan') {
+      const detectedExplicitPrUrl = tracker.getDetectedExplicitPrUrl();
+      const detectedPrUrl = tracker.getDetectedPrUrl();
+      if (detectedExplicitPrUrl && current.prUrl !== detectedExplicitPrUrl) {
+        store.updateCard(cardId, { prUrl: detectedExplicitPrUrl });
+      } else if (detectedPrUrl && !current.prUrl) {
+        store.updateCard(cardId, { prUrl: detectedPrUrl });
+      }
     }
 
     if (allowStoreUpdate && store.getCard(cardId)) {
