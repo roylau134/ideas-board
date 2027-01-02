@@ -1,4 +1,4 @@
-import { globalStyle, keyframes } from '@vanilla-extract/css';
+import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 
 import { borders, fonts, surfaces, text, tones } from './tokens/tokens';
 
@@ -19,59 +19,19 @@ globalStyle('body', {
   lineHeight: 1.5,
 });
 
-globalStyle('.braid-btn-inner', {
+globalStyle('button, input, textarea, select', {
+  font: 'inherit',
+  color: 'inherit',
+});
+
+export const braidBtnInner = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.braid-banners', {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '4px',
-});
-
-globalStyle('.sync-banner-wrap', {
-  width: '100%',
-});
-
-globalStyle('.braid-banners .sync-banner-wrap > div', {
-  paddingTop: '5px',
-  paddingBottom: '5px',
-  paddingLeft: '12px',
-  paddingRight: '12px',
-});
-
-globalStyle('.sync-banner-row', {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  flexWrap: 'wrap',
-  gap: '4px 12px',
-});
-
-globalStyle('.braid-banners .sync-banner-row button', {
-  minHeight: '26px',
-  height: '26px',
-  paddingTop: '0',
-  paddingBottom: '0',
-  paddingLeft: '10px',
-  paddingRight: '10px',
-});
-
-globalStyle('button, input, textarea, select', {
-  font: 'inherit',
-  color: 'inherit',
-});
-
-globalStyle('.app', {
-  display: 'flex',
-  flexDirection: 'column',
-  height: '100vh',
-});
-
-globalStyle('.btn', {
+export const btn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -85,94 +45,109 @@ globalStyle('.btn', {
   fontWeight: 500,
   lineHeight: 1.2,
   whiteSpace: 'nowrap',
+  selectors: {
+    '&:hover': {
+      background: surfaces.hover,
+    },
+    '&:disabled': {
+      opacity: 0.55,
+      cursor: 'not-allowed',
+    },
+  },
 });
 
-globalStyle('.btn:hover', {
-  background: surfaces.hover,
-});
-
-globalStyle('.btn-sm', {
+export const btnSm = style({
   padding: '4px 8px',
   fontSize: '0.78rem',
 });
 
-globalStyle('.btn-primary', {
+export const btnPrimary = style({
   background: surfaces.formAccent,
   borderColor: borders.accent,
   color: text.inverted,
+  selectors: {
+    '&:hover': {
+      background: surfaces.formAccentHover,
+    },
+  },
 });
 
-globalStyle('.btn-primary:hover', {
-  background: surfaces.formAccentHover,
-});
-
-globalStyle('.btn-continue', {
+export const btnContinue = style({
   background: surfaces.brandAccent,
   borderColor: borders.brandAccent,
   color: text.inverted,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.brandAccentHover,
+      borderColor: borders.brandAccent,
+    },
+  },
 });
 
-globalStyle('.btn-continue:hover:not(:disabled)', {
-  background: surfaces.brandAccentHover,
-  borderColor: borders.brandAccent,
-});
-
-globalStyle('.btn-danger', {
+export const btnDanger = style({
   background: tones.critical.background,
   borderColor: tones.critical.border,
   color: tones.critical.color,
 });
 
-globalStyle('.btn-warning', {
+export const btnWarning = style({
   background: tones.caution.background,
   borderColor: tones.caution.border,
   color: tones.caution.color,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.cautionLight,
+      borderColor: borders.caution,
+    },
+  },
 });
 
-globalStyle('.btn-warning:hover:not(:disabled)', {
-  background: surfaces.cautionLight,
-  borderColor: borders.caution,
-});
-
-globalStyle('.btn-warning-active, .btn-warning-active:disabled', {
+export const btnWarningActive = style({
   opacity: 1,
   background: tones.caution.background,
   borderColor: borders.caution,
   color: tones.caution.color,
   boxShadow: `0 0 0 1px ${borders.cautionLight}`,
   cursor: 'progress',
+  selectors: {
+    '&:disabled': {
+      opacity: 1,
+      background: tones.caution.background,
+      borderColor: borders.caution,
+      color: tones.caution.color,
+      boxShadow: `0 0 0 1px ${borders.cautionLight}`,
+      cursor: 'progress',
+    },
+  },
 });
 
-globalStyle('.btn-conflict', {
+export const btnConflict = style({
   background: tones.critical.background,
   borderColor: borders.critical,
   color: tones.critical.color,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.critical,
+      borderColor: borders.critical,
+      color: text.inverted,
+    },
+  },
 });
 
-globalStyle('.btn-conflict:hover:not(:disabled)', {
-  background: surfaces.critical,
-  borderColor: borders.critical,
-  color: text.inverted,
-});
-
-globalStyle('.btn-muted', {
+export const btnMuted = style({
   background: tones.neutral.background,
   borderColor: tones.neutral.border,
   color: tones.neutral.color,
   whiteSpace: 'nowrap',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.hover,
+      borderColor: borders.strong,
+      color: text.primary,
+    },
+  },
 });
 
-globalStyle('.btn-muted:hover:not(:disabled)', {
-  background: surfaces.hover,
-  borderColor: borders.strong,
-  color: text.primary,
-});
-
-globalStyle('.btn:disabled', {
-  opacity: 0.55,
-  cursor: 'not-allowed',
-});
-
-globalStyle('.spin', {
+export const spin = style({
   animation: `${spinKeyframes} 1s linear infinite`,
 });

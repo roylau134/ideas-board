@@ -125,7 +125,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await expect(
       page.getByRole('heading', { name: 'Ideas Board', level: 1 }),
     ).toBeVisible();
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Card' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Repo Settings' }),
@@ -149,7 +151,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     );
     expect(bodyBg).toBe('rgb(255, 255, 255)');
 
-    const normalCard = page.locator('.card', {
+    const normalCard = page.locator('[data-testid="card"]', {
       hasText: 'Migrate header & banners to Braid',
     });
     await expect(normalCard).toBeVisible();
@@ -159,9 +161,12 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     expect(normalCardBg).toBe('rgb(255, 255, 255)');
 
     // Conflict and cancelled cards use light Braid tones (no dark-slate leftovers)
-    const conflictCard = page.locator('.card-conflict', {
-      hasText: 'Resolve conflict with Braid critical tone',
-    });
+    const conflictCard = page.locator(
+      '[data-testid="card"][data-conflict="true"]',
+      {
+        hasText: 'Resolve conflict with Braid critical tone',
+      },
+    );
     await expect(conflictCard).toBeVisible();
     const conflictBg = await conflictCard.evaluate(
       (el) => getComputedStyle(el).backgroundColor,
@@ -169,9 +174,12 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     expect(conflictBg).not.toBe('rgb(255, 255, 255)');
     expect(conflictBg).not.toContain('30, 41, 59');
 
-    const cancelledCard = page.locator('.card-cancelled', {
-      hasText: 'Cancelled card with Braid neutral tone',
-    });
+    const cancelledCard = page.locator(
+      '[data-testid="card"][data-cancelled="true"]',
+      {
+        hasText: 'Cancelled card with Braid neutral tone',
+      },
+    );
     await expect(cancelledCard).toBeVisible();
     const cancelledBg = await cancelledCard.evaluate(
       (el) => getComputedStyle(el).backgroundColor,
@@ -179,7 +187,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     expect(cancelledBg).not.toContain('30, 41, 59');
 
     // Card key badge uses high-contrast Braid foreground color (not legacy #cbd5e1)
-    const keyBadge = normalCard.locator('.card-key-badge');
+    const keyBadge = normalCard.locator('[data-testid="card-key-badge"]');
     await expect(keyBadge).toBeVisible();
     const keyBadgeColor = await keyBadge.evaluate(
       (el) => getComputedStyle(el).color,
@@ -194,7 +202,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Open New Card modal and verify Braid form controls (TextField, Textarea, Dropdown)
     await page.getByRole('button', { name: 'New Card' }).click();
-    const newCardModal = page.locator('.modal');
+    const newCardModal = page.locator('[data-testid="modal"]');
     await expect(newCardModal).toBeVisible();
     const modalBg = await newCardModal.evaluate(
       (el) => getComputedStyle(el).backgroundColor,
@@ -213,7 +221,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Open Repo Settings modal and verify Braid TextFields & Checkboxes
     await page.getByRole('button', { name: 'Repo Settings' }).click();
-    const settingsModal = page.locator('.modal');
+    const settingsModal = page.locator('[data-testid="modal"]');
     await expect(settingsModal).toBeVisible();
     await expect(
       settingsModal.getByLabel('Local Cloned Repo Path'),
@@ -245,15 +253,14 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     ).toBeVisible();
 
     // 1. Header controls should share a uniform height (±2px) and stay single-line
+    const headerActions = page.locator('[data-testid="header-actions"]');
     const headerControls = [
-      page.locator('.repo-pill'),
-      page.locator('.model-selector'),
-      page.locator('.header-actions .btn', { hasText: 'Resume Pickup' }),
-      page.locator('.refresh-pill'),
-      page
-        .locator('.header-actions')
-        .getByRole('button', { name: 'Repo Settings' }),
-      page.locator('.header-actions').getByRole('button', { name: 'New Card' }),
+      page.locator('[data-testid="repo-pill"]'),
+      page.locator('[data-testid="model-selector"]'),
+      headerActions.getByRole('button', { name: 'Resume Pickup' }),
+      page.locator('[data-testid="refresh-pill"]'),
+      headerActions.getByRole('button', { name: 'Repo Settings' }),
+      headerActions.getByRole('button', { name: 'New Card' }),
     ];
 
     const headerHeights: number[] = [];
@@ -269,14 +276,14 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Repo pill leading icon should not be squished by long paths
     const repoPillSvgBox = await page
-      .locator('.repo-pill svg')
+      .locator('[data-testid="repo-pill"] svg')
       .first()
       .boundingBox();
     expect(repoPillSvgBox).not.toBeNull();
     expect(repoPillSvgBox!.width).toBeGreaterThanOrEqual(14);
 
     // 2. All column headers should share a uniform height (±2px) with non-overlapping title & meta
-    const columnHeaders = page.locator('.column-header');
+    const columnHeaders = page.locator('[data-testid="column-header"]');
     const columnCount = await columnHeaders.count();
     expect(columnCount).toBeGreaterThanOrEqual(5);
 
@@ -287,8 +294,8 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       expect(box).not.toBeNull();
       colHeaderHeights.push(box!.height);
 
-      const title = header.locator('.column-title');
-      const meta = header.locator('.column-header-meta');
+      const title = header.locator('[data-testid="column-title"]');
+      const meta = header.locator('[data-testid="column-header-meta"]');
       const titleBox = await title.boundingBox();
       const metaBox = await meta.boundingBox();
       expect(titleBox).not.toBeNull();
@@ -305,9 +312,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Column header pill buttons should stay single-line (height <= 26px)
     for (const selector of [
-      '.column-pickup-btn',
-      '.column-plan-btn',
-      '.column-sync-btn',
+      '[data-testid="column-pickup-btn"]',
+      '[data-testid="column-plan-btn"]',
+      '[data-testid="column-sync-btn"]',
     ]) {
       const btn = page.locator(selector).first();
       await expect(btn).toBeVisible();
@@ -318,23 +325,18 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // 3. CardModal footer buttons should share a uniform height (±2px) and stay single-line
     await page
-      .locator('.card', {
+      .locator('[data-testid="card"]', {
         hasText: 'Resolve conflict with Braid critical tone',
       })
       .click();
-    const cardModal = page.locator('.modal');
+    const cardModal = page.locator('[data-testid="modal"]');
     await expect(cardModal).toBeVisible();
 
+    const modalFooter = cardModal.locator('[data-testid="modal-footer"]');
     const footerButtons = [
-      cardModal
-        .locator('.modal-footer')
-        .getByRole('button', { name: 'Delete' }),
-      cardModal
-        .locator('.modal-footer')
-        .getByRole('button', { name: 'Resolve Conflict' }),
-      cardModal
-        .locator('.modal-footer')
-        .getByRole('button', { name: 'Run Agent Now' }),
+      modalFooter.getByRole('button', { name: 'Delete' }),
+      modalFooter.getByRole('button', { name: 'Resolve Conflict' }),
+      modalFooter.getByRole('button', { name: 'Run Agent Now' }),
     ];
 
     const footerHeights: number[] = [];

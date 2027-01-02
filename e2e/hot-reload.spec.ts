@@ -170,44 +170,60 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
-    const inProgressCol = page.locator('.column', {
-      has: page.locator('.column-title', { hasText: 'In Progress' }),
+    const inProgressCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
     });
-    const prReviewCol = page.locator('.column', {
-      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    const prReviewCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
 
     // Open card modal and start the agent manually.
-    await page.locator('.card', { hasText: 'Hot Reload Live Card' }).click();
-    const modal = page.locator('.modal');
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Hot Reload Live Card' })
+      .click();
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
 
     // Confirm live progress before server reload.
-    await expect(modal.locator('.modal-header .status-pill')).toHaveText(
-      'Running',
-    );
-    await expect(modal.locator('.progress-panel')).toContainText(
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Running');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
       'server/server.ts',
     );
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Hot Reload Live Card' }),
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Hot Reload Live Card',
+      }),
     ).toBeVisible();
 
     // Hot-reload the server process without refreshing the browser page.
     await srv.reload();
 
     // Browser automatically reconnects WebSocket and receives reattached running state.
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible({
-      timeout: 8_000,
-    });
-    await expect(modal.locator('.modal-header .status-pill')).toHaveText(
-      'Running',
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible({ timeout: 8_000 });
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Running');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'reattached',
     );
-    await expect(modal.locator('.progress-panel')).toContainText('reattached');
-    await expect(modal.locator('.progress-panel')).toContainText(
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
       'Reattached after server reload',
     );
     await expect(
@@ -217,18 +233,20 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
     // Release the detached agent so it emits post-reload step + PR_URL and completes.
     fs.writeFileSync(gateFile, 'continue', 'utf8');
 
-    await expect(modal.locator('.progress-panel')).toContainText(
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
       'npm run test:all',
       {
         timeout: 8_000,
       },
     );
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Hot Reload Live Card' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Hot Reload Live Card',
+      }),
     ).toBeVisible({
       timeout: 8_000,
     });
-    await expect(modal.locator('.pr-link')).toContainText(
+    await expect(modal.locator('[data-testid="pr-link"]')).toContainText(
       'https://github.com/roylau134/ideas-board/pull/404',
     );
     await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
@@ -270,21 +288,23 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
 
     await page.goto(srv.baseUrl);
     await page
-      .locator('.card', { hasText: 'Killable Reattached Card' })
+      .locator('[data-testid="card"]', { hasText: 'Killable Reattached Card' })
       .click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(modal.locator('.comments')).toContainText(
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'LONG_RUNNING_BEFORE_RELOAD',
     );
 
     // Hot-reload the server mid-run.
     await srv.reload();
 
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible({
-      timeout: 8_000,
-    });
-    await expect(modal.locator('.progress-panel')).toContainText('reattached');
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible({ timeout: 8_000 });
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'reattached',
+    );
 
     const killBtn = modal.getByRole('button', { name: 'Kill Agent' });
     await expect(killBtn).toBeVisible();
@@ -296,7 +316,7 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
         timeout: 8_000,
       },
     );
-    await expect(modal.locator('.comments')).toContainText(
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'Agent stopped by user.',
     );
   });

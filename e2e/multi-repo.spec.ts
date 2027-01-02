@@ -154,20 +154,20 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
     await page.getByRole('button', { name: 'Create Card' }).click();
 
     // Both cards should be visible with their repo badges and distinct auto-assigned colors.
-    const alphaWrap = page.locator('.card-repo-accent-wrap', {
+    const alphaWrap = page.locator('[data-testid="card-repo-accent-wrap"]', {
       hasText: 'Build navbar',
     });
-    const betaWrap = page.locator('.card-repo-accent-wrap', {
+    const betaWrap = page.locator('[data-testid="card-repo-accent-wrap"]', {
       hasText: 'Add health endpoint',
     });
     await expect(alphaWrap).toBeVisible();
-    await expect(alphaWrap.locator('.card-repo-badge')).toHaveText(
-      'frontend-app',
-    );
+    await expect(
+      alphaWrap.locator('[data-testid="card-repo-badge"]'),
+    ).toHaveText('frontend-app');
     await expect(betaWrap).toBeVisible();
-    await expect(betaWrap.locator('.card-repo-badge')).toHaveText(
-      'Backend API',
-    );
+    await expect(
+      betaWrap.locator('[data-testid="card-repo-badge"]'),
+    ).toHaveText('Backend API');
 
     const alphaAutoColor = await alphaWrap.getAttribute('data-repo-color');
     const betaAutoColor = await betaWrap.getAttribute('data-repo-color');
@@ -190,7 +190,7 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     await page.reload();
     await expect(
-      page.locator('.card-repo-accent-wrap', {
+      page.locator('[data-testid="card-repo-accent-wrap"]', {
         hasText: 'Add health endpoint',
       }),
     ).toHaveAttribute('data-repo-color', 'rose');
@@ -207,7 +207,7 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
     await page.getByRole('button', { name: 'Save Settings' }).click();
 
     await expect(
-      page.locator('.card-repo-accent-wrap', {
+      page.locator('[data-testid="card-repo-accent-wrap"]', {
         hasText: 'Add health endpoint',
       }),
     ).toHaveAttribute('data-repo-color', betaAutoColor!);
@@ -215,15 +215,17 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
     // Filter board to Backend API only.
     await repoFilter.selectOption({ label: 'Backend API' });
     await expect(
-      page.locator('.card', { hasText: 'Add health endpoint' }),
+      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }),
     ).toBeVisible();
     await expect(
-      page.locator('.card', { hasText: 'Build navbar' }),
+      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }),
     ).toHaveCount(0);
 
     // Switch back to All Repos and reassign "Build navbar" to Backend API in CardModal.
     await repoFilter.selectOption('all');
-    await page.locator('.card', { hasText: 'Build navbar' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+      .click();
     await page
       .locator('#card-detail-repo')
       .selectOption({ label: 'Backend API' });
@@ -231,8 +233,8 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     await expect(
       page
-        .locator('.card', { hasText: 'Build navbar' })
-        .locator('.card-repo-badge'),
+        .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('Backend API');
   } finally {
     await server.close();

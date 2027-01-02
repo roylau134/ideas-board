@@ -157,8 +157,8 @@ const timer = setInterval(() => {
     await page.goto(srv.baseUrl);
 
     const columnByTitle = (title: string) =>
-      page.locator('section.column').filter({
-        has: page.locator('.column-title', { hasText: title }),
+      page.locator('section[data-testid="column"]').filter({
+        has: page.locator('[data-testid="column-title"]', { hasText: title }),
       });
 
     const todoCol = columnByTitle('TODO');
@@ -166,54 +166,74 @@ const timer = setInterval(() => {
     const prReviewCol = columnByTitle('PR Review');
 
     // Default limit is 2 -> In Progress header shows "0/2 max"
-    await expect(inProgressCol.locator('.column-count')).toHaveText('0/2 max');
+    await expect(
+      inProgressCol.locator('[data-testid="column-count"]'),
+    ).toHaveText('0/2 max');
 
     // Open Settings modal, verify default value is 2, lower it to 1 and save
     await page.getByRole('button', { name: 'Settings' }).click();
-    const settingsModal = page.locator('.modal');
+    const settingsModal = page.locator('[data-testid="modal"]');
     const maxInput = settingsModal.getByLabel('Max Concurrent Running Cards');
     await expect(maxInput).toHaveValue('2');
     await maxInput.fill('1');
     await settingsModal.getByRole('button', { name: 'Save Settings' }).click();
     await expect(settingsModal).toHaveCount(0);
 
-    await expect(inProgressCol.locator('.column-count')).toHaveText('0/1 max');
+    await expect(
+      inProgressCol.locator('[data-testid="column-count"]'),
+    ).toHaveText('0/1 max');
 
     // Start card 1 -> runs immediately, In Progress shows 1/1 max
-    await todoCol.locator('.card', { hasText: 'e2e-card-1' }).click();
-    const cardModal = page.locator('.modal');
+    await todoCol
+      .locator('[data-testid="card"]', { hasText: 'e2e-card-1' })
+      .click();
+    const cardModal = page.locator('[data-testid="modal"]');
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
     await expect(
       cardModal.getByRole('button', { name: 'Kill Agent' }),
     ).toBeVisible();
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
-    await expect(inProgressCol.locator('.column-count')).toHaveText('1/1 max');
     await expect(
-      inProgressCol.locator('.card', { hasText: 'e2e-card-1' }),
+      inProgressCol.locator('[data-testid="column-count"]'),
+    ).toHaveText('1/1 max');
+    await expect(
+      inProgressCol.locator('[data-testid="card"]', { hasText: 'e2e-card-1' }),
     ).toBeVisible();
 
     // Start card 2 while card 1 is running -> card 2 stays queued in TODO
-    await todoCol.locator('.card', { hasText: 'e2e-card-2' }).click();
+    await todoCol
+      .locator('[data-testid="card"]', { hasText: 'e2e-card-2' })
+      .click();
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
     await expect(
       cardModal.getByRole('button', { name: 'Cancel Queue' }),
     ).toBeVisible();
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
-    const queuedCard2 = todoCol.locator('.card', { hasText: 'e2e-card-2' });
+    const queuedCard2 = todoCol.locator('[data-testid="card"]', {
+      hasText: 'e2e-card-2',
+    });
     await expect(queuedCard2).toBeVisible();
-    await expect(queuedCard2.locator('.status-queued')).toHaveText('Queued');
-    await expect(inProgressCol.locator('.column-count')).toHaveText('1/1 max');
+    await expect(
+      queuedCard2.locator(
+        '[data-testid="card-status-pill"][data-variant="queued"]',
+      ),
+    ).toHaveText('Queued');
+    await expect(
+      inProgressCol.locator('[data-testid="column-count"]'),
+    ).toHaveText('1/1 max');
 
     // Raise Max Concurrent Running Cards from 1 to 2 -> card 2 drains and starts immediately
     await page.getByRole('button', { name: 'Settings' }).click();
     await settingsModal.getByLabel('Max Concurrent Running Cards').fill('2');
     await settingsModal.getByRole('button', { name: 'Save Settings' }).click();
 
-    await expect(inProgressCol.locator('.column-count')).toHaveText('2/2 max');
     await expect(
-      inProgressCol.locator('.card', { hasText: 'e2e-card-2' }),
+      inProgressCol.locator('[data-testid="column-count"]'),
+    ).toHaveText('2/2 max');
+    await expect(
+      inProgressCol.locator('[data-testid="card"]', { hasText: 'e2e-card-2' }),
     ).toBeVisible();
 
     // Release both workers -> both finish cleanly in PR Review and count returns to 0/2 max
@@ -229,11 +249,13 @@ const timer = setInterval(() => {
     );
 
     await expect(
-      prReviewCol.locator('.card', { hasText: 'e2e-card-1' }),
+      prReviewCol.locator('[data-testid="card"]', { hasText: 'e2e-card-1' }),
     ).toBeVisible();
     await expect(
-      prReviewCol.locator('.card', { hasText: 'e2e-card-2' }),
+      prReviewCol.locator('[data-testid="card"]', { hasText: 'e2e-card-2' }),
     ).toBeVisible();
-    await expect(inProgressCol.locator('.column-count')).toHaveText('0/2 max');
+    await expect(
+      inProgressCol.locator('[data-testid="column-count"]'),
+    ).toHaveText('0/2 max');
   });
 });

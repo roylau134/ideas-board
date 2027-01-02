@@ -176,29 +176,39 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     srv = await startTestServer();
     await page.goto(srv.baseUrl, { waitUntil: 'networkidle' });
 
-    const headerLeft = page.locator('.header-left');
-    const headerActions = page.locator('.header-actions');
+    const headerLeft = page.locator('[data-testid="header-left"]');
+    const headerActions = page.locator('[data-testid="header-actions"]');
 
     // Control is moved out of LHS and placed inside RHS (.header-actions)
-    await expect(headerLeft.locator('.refresh-pill')).toHaveCount(0);
-    const control = headerActions.locator('.refresh-pill');
+    await expect(
+      headerLeft.locator('[data-testid="refresh-pill"]'),
+    ).toHaveCount(0);
+    const control = headerActions.locator('[data-testid="refresh-pill"]');
     await expect(control).toBeVisible();
 
     // No separate standalone "Refresh" button exists in header actions
     await expect(
-      headerActions.locator('button.btn', { hasText: /^Refresh$/ }),
+      headerActions.locator('button', { hasText: /^Refresh$/ }),
     ).toHaveCount(0);
 
     // Control defaults to 30s active countdown and compact geometry on the RHS
-    const triggerBtn = control.locator('button.refresh-trigger-btn');
-    const toggleBtn = control.locator('button.refresh-toggle-btn');
+    const triggerBtn = control.locator(
+      'button[data-testid="refresh-trigger-btn"]',
+    );
+    const toggleBtn = control.locator(
+      'button[data-testid="refresh-toggle-btn"]',
+    );
     await expect(triggerBtn).toBeVisible();
     await expect(toggleBtn).toBeVisible();
 
-    await expect(control).toHaveClass(/refresh-active/);
-    await expect(control.locator('.refresh-label')).toHaveText(/^\d+s$/);
+    await expect(control).toHaveAttribute('data-phase', 'active');
+    await expect(control.locator('[data-testid="refresh-label"]')).toHaveText(
+      /^\d+s$/,
+    );
     const labelText =
-      (await control.locator('.refresh-label').textContent())?.trim() ?? '';
+      (
+        await control.locator('[data-testid="refresh-label"]').textContent()
+      )?.trim() ?? '';
     const seconds = Number.parseInt(labelText, 10);
     expect(seconds).toBeGreaterThan(5);
     expect(seconds).toBeLessThanOrEqual(30);
@@ -253,17 +263,23 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
 
     await page.goto(srv.baseUrl, { waitUntil: 'networkidle' });
 
-    const control = page.locator('.header-actions .refresh-pill');
-    const triggerBtn = control.locator('button.refresh-trigger-btn');
-    const toggleBtn = control.locator('button.refresh-toggle-btn');
+    const control = page.locator(
+      '[data-testid="header-actions"] [data-testid="refresh-pill"]',
+    );
+    const triggerBtn = control.locator(
+      'button[data-testid="refresh-trigger-btn"]',
+    );
+    const toggleBtn = control.locator(
+      'button[data-testid="refresh-toggle-btn"]',
+    );
 
     const columnByTitle = (title: string) =>
-      page.locator('section.column').filter({
-        has: page.locator('.column-title', { hasText: title }),
+      page.locator('section[data-testid="column"]').filter({
+        has: page.locator('[data-testid="column-title"]', { hasText: title }),
       });
 
     await expect(
-      columnByTitle('PR Review').locator('.card-title', {
+      columnByTitle('PR Review').locator('[data-testid="card-title"]', {
         hasText: 'Merged PR via RHS refresh',
       }),
     ).toBeVisible();
@@ -271,8 +287,10 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     // Pause auto-refresh via integrated toggle button
     await expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
     await toggleBtn.click();
-    await expect(control).toHaveClass(/refresh-paused/);
-    await expect(control.locator('.refresh-label')).toHaveText('Paused');
+    await expect(control).toHaveAttribute('data-phase', 'paused');
+    await expect(control.locator('[data-testid="refresh-label"]')).toHaveText(
+      'Paused',
+    );
     await expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(toggleBtn).toHaveAttribute(
       'aria-label',
@@ -300,22 +318,26 @@ test.describe('Compact RHS auto-update & merged Refresh control (Playwright E2E)
     await triggerBtn.click();
 
     await expect(
-      columnByTitle('Done').locator('.card-title', {
+      columnByTitle('Done').locator('[data-testid="card-title"]', {
         hasText: 'Merged PR via RHS refresh',
       }),
     ).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('.sync-banner-success')).toContainText(
-      'Auto-synced: moved 1 merged PR to Done.',
-    );
+    await expect(
+      page.locator('[data-testid="sync-banner-success"]'),
+    ).toContainText('Auto-synced: moved 1 merged PR to Done.');
 
     // Resume auto-refresh -> settles back to active 30s countdown after initial refresh pulse
     await toggleBtn.click();
     await expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(toggleBtn).toHaveAttribute('aria-label', 'Pause auto-refresh');
-    await expect(control).toHaveClass(/refresh-active/);
-    await expect(control.locator('.refresh-label')).toHaveText(/^\d+s$/);
+    await expect(control).toHaveAttribute('data-phase', 'active');
+    await expect(control.locator('[data-testid="refresh-label"]')).toHaveText(
+      /^\d+s$/,
+    );
     const resumedLabel =
-      (await control.locator('.refresh-label').textContent())?.trim() ?? '';
+      (
+        await control.locator('[data-testid="refresh-label"]').textContent()
+      )?.trim() ?? '';
     expect(Number.parseInt(resumedLabel, 10)).toBeGreaterThan(5);
     expect(Number.parseInt(resumedLabel, 10)).toBeLessThanOrEqual(30);
   });
