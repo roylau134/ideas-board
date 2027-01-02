@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Clock,
   ExternalLink,
+  FolderGit2,
   GitMerge,
   Link2,
   MessageSquare,
@@ -32,6 +33,7 @@ import * as progressLogsStyles from '../styles/progress-logs.css';
 
 interface BoardCardProps {
   card: Card;
+  repoName?: string;
   nowMs: number;
   resolvingFromCard: boolean;
   onDragStart: () => void;
@@ -42,6 +44,7 @@ interface BoardCardProps {
 
 export function BoardCard({
   card,
+  repoName,
   nowMs,
   resolvingFromCard,
   onDragStart,
@@ -95,6 +98,12 @@ export function BoardCard({
     >
       <div className={cardStyles.cardHeaderRow}>
         <CardKeyBadge card={card} />
+        {repoName && (
+          <span className="card-repo-badge" title={`Repository: ${repoName}`}>
+            <FolderGit2 size={10} aria-hidden="true" />
+            {repoName}
+          </span>
+        )}
       </div>
       <div className={cardStyles.cardTitle} data-testid="card-title">
         <Text size="small" weight="medium">

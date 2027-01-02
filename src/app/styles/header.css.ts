@@ -217,6 +217,45 @@ export const repoPillText = style({
   minWidth: 0,
 });
 
+export const repoFilter = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  minHeight: '36px',
+  padding: '4px 8px',
+  borderRadius: '6px',
+  background: surfaces.subtle,
+  border: `1px solid ${borders.standard}`,
+  color: text.secondary,
+  fontSize: '0.82rem',
+  selectors: {
+    '&:hover, &:focus-within': {
+      borderColor: borders.accent,
+    },
+  },
+});
+
+export const repoFilterIcon = style({
+  color: text.secondary,
+  flexShrink: 0,
+});
+
+export const repoFilterSelect = style({
+  background: 'transparent',
+  border: 'none',
+  color: text.primary,
+  fontSize: '0.82rem',
+  maxWidth: '200px',
+  padding: '2px 4px',
+  outline: 'none',
+  cursor: 'pointer',
+});
+
+globalStyle(`${repoFilterSelect} option`, {
+  background: surfaces.surface,
+  color: text.primary,
+});
+
 export const modelSelector = style({
   display: 'inline-flex',
   alignItems: 'center',

@@ -129,6 +129,7 @@ export interface CardPlan {
 export interface Card {
   id: string;
   key?: string;
+  repoId?: string;
   title: string;
   description: string;
   column: ColumnId;
@@ -157,9 +158,18 @@ export interface LocalModelsState {
   error?: string;
 }
 
+export interface RepoEntry {
+  id: string;
+  name: string;
+  path: string;
+  prompt: string;
+}
+
 export interface RepoConfig {
   repoPath: string;
   repoPrompt: string;
+  repos?: RepoEntry[];
+  defaultRepoId?: string;
   agentCommand: string;
   agentModel?: string;
   cardKeyPrefix?: string;

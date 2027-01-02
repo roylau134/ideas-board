@@ -536,4 +536,177 @@ for (const ev of events) {
     await fetch(`${baseUrl}/api/cards/${created2.id}/stop`, { method: 'POST' });
     await waitForCard(baseUrl, created2.id, (c) => c.agentStatus === 'idle');
   });
+
+  it('does not attach card.prUrl during streaming or finalization in plan mode', async () => {
+    const planWithPrStubPath = path.join(tempDir, 'plan-with-pr-stub.mjs');
+    fs.writeFileSync(
+      planWithPrStubPath,
+      `console.log('Reading test fixture: PR_URL: https://github.com/acme/app/pull/11');
+setTimeout(() => {
+  console.log('PLAN_START');
+  console.log('1. Fix PR URL detection');
+  console.log('PLAN_END');
+}, 250);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${planWithPrStubPath}`,
+        requirePlanApproval: true,
+        autoPickupPaused: true,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const createRes = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Plan mode ignores PR URLs',
+        description: 'Verify plan mode never sets card.prUrl live or on exit',
+        column: 'todo',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as Card;
+
+    const planRes = await fetch(`${baseUrl}/api/cards/${created.id}/plan`, { method: 'POST' });
+    assert.equal(planRes.status, 202);
+
+    // Wait for streamed output to be drained while the agent is still running
+    const streamingCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => (c.agentProgress?.outputBytes ?? 0) > 0,
+    );
+    assert.equal(streamingCard.prUrl, undefined);
+
+    // Wait for plan completion and verify prUrl is still unset
+    const finishedCard = await waitForCard(
+      baseUrl,
+      created.id,
+      (c) => c.agentStatus === 'idle' && c.plan?.status === 'awaiting_approval',
+    );
+    assert.equal(finishedCard.prUrl, undefined);
+    assert.match(finishedCard.plan?.content ?? '', /Fix PR URL detection/);
+  });
+
+  it('moves approved plan card immediately to in_progress both when running and when queued behind another running card', async () => {
+    const releaseFile = path.join(tempDir, 'release-approve-test.txt');
+    if (fs.existsSync(releaseFile)) fs.unlinkSync(releaseFile);
+
+    const gatedStubPath = path.join(tempDir, 'gated-implement-stub.mjs');
+    fs.writeFileSync(
+      gatedStubPath,
+      `import fs from 'node:fs';
+const releaseFile = ${JSON.stringify(releaseFile)};
+const timer = setInterval(() => {
+  if (fs.existsSync(releaseFile)) {
+    clearInterval(timer);
+    console.log('Implementing approved plan...');
+    console.log('PR_URL: https://github.com/acme/demo/pull/101');
+  }
+}, 40);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${gatedStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+        maxConcurrentCards: 1,
+      }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    // Create two cards in plan_review with plans awaiting approval
+    const createA = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Approve running card', column: 'plan_review' }),
+    });
+    const cardA = (await createA.json()) as Card;
+    await fetch(`${baseUrl}/api/cards/${cardA.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '## Plan A\n1. Do A' }),
+    });
+
+    const createB = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Approve queued card', column: 'plan_review' }),
+    });
+    const cardB = (await createB.json()) as Card;
+    await fetch(`${baseUrl}/api/cards/${cardB.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '## Plan B\n1. Do B' }),
+    });
+
+    // Approve card A (slot free) -> immediately moves to in_progress (running)
+    const approveARes = await fetch(`${baseUrl}/api/cards/${cardA.id}/approve-plan`, {
+      method: 'POST',
+    });
+    assert.equal(approveARes.status, 202);
+    const approveABody = (await approveARes.json()) as { ok: boolean; queued: boolean; card: Card };
+    assert.equal(approveABody.ok, true);
+    assert.equal(approveABody.queued, false);
+    assert.equal(approveABody.card.column, 'in_progress');
+    assert.equal(approveABody.card.agentStatus, 'running');
+    assert.equal(approveABody.card.plan?.status, 'approved');
+
+    // Approve card B (slot busy) -> immediately moves to in_progress (queued), not stuck in plan_review
+    const approveBRes = await fetch(`${baseUrl}/api/cards/${cardB.id}/approve-plan`, {
+      method: 'POST',
+    });
+    assert.equal(approveBRes.status, 202);
+    const approveBBody = (await approveBRes.json()) as { ok: boolean; queued: boolean; card: Card };
+    assert.equal(approveBBody.ok, true);
+    assert.equal(approveBBody.queued, true);
+    assert.equal(approveBBody.card.column, 'in_progress');
+    assert.equal(approveBBody.card.agentStatus, 'queued');
+    assert.equal(approveBBody.card.plan?.status, 'approved');
+
+    // Release both runs and verify both complete into pr_review
+    fs.writeFileSync(releaseFile, 'go', 'utf8');
+    await waitForCard(baseUrl, cardA.id, (c) => c.column === 'pr_review' && c.agentStatus === 'idle');
+    await waitForCard(baseUrl, cardB.id, (c) => c.column === 'pr_review' && c.agentStatus === 'idle');
+
+    // Invalid repoPath returns 400 without mutating plan status or moving out of plan_review
+    const createC = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Invalid config approve card', column: 'plan_review' }),
+    });
+    const cardC = (await createC.json()) as Card;
+    await fetch(`${baseUrl}/api/cards/${cardC.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '## Plan C' }),
+    });
+    await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ repoPath: '/nonexistent/ideas-board-invalid-path' }),
+    });
+    const approveCRes = await fetch(`${baseUrl}/api/cards/${cardC.id}/approve-plan`, {
+      method: 'POST',
+    });
+    assert.equal(approveCRes.status, 400);
+    const approveCBody = (await approveCRes.json()) as { ok: boolean; card: Card };
+    assert.equal(approveCBody.ok, false);
+    assert.equal(approveCBody.card.column, 'plan_review');
+    assert.equal(approveCBody.card.plan?.status, 'awaiting_approval');
+  });
 });

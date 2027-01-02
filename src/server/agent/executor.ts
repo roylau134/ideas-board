@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveCardRepo } from '../../shared/repos.js';
 import {
   normalizeMaxConcurrentCards,
   type AgentTaskMode,
@@ -9,6 +10,7 @@ import {
 } from '../../shared/types.js';
 import { buildAgentInvocation } from '../agent-progress/invocation.js';
 import { AgentProgressTracker } from '../agent-progress/tracker.js';
+import { detectLocalGithubRepoSync } from '../pr-sync/github-cli.js';
 import { extractReferencePrs } from '../pr-sync/parsers.js';
 import { store } from '../store.js';
 import {
@@ -123,7 +125,8 @@ export async function runAgentForCard(
   }
 
   const { config } = store.getState();
-  const repoPath = config.repoPath.trim();
+  const cardRepo = resolveCardRepo(card, config);
+  const repoPath = cardRepo.path.trim();
   const repoPathError = validateAgentRepoPath(repoPath);
   if (repoPathError) {
     cancelScheduledCard(cardId);
@@ -148,7 +151,10 @@ export async function runAgentForCard(
       triggerCommentId: options?.triggerCommentId,
       heartbeatIntervalMs: options?.heartbeatIntervalMs,
     });
-    if (card.agentStatus !== 'queued') {
+    const shouldMoveToInProgress = options?.mode === 'implement' && card.column === 'plan_review';
+    if (shouldMoveToInProgress) {
+      store.updateCard(cardId, { column: 'in_progress', agentStatus: 'queued' });
+    } else if (card.agentStatus !== 'queued') {
       store.updateCard(cardId, { agentStatus: 'queued' });
     }
     return;
@@ -163,7 +169,7 @@ export async function runAgentForCard(
     runMode,
     Boolean(config.requirePlanApproval),
   );
-  const prompt = buildPrompt(card, config.repoPrompt, mode, {
+  const prompt = buildPrompt(card, cardRepo.prompt, mode, {
     runMode,
     triggerCommentId: options?.triggerCommentId,
     requirePlanApproval: Boolean(config.requirePlanApproval),
@@ -182,6 +188,8 @@ export async function runAgentForCard(
   const runId = createRunId(cardId);
   const runDir = path.join(getRunsDir(), runId);
 
+  const expectedGithubRepo = detectLocalGithubRepoSync(repoPath) ?? undefined;
+
   const tracker = new AgentProgressTracker({
     runId,
     mode,
@@ -191,6 +199,7 @@ export async function runAgentForCard(
     initialLog,
     initialActivity,
     ignoredPrUrls: extractReferencePrs(card),
+    expectedGithubRepo,
     now: new Date(startedAtMs),
   });
 
@@ -217,6 +226,7 @@ export async function runAgentForCard(
     progressCommentId: progressComment?.id,
     initialLog,
     initialActivity,
+    expectedGithubRepo,
   };
 
   let runnerPid: number | undefined;

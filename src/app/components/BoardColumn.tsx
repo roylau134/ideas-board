@@ -1,6 +1,7 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
-import type { Card, ColumnId, SyncStatus } from '../../shared/types';
+import { resolveCardRepo } from '../../shared/repos';
+import type { Card, ColumnId, RepoConfig, SyncStatus } from '../../shared/types';
 import type { PickupDisplayState } from '../pickup-state';
 import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
@@ -12,6 +13,8 @@ import { cx } from '../styles/cx';
 interface BoardColumnProps {
   column: { id: ColumnId; title: string; description: string };
   cards: Card[];
+  config: RepoConfig;
+  showRepoBadge: boolean;
   runningCount: number;
   maxConcurrentCards: number;
   nowMs: number;
@@ -35,6 +38,8 @@ interface BoardColumnProps {
 export function BoardColumn({
   column,
   cards,
+  config,
+  showRepoBadge,
   runningCount,
   maxConcurrentCards,
   nowMs,
@@ -171,6 +176,7 @@ export function BoardColumn({
           <BoardCard
             key={card.id}
             card={card}
+            repoName={showRepoBadge ? resolveCardRepo(card, config).name : undefined}
             nowMs={nowMs}
             resolvingFromCard={Boolean(resolvingCardIds[card.id])}
             onDragStart={() => onDragStartCard(card.id)}

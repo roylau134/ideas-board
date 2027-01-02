@@ -4,7 +4,7 @@ import { Ban, RefreshCw, X } from 'lucide-react';
 import { getCardAction, getCardCreditError } from '../../shared/credit-error';
 import { canDraftPlanForCard } from '../../shared/plan';
 import { getAgentProgressSummary } from '../../shared/progress';
-import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type SyncStatus } from '../../shared/types';
+import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type RepoEntry, type SyncStatus } from '../../shared/types';
 import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
 import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
 import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
@@ -20,15 +20,18 @@ import * as cardStyles from '../styles/card.css';
 import * as detailStyles from '../styles/card-detail.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
+import { CardRepoField } from './RepoListEditor';
 
 interface CardModalProps {
   card: Card;
+  repos: RepoEntry[];
+  defaultRepoId: string;
   onCardUpdated: (updated: Card) => void;
   onSyncStatusUpdated: (next: SyncStatus | undefined) => void;
   onClose: () => void;
 }
 
-export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }: CardModalProps) {
+export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncStatusUpdated, onClose }: CardModalProps) {
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [checkingPrStatus, setCheckingPrStatus] = useState(false);
@@ -127,10 +130,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-    if (res.ok) {
-      const updated = (await res.json()) as Card;
-      onCardUpdated(updated);
-    }
+  if (res.ok) onCardUpdated((await res.json()) as Card);
   }
 
   async function savePrUrl(e: React.FormEvent) {
@@ -212,9 +212,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
     setResolveTriggeredInSession(true);
     try {
       const result = await resolveCardConflictApi(card.id);
-      if (result.card) {
-        onCardUpdated(result.card);
-      }
+      if (result.card) onCardUpdated(result.card);
       if (!result.ok) {
         setAwaitingResolvePickup(false);
         setResolveTriggeredInSession(false);
@@ -309,6 +307,8 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
                   </div>
                 )}
               </div>
+
+              <CardRepoField repos={repos} value={repos.some((r) => r.id === card.repoId) ? card.repoId! : defaultRepoId} disabled={card.agentStatus === 'running'} onChange={(repoId) => void updateField({ repoId })} />
 
               <CardPrSection
                 card={card}

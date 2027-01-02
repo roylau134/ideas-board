@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { findCardByRef, parseCardRefFromLocation } from '../shared/card-key';
+import { filterCardsByRepo, getNormalizedRepos } from '../shared/repos';
 import { COLUMNS, normalizeMaxConcurrentCards } from '../shared/types';
 import { BoardColumn } from './components/BoardColumn';
 import { BoardHeader } from './components/BoardHeader';
@@ -59,6 +60,14 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
+  const [selectedRepoFilter, setSelectedRepoFilter] = useState<string>('all');
+
+  const { repos, defaultRepoId } = getNormalizedRepos(state.config);
+  const activeRepoFilter =
+    selectedRepoFilter !== 'all' && repos.some((r) => r.id === selectedRepoFilter)
+      ? selectedRepoFilter
+      : 'all';
+  const visibleCards = filterCardsByRepo(state.cards, activeRepoFilter, state.config);
 
   useEffect(() => {
     const onPopState = () => {
@@ -94,6 +103,9 @@ export default function App() {
       <BoardHeader
         connected={connected}
         repoPath={state.config.repoPath}
+        repos={repos}
+        selectedRepoFilter={activeRepoFilter}
+        onSelectRepoFilter={setSelectedRepoFilter}
         agentModel={state.config.agentModel}
         localModels={state.localModels}
         scanningModels={scanningModels}
@@ -133,7 +145,9 @@ export default function App() {
           <BoardColumn
             key={col.id}
             column={col}
-            cards={state.cards.filter((c) => c.column === col.id)}
+            cards={visibleCards.filter((c) => c.column === col.id)}
+            config={state.config}
+            showRepoBadge={repos.length > 1}
             runningCount={runningCount}
             maxConcurrentCards={maxConcurrentCards}
             nowMs={nowMs}
@@ -161,7 +175,13 @@ export default function App() {
         ))}
       </main>
 
-      {showNewCard && <NewCardModal onClose={() => setShowNewCard(false)} />}
+      {showNewCard && (
+        <NewCardModal
+          repos={repos}
+          initialRepoId={activeRepoFilter !== 'all' ? activeRepoFilter : defaultRepoId}
+          onClose={() => setShowNewCard(false)}
+        />
+      )}
 
       {showSettings && (
         <SettingsModal
@@ -178,6 +198,8 @@ export default function App() {
       {selectedCard && (
         <CardModal
           card={selectedCard}
+          repos={repos}
+          defaultRepoId={defaultRepoId}
           onCardUpdated={applyCardUpdate}
           onSyncStatusUpdated={applySyncStatus}
           onClose={handleCloseCard}
