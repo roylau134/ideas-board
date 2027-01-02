@@ -149,7 +149,10 @@ export async function runAgentForCard(
       triggerCommentId: options?.triggerCommentId,
       heartbeatIntervalMs: options?.heartbeatIntervalMs,
     });
-    if (card.agentStatus !== 'queued') {
+    const shouldMoveToInProgress = options?.mode === 'implement' && card.column === 'plan_review';
+    if (shouldMoveToInProgress) {
+      store.updateCard(cardId, { column: 'in_progress', agentStatus: 'queued' });
+    } else if (card.agentStatus !== 'queued') {
       store.updateCard(cardId, { agentStatus: 'queued' });
     }
     return;
