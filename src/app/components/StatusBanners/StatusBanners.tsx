@@ -46,7 +46,8 @@ export function StatusBanners() {
             <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
           </Text>
           <Box flexShrink={0}>
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, styles.syncBannerBtn)}
               onClick={() => void toggleAutoPickup(false)}
@@ -54,7 +55,7 @@ export function StatusBanners() {
             >
               <Play size={13} />
               Resume Pickup
-            </button>
+            </Box>
           </Box>
         </Box>
       )}
@@ -69,7 +70,8 @@ export function StatusBanners() {
             <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
           </Text>
           <Box flexShrink={0}>
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, styles.syncBannerBtn)}
               onClick={() => void syncNow()}
@@ -80,7 +82,7 @@ export function StatusBanners() {
                 className={isSyncBusy ? baseStyles.spin : undefined}
               />
               Retry Sync
-            </button>
+            </Box>
           </Box>
         </Box>
       )}
@@ -94,14 +96,15 @@ export function StatusBanners() {
           <Text size="small">
             <Strong>Resolve conflict failed:</Strong> {cardActionError}
           </Text>
-          <button
+          <Box
+            component="button"
             type="button"
             className={styles.syncBannerDismiss}
             aria-label="Dismiss resolve conflict error"
             onClick={() => setCardActionError(null)}
           >
             <X size={14} />
-          </button>
+          </Box>
         </Box>
       )}
 
@@ -112,14 +115,15 @@ export function StatusBanners() {
           role="status"
         >
           <Text size="small">{recentSyncNotice}</Text>
-          <button
+          <Box
+            component="button"
             type="button"
             className={styles.syncBannerDismiss}
             aria-label="Dismiss sync notice"
             onClick={() => setRecentSyncNotice(null)}
           >
             <X size={14} />
-          </button>
+          </Box>
         </Box>
       )}
     </Box>

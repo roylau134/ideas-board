@@ -1,3 +1,4 @@
+import { Box } from 'braid-design-system';
 import { AlertTriangle, Pause, Play, RefreshCw } from 'lucide-react';
 
 import type { RefreshDisplayState } from '../../refresh-state/refresh-state.js';
@@ -26,7 +27,7 @@ export function RefreshControl({
     : 'Resume auto-refresh';
 
   return (
-    <div
+    <Box
       className={cx(
         headerStyles.refreshPill,
         headerStyles.refreshState[display.phase],
@@ -36,8 +37,9 @@ export function RefreshControl({
       role="group"
       aria-label="Board refresh and auto-update"
     >
-      <div className={headerStyles.refreshPillRow}>
-        <button
+      <Box className={headerStyles.refreshPillRow}>
+        <Box
+          component="button"
           type="button"
           className={headerStyles.refreshTriggerBtn}
           data-testid="refresh-trigger-btn"
@@ -53,22 +55,30 @@ export function RefreshControl({
           ) : (
             <>
               {display.phase === 'active' && (
-                <span className={headerStyles.refreshDot} aria-hidden="true" />
+                <Box
+                  component="span"
+                  className={headerStyles.refreshDot}
+                  aria-hidden="true"
+                />
               )}
               <RefreshCw size={12} />
             </>
           )}
-          <span
+          <Box
+            component="span"
             className={headerStyles.refreshLabel}
             data-testid="refresh-label"
           >
             {display.label}
-          </span>
+          </Box>
           {display.detail && (
-            <span className={headerStyles.refreshDetail}>{display.detail}</span>
+            <Box component="span" className={headerStyles.refreshDetail}>
+              {display.detail}
+            </Box>
           )}
-        </button>
-        <button
+        </Box>
+        <Box
+          component="button"
           type="button"
           className={headerStyles.refreshToggleBtn}
           data-testid="refresh-toggle-btn"
@@ -78,14 +88,19 @@ export function RefreshControl({
           aria-pressed={!autoRefreshEnabled}
         >
           {autoRefreshEnabled ? <Pause size={10} /> : <Play size={10} />}
-        </button>
-      </div>
-      <span className={headerStyles.refreshProgressTrack} aria-hidden="true">
-        <span
+        </Box>
+      </Box>
+      <Box
+        component="span"
+        className={headerStyles.refreshProgressTrack}
+        aria-hidden="true"
+      >
+        <Box
+          component="span"
           className={headerStyles.refreshProgressFill}
           style={{ width: `${display.progressPct}%` }}
         />
-      </span>
-    </div>
+      </Box>
+    </Box>
   );
 }

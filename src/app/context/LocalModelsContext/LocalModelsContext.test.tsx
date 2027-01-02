@@ -29,7 +29,7 @@ describe('LocalModelsContext', () => {
       () =>
         renderToStaticMarkup(
           <LocalModelsProvider>
-            <div />
+            <></>
           </LocalModelsProvider>,
         ),
       /useBoard must be used within a BoardProvider/,
@@ -42,9 +42,9 @@ describe('LocalModelsContext', () => {
     function Consumer() {
       captured = useLocalModelsContext();
       return (
-        <div>
+        <>
           {`${captured.scanningModels}:${captured.updatingModel}:${String(captured.modelActionError)}`}
-        </div>
+        </>
       );
     }
 
@@ -56,7 +56,7 @@ describe('LocalModelsContext', () => {
       </BoardProvider>,
     );
 
-    assert.equal(html, '<div>false:false:null</div>');
+    assert.equal(html, 'false:false:null');
     assert.ok(captured !== null);
     const ctx: LocalModelsContextValue = captured;
     assert.equal(ctx.agentModel, '');

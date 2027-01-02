@@ -1,3 +1,4 @@
+import { Box } from 'braid-design-system';
 import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 
 import { isTerminalColumn, type Card } from '../../../shared/types';
@@ -37,29 +38,38 @@ export function CardPrSection({
   const prStatusBadge = getPrStatusBadge(card.prStatus);
 
   return (
-    <div className={modalStyles.field}>
-      <label className={modalStyles.fieldLabel}>
+    <Box className={modalStyles.field}>
+      <Box component="label" className={modalStyles.fieldLabel}>
         Pull Request URL (tracked by auto-refresh for merged → Done &amp; closed
         → Triage)
-      </label>
-      <form onSubmit={onSavePrUrl} className={modalStyles.inputRow}>
-        <input
+      </Box>
+      <Box
+        component="form"
+        onSubmit={onSavePrUrl}
+        className={modalStyles.inputRow}
+      >
+        <Box
+          component="input"
           className={modalStyles.input}
           placeholder="https://github.com/owner/repo/pull/123"
           value={prUrlDraft}
-          onChange={(e) => onChangePrUrlDraft(e.target.value)}
+          onChange={(e) =>
+            onChangePrUrlDraft((e.currentTarget as HTMLInputElement).value)
+          }
         />
         {prUrlDirty && (
-          <button
+          <Box
+            component="button"
             type="submit"
             className={cx(baseStyles.btn, baseStyles.btnPrimary)}
             disabled={savingPrUrl}
           >
             {savingPrUrl ? 'Saving...' : 'Save'}
-          </button>
+          </Box>
         )}
         {!isTerminalColumn(card.column) && (
-          <button
+          <Box
+            component="button"
             type="button"
             className={baseStyles.btn}
             onClick={onCheckPrStatus}
@@ -71,13 +81,14 @@ export function CardPrSection({
               className={checkingPrStatus ? baseStyles.spin : undefined}
             />
             {checkingPrStatus ? 'Checking...' : 'Check Status'}
-          </button>
+          </Box>
         )}
-      </form>
+      </Box>
       {(card.prUrl || (prStatusBadge && card.column !== 'cancelled')) && (
-        <div className={prStyles.prLinkRow}>
+        <Box className={prStyles.prLinkRow}>
           {card.prUrl && (
-            <a
+            <Box
+              component="a"
               className={prStyles.prLink}
               data-testid="pr-link"
               href={card.prUrl}
@@ -86,10 +97,11 @@ export function CardPrSection({
             >
               <ExternalLink size={14} />
               {card.prUrl}
-            </a>
+            </Box>
           )}
           {prStatusBadge && card.column !== 'cancelled' && (
-            <span
+            <Box
+              component="span"
               className={cx(
                 cardStyles.cardPrStatus,
                 cardStyles.cardPrStatusVariant[prStatusBadge.tone],
@@ -102,12 +114,12 @@ export function CardPrSection({
                 <AlertTriangle size={10} aria-hidden="true" />
               )}
               {prStatusBadge.label}
-            </span>
+            </Box>
           )}
-        </div>
+        </Box>
       )}
       {prSyncFeedback && (
-        <div
+        <Box
           className={cx(
             prStyles.prSyncFeedback,
             prStyles.prSyncFeedbackVariant[prSyncFeedback.tone],
@@ -117,8 +129,8 @@ export function CardPrSection({
           role={prSyncFeedback.tone === 'error' ? 'alert' : 'status'}
         >
           {prSyncFeedback.message}
-        </div>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

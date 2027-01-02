@@ -1,3 +1,5 @@
+import { Box } from 'braid-design-system';
+
 import { COLUMNS } from '../../shared/types';
 import { BoardColumn } from '../components/BoardColumn/BoardColumn';
 import { BoardHeader } from '../components/BoardHeader/BoardHeader';
@@ -16,20 +18,20 @@ function BoardShell() {
   const { showNewCard, showSettings, selectedCard } = useModals();
 
   return (
-    <div className={appStyles.app}>
+    <Box className={appStyles.app}>
       <BoardHeader />
       <StatusBanners />
 
-      <main className={appStyles.board} data-testid="board">
+      <Box component="main" className={appStyles.board} data-testid="board">
         {COLUMNS.map((col) => (
           <BoardColumn key={col.id} column={col} />
         ))}
-      </main>
+      </Box>
 
       {showNewCard && <NewCardModal />}
       {showSettings && <SettingsModal />}
       {selectedCard && <CardModal card={selectedCard} />}
-    </div>
+    </Box>
   );
 }
 

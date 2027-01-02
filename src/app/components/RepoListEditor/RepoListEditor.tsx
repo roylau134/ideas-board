@@ -1,5 +1,6 @@
 import {
   Badge,
+  Box,
   Button,
   Inline,
   Stack,
@@ -60,8 +61,8 @@ export function RepoListEditor({
   const colorMap = resolveRepoColorMap(repos);
 
   return (
-    <div className={styles.repoEditorList}>
-      <div className={styles.repoEditorHeader}>
+    <Box className={styles.repoEditorList}>
+      <Box className={styles.repoEditorHeader}>
         <Text size="small" weight="strong">
           Repositories ({repos.length})
         </Text>
@@ -71,12 +72,12 @@ export function RepoListEditor({
           variant="soft"
           onClick={handleAddRepo}
         >
-          <span className={baseStyles.braidBtnInner}>
+          <Box component="span" className={baseStyles.braidBtnInner}>
             <Plus size={14} />
             Add Repository
-          </span>
+          </Box>
         </Button>
-      </div>
+      </Box>
 
       <Stack space="small">
         {repos.map((repo, index) => {
@@ -88,14 +89,15 @@ export function RepoListEditor({
           const isCustomOverride =
             Boolean(repo.color) && !isPresetRepoColor(repo.color);
           return (
-            <div
+            <Box
               key={repo.id}
               className={styles.repoEditorItem}
               data-repo-id={repo.id}
             >
-              <div className={styles.repoEditorItemHeader}>
+              <Box className={styles.repoEditorItemHeader}>
                 <Inline space="xsmall" alignY="center">
-                  <span
+                  <Box
+                    component="span"
                     className={styles.repoColorDot}
                     style={{ backgroundColor: resolvedTheme.accent }}
                     aria-hidden="true"
@@ -108,7 +110,8 @@ export function RepoListEditor({
                 </Inline>
                 <Inline space="xsmall" alignY="center">
                   {!isDefault && (
-                    <button
+                    <Box
+                      component="button"
                       type="button"
                       className={baseStyles.btn}
                       onClick={() => onChange(repos, repo.id)}
@@ -116,10 +119,11 @@ export function RepoListEditor({
                     >
                       <Star size={12} />
                       Set Default
-                    </button>
+                    </Box>
                   )}
                   {repos.length > 1 && (
-                    <button
+                    <Box
+                      component="button"
                       type="button"
                       className={baseStyles.btn}
                       onClick={() => handleRemoveRepo(repo.id)}
@@ -128,10 +132,10 @@ export function RepoListEditor({
                     >
                       <Trash2 size={12} />
                       Remove
-                    </button>
+                    </Box>
                   )}
                 </Inline>
-              </div>
+              </Box>
 
               <Stack space="small">
                 <TextField
@@ -152,14 +156,17 @@ export function RepoListEditor({
                     handleUpdateRepo(repo.id, { path: e.currentTarget.value })
                   }
                 />
-                <div className={styles.repoColorPicker}>
-                  <span className={styles.repoColorPickerLabel}>Color</span>
-                  <div
+                <Box className={styles.repoColorPicker}>
+                  <Box component="span" className={styles.repoColorPickerLabel}>
+                    Color
+                  </Box>
+                  <Box
                     className={styles.repoColorControls}
                     role="group"
                     aria-label={`Color for ${displayLabel}`}
                   >
-                    <button
+                    <Box
+                      component="button"
                       type="button"
                       className={cx(
                         styles.repoColorAutoBtn,
@@ -172,11 +179,12 @@ export function RepoListEditor({
                       title="Use automatic deterministic color"
                     >
                       Auto
-                    </button>
+                    </Box>
                     {REPO_COLOR_PALETTE.map((preset) => {
                       const isSelected = repo.color === preset.id;
                       return (
-                        <button
+                        <Box
+                          component="button"
                           key={preset.id}
                           type="button"
                           className={cx(
@@ -194,28 +202,30 @@ export function RepoListEditor({
                         />
                       );
                     })}
-                    <label
+                    <Box
+                      component="label"
                       className={cx(
                         styles.repoColorCustomLabel,
                         isCustomOverride && styles.repoColorCustomLabelActive,
                       )}
                       title="Choose custom hex color"
                     >
-                      <input
+                      <Box
+                        component="input"
                         type="color"
                         className={styles.repoColorCustomInput}
                         aria-label={`Custom color for ${displayLabel}`}
                         value={resolvedTheme.accent}
                         onChange={(e) =>
                           handleUpdateRepo(repo.id, {
-                            color: e.currentTarget.value,
+                            color: (e.currentTarget as HTMLInputElement).value,
                           })
                         }
                       />
                       Custom
-                    </label>
-                  </div>
-                </div>
+                    </Box>
+                  </Box>
+                </Box>
                 <Textarea
                   id={`settings-repo-prompt-${index}`}
                   label="Repo-Based Prompt (Background Context for LLM)"
@@ -227,11 +237,11 @@ export function RepoListEditor({
                   lines={2}
                 />
               </Stack>
-            </div>
+            </Box>
           );
         })}
       </Stack>
-    </div>
+    </Box>
   );
 }
 
@@ -250,16 +260,21 @@ export function CardRepoField({
 }: CardRepoFieldProps) {
   if (repos.length <= 1) return null;
   return (
-    <div className={modalStyles.field}>
-      <label htmlFor="card-detail-repo" className={modalStyles.fieldLabel}>
+    <Box className={modalStyles.field}>
+      <Box
+        component="label"
+        htmlFor="card-detail-repo"
+        className={modalStyles.fieldLabel}
+      >
         Repository
-      </label>
-      <select
+      </Box>
+      <Box
+        component="select"
         id="card-detail-repo"
         className={modalStyles.select}
         value={value}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}
         title={
           disabled
             ? 'Stop the running agent before changing the repository'
@@ -267,11 +282,11 @@ export function CardRepoField({
         }
       >
         {repos.map((repo) => (
-          <option key={repo.id} value={repo.id}>
+          <Box component="option" key={repo.id} value={repo.id}>
             {repo.name}
-          </option>
+          </Box>
         ))}
-      </select>
-    </div>
+      </Box>
+    </Box>
   );
 }

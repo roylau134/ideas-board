@@ -12,9 +12,9 @@
     "start": "pnpm run build && pnpm run server",
     "start:local": "node scripts/dev.mjs",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\"",
-    "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"eslint-rules/**/*.{js,ts}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"eslint-rules/**/*.{js,ts}\"",
+    "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"eslint-rules/**/*.test.ts\"",
     "test:e2e": "pnpm run build && playwright test",
     "test:all": "pnpm test && pnpm run test:e2e"
   },

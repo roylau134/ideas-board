@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
+import { createServer as createViteServer } from 'vite';
 
 interface ReloadableServer {
   port: number;
@@ -319,5 +320,66 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
     await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'Agent stopped by user.',
     );
+  });
+
+  test('renders the frontend in Vite dev mode with HMR connected and API/WS proxied without runtime errors', async ({
+    page,
+  }) => {
+    const prevPort = process.env.PORT;
+    process.env.PORT = String(srv.port);
+    const viteServer = await createViteServer({
+      server: { port: 0, host: '127.0.0.1' },
+      logLevel: 'silent',
+    });
+
+    try {
+      await viteServer.listen();
+      const addr = viteServer.httpServer?.address();
+      if (!addr || typeof addr === 'string') {
+        throw new Error('Failed to obtain Vite dev server port');
+      }
+      const viteUrl = `http://127.0.0.1:${addr.port}`;
+
+      const pageErrors: string[] = [];
+      const consoleMessages: string[] = [];
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+      page.on('console', (msg) => consoleMessages.push(msg.text()));
+
+      await page.goto(viteUrl);
+
+      await expect(
+        page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+      ).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.getByText('Ideas Board')).toBeVisible();
+      expect(pageErrors).toEqual([]);
+      expect(
+        consoleMessages.some((text) => text.includes('[vite] connected.')),
+      ).toBe(true);
+
+      // Verify proxied /api and /ws updates work live through the Vite dev server.
+      const createRes = await fetch(`${viteUrl}/api/cards`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Vite HMR Proxy Card',
+          column: 'todo',
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      await expect(
+        page.locator('[data-testid="card"]', {
+          hasText: 'Vite HMR Proxy Card',
+        }),
+      ).toBeVisible();
+    } finally {
+      if (prevPort === undefined) {
+        delete process.env.PORT;
+      } else {
+        process.env.PORT = prevPort;
+      }
+      await viteServer.close();
+    }
   });
 });

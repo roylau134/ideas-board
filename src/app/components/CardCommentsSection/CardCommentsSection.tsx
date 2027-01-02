@@ -1,3 +1,4 @@
+import { Box } from 'braid-design-system';
 import { MessageSquare, Play, X } from 'lucide-react';
 import { useState, type KeyboardEvent, type RefObject } from 'react';
 
@@ -134,12 +135,12 @@ export function CardCommentsSection({
 
   return (
     <>
-      <div className={detailStyles.jiraCommentsHeader}>
-        <span className={detailStyles.jiraCommentsTitle}>
+      <Box className={detailStyles.jiraCommentsHeader}>
+        <Box component="span" className={detailStyles.jiraCommentsTitle}>
           <MessageSquare size={15} />
           Activity ({counts.all})
-        </span>
-        <div
+        </Box>
+        <Box
           className={detailStyles.jiraCommentsTabs}
           data-testid="jira-comments-tabs"
           role="tablist"
@@ -153,7 +154,8 @@ export function CardCommentsSection({
               { id: 'system', label: 'Server', count: counts.system },
             ] as const
           ).map((tab) => (
-            <button
+            <Box
+              component="button"
               key={tab.id}
               type="button"
               role="tab"
@@ -165,23 +167,25 @@ export function CardCommentsSection({
               onClick={() => setFilter(tab.id)}
             >
               {tab.label}
-              <span className={detailStyles.jiraTabCount}>{tab.count}</span>
-            </button>
+              <Box component="span" className={detailStyles.jiraTabCount}>
+                {tab.count}
+              </Box>
+            </Box>
           ))}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div
+      <Box
         className={detailStyles.jiraCommentsList}
         data-testid="comments-list"
         ref={commentsRef}
       >
         {visibleComments.length === 0 ? (
-          <div className={detailStyles.jiraCommentsEmpty}>
+          <Box className={detailStyles.jiraCommentsEmpty}>
             {counts.all === 0
               ? 'No comments or agent updates yet.'
               : `No ${filter === 'user' ? 'user comments' : filter === 'system' ? 'server updates' : 'agent updates'} yet.`}
-          </div>
+          </Box>
         ) : (
           visibleComments.map((c) => (
             <CardCommentItem
@@ -193,46 +197,55 @@ export function CardCommentsSection({
             />
           ))
         )}
-      </div>
+      </Box>
 
-      <div className={detailStyles.jiraCommentComposer}>
-        <form onSubmit={addComment} className={detailStyles.jiraCommentForm}>
-          <textarea
+      <Box className={detailStyles.jiraCommentComposer}>
+        <Box
+          component="form"
+          onSubmit={addComment}
+          className={detailStyles.jiraCommentForm}
+        >
+          <Box
+            component="textarea"
             className={cx(
               modalStyles.textarea,
               detailStyles.jiraCommentTextarea,
             )}
             placeholder="Leave a comment or feedback for the AI..."
             value={commentText}
-            onChange={(e) => setCommentText(e.target.value)}
+            onChange={(e) =>
+              setCommentText((e.currentTarget as HTMLTextAreaElement).value)
+            }
             onKeyDown={handleComposerKeyDown}
           />
-          <div className={detailStyles.jiraCommentFormFooter}>
-            <span className={detailStyles.jiraCommentHint}>
+          <Box className={detailStyles.jiraCommentFormFooter}>
+            <Box component="span" className={detailStyles.jiraCommentHint}>
               Markdown supported · ⌘/Ctrl + Enter to send
-            </span>
-            <button
+            </Box>
+            <Box
+              component="button"
               type="submit"
               className={cx(baseStyles.btn, baseStyles.btnPrimary)}
               disabled={submittingComment || !commentText.trim()}
             >
               {submittingComment ? 'Sending...' : 'Send'}
-            </button>
-          </div>
-        </form>
+            </Box>
+          </Box>
+        </Box>
 
         {pendingContinueComment && (
-          <div
+          <Box
             className={detailStyles.commentContinueBar}
             data-testid="comment-continue-bar"
             role="region"
             aria-label="Continue with comment"
           >
-            <span className={detailStyles.commentContinueLabel}>
+            <Box component="span" className={detailStyles.commentContinueLabel}>
               Comment added
-            </span>
-            <div className={detailStyles.commentContinueActions}>
-              <button
+            </Box>
+            <Box className={detailStyles.commentContinueActions}>
+              <Box
+                component="button"
                 type="button"
                 className={cx(
                   baseStyles.btn,
@@ -246,8 +259,9 @@ export function CardCommentsSection({
               >
                 <Play size={12} />
                 {continuing ? 'Starting...' : 'Continue with comment'}
-              </button>
-              <button
+              </Box>
+              <Box
+                component="button"
                 type="button"
                 className={detailStyles.commentContinueDismiss}
                 onClick={() => setRecentUserComment(null)}
@@ -255,11 +269,11 @@ export function CardCommentsSection({
                 aria-label="Dismiss continue prompt"
               >
                 <X size={13} />
-              </button>
-            </div>
-          </div>
+              </Box>
+            </Box>
+          </Box>
         )}
-      </div>
+      </Box>
     </>
   );
 }

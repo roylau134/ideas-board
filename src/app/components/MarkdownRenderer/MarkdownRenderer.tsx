@@ -1,3 +1,4 @@
+import { Box, Strong } from 'braid-design-system';
 import { Fragment } from 'react';
 
 import {
@@ -29,24 +30,34 @@ function renderInline(text: string) {
       case 'text':
         return <Fragment key={idx}>{token.text}</Fragment>;
       case 'strong':
-        return <strong key={idx}>{token.text}</strong>;
+        return <Strong key={idx}>{token.text}</Strong>;
       case 'em':
-        return <em key={idx}>{token.text}</em>;
+        return (
+          <Box component="em" key={idx}>
+            {token.text}
+          </Box>
+        );
       case 'strike':
-        return <del key={idx}>{token.text}</del>;
+        return (
+          <Box component="del" key={idx}>
+            {token.text}
+          </Box>
+        );
       case 'code':
         return (
-          <code
+          <Box
+            component="code"
             key={idx}
             className={planStyles.mdInlineCode}
             data-testid="md-inline-code"
           >
             {token.code}
-          </code>
+          </Box>
         );
       case 'link':
         return (
-          <a
+          <Box
+            component="a"
             key={idx}
             href={token.href}
             target="_blank"
@@ -54,11 +65,12 @@ function renderInline(text: string) {
             className={planStyles.mdLink}
           >
             {token.text}
-          </a>
+          </Box>
         );
       case 'image':
         return (
-          <a
+          <Box
+            component="a"
             key={idx}
             href={token.src}
             target="_blank"
@@ -66,13 +78,14 @@ function renderInline(text: string) {
             className={planStyles.mdImageLink}
             title={token.alt || 'Open screenshot in new tab'}
           >
-            <img
+            <Box
+              component="img"
               src={token.src}
               alt={token.alt || 'Screenshot'}
               className={planStyles.mdImage}
               data-testid="md-image"
             />
-          </a>
+          </Box>
         );
     }
   });
@@ -86,91 +99,116 @@ export function MarkdownRenderer({
   const blocks = parseMarkdownBlocks(content);
 
   return (
-    <div className={cx(planStyles.mdBody, className)} data-testid={dataTestId}>
+    <Box className={cx(planStyles.mdBody, className)} data-testid={dataTestId}>
       {blocks.map((block, idx) => {
         switch (block.type) {
           case 'heading': {
-            const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4';
+            const headingTag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4';
             return (
-              <Tag key={idx} className={headingClassByLevel[block.level]}>
+              <Box
+                component={headingTag}
+                key={idx}
+                className={headingClassByLevel[block.level]}
+              >
                 {renderInline(block.text)}
-              </Tag>
+              </Box>
             );
           }
           case 'paragraph':
             return (
-              <p key={idx} className={planStyles.mdP}>
+              <Box component="p" key={idx} className={planStyles.mdP}>
                 {renderInline(block.text)}
-              </p>
+              </Box>
             );
           case 'code':
             return (
-              <pre
+              <Box
+                component="pre"
                 key={idx}
                 className={planStyles.mdCodeBlock}
                 data-testid="md-code-block"
                 data-lang={block.lang || undefined}
               >
-                <code>{block.code}</code>
-              </pre>
+                <Box component="code">{block.code}</Box>
+              </Box>
             );
           case 'mermaid':
             return <MermaidDiagram key={idx} code={block.code} />;
           case 'list':
             return block.ordered ? (
-              <ol key={idx} className={planStyles.mdList}>
+              <Box component="ol" key={idx} className={planStyles.mdList}>
                 {block.items.map((item, itemIdx) => (
-                  <li key={itemIdx} className={planStyles.mdListItem}>
+                  <Box
+                    component="li"
+                    key={itemIdx}
+                    className={planStyles.mdListItem}
+                  >
                     {renderInline(item)}
-                  </li>
+                  </Box>
                 ))}
-              </ol>
+              </Box>
             ) : (
-              <ul key={idx} className={planStyles.mdList}>
+              <Box component="ul" key={idx} className={planStyles.mdList}>
                 {block.items.map((item, itemIdx) => (
-                  <li key={itemIdx} className={planStyles.mdListItem}>
+                  <Box
+                    component="li"
+                    key={itemIdx}
+                    className={planStyles.mdListItem}
+                  >
                     {renderInline(item)}
-                  </li>
+                  </Box>
                 ))}
-              </ul>
+              </Box>
             );
           case 'blockquote':
             return (
-              <blockquote key={idx} className={planStyles.mdBlockquote}>
+              <Box
+                component="blockquote"
+                key={idx}
+                className={planStyles.mdBlockquote}
+              >
                 {renderInline(block.text)}
-              </blockquote>
+              </Box>
             );
           case 'table':
             return (
-              <div key={idx} className={planStyles.mdTableWrap}>
-                <table className={planStyles.mdTable}>
-                  <thead>
-                    <tr>
+              <Box key={idx} className={planStyles.mdTableWrap}>
+                <Box component="table" className={planStyles.mdTable}>
+                  <Box component="thead">
+                    <Box component="tr">
                       {block.headers.map((header, hIdx) => (
-                        <th key={hIdx} className={planStyles.mdTableHeader}>
+                        <Box
+                          component="th"
+                          key={hIdx}
+                          className={planStyles.mdTableHeader}
+                        >
                           {renderInline(header)}
-                        </th>
+                        </Box>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
+                    </Box>
+                  </Box>
+                  <Box component="tbody">
                     {block.rows.map((row, rIdx) => (
-                      <tr key={rIdx}>
+                      <Box component="tr" key={rIdx}>
                         {row.map((cell, cIdx) => (
-                          <td key={cIdx} className={planStyles.mdTableCell}>
+                          <Box
+                            component="td"
+                            key={cIdx}
+                            className={planStyles.mdTableCell}
+                          >
                             {renderInline(cell)}
-                          </td>
+                          </Box>
                         ))}
-                      </tr>
+                      </Box>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </Box>
+                </Box>
+              </Box>
             );
           case 'hr':
-            return <hr key={idx} className={planStyles.mdHr} />;
+            return <Box component="hr" key={idx} className={planStyles.mdHr} />;
         }
       })}
-    </div>
+    </Box>
   );
 }

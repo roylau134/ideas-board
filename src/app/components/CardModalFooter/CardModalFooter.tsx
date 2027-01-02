@@ -90,32 +90,41 @@ export function CardModalFooter({
   return (
     <>
       {showCreditAlert && creditError && (
-        <div
+        <Box
           className={feedbackStyles.creditAlert}
           data-testid="credit-alert"
           role="alert"
         >
-          <span className={feedbackStyles.modalFeedbackIcon}>
+          <Box component="span" className={feedbackStyles.modalFeedbackIcon}>
             <AlertTriangle size={15} />
-          </span>
-          <div className={feedbackStyles.modalFeedbackCopy}>
-            <strong className={feedbackStyles.modalFeedbackTitle}>
+          </Box>
+          <Box className={feedbackStyles.modalFeedbackCopy}>
+            <Box
+              component="strong"
+              className={feedbackStyles.modalFeedbackTitle}
+            >
               Out of credit
-            </strong>
-            <span className={feedbackStyles.modalFeedbackDetail}>
+            </Box>
+            <Box
+              component="span"
+              className={feedbackStyles.modalFeedbackDetail}
+            >
               {creditError.message}
               {showResetHint ? ` ${creditError.resetHint}` : ''} Click{' '}
-              <strong className={feedbackStyles.creditAlertStrong}>
+              <Box
+                component="strong"
+                className={feedbackStyles.creditAlertStrong}
+              >
                 Continue
-              </strong>{' '}
+              </Box>{' '}
               once credits are available to resume where the agent stopped.
-            </span>
-          </div>
-        </div>
+            </Box>
+          </Box>
+        </Box>
       )}
 
       {resolveFeedback && (
-        <div
+        <Box
           className={cx(
             feedbackStyles.modalFeedbackBanner,
             feedbackStyles.modalFeedbackTone[resolveFeedback.tone],
@@ -125,7 +134,7 @@ export function CardModalFooter({
           role={resolveFeedback.tone === 'error' ? 'alert' : 'status'}
           aria-live="polite"
         >
-          <span className={feedbackStyles.modalFeedbackIcon}>
+          <Box component="span" className={feedbackStyles.modalFeedbackIcon}>
             {resolveFeedback.spinning ? (
               <RefreshCw size={15} className={baseStyles.spin} />
             ) : resolveFeedback.tone === 'success' ? (
@@ -133,19 +142,25 @@ export function CardModalFooter({
             ) : (
               <AlertTriangle size={15} />
             )}
-          </span>
-          <div className={feedbackStyles.modalFeedbackCopy}>
-            <strong className={feedbackStyles.modalFeedbackTitle}>
+          </Box>
+          <Box className={feedbackStyles.modalFeedbackCopy}>
+            <Box
+              component="strong"
+              className={feedbackStyles.modalFeedbackTitle}
+            >
               {resolveFeedback.title}
-            </strong>
-            <span className={feedbackStyles.modalFeedbackDetail}>
+            </Box>
+            <Box
+              component="span"
+              className={feedbackStyles.modalFeedbackDetail}
+            >
               {resolveFeedback.detail}
-            </span>
-          </div>
-        </div>
+            </Box>
+          </Box>
+        </Box>
       )}
 
-      <div className={modalStyles.modalFooter} data-testid="modal-footer">
+      <Box className={modalStyles.modalFooter} data-testid="modal-footer">
         <Box flexShrink={0}>
           <Button
             type="button"
@@ -154,12 +169,12 @@ export function CardModalFooter({
             variant="soft"
             onClick={onDelete}
           >
-            <span className={baseStyles.braidBtnInner}>
+            <Box component="span" className={baseStyles.braidBtnInner}>
               <Trash2 size={14} /> Delete
-            </span>
+            </Box>
           </Button>
         </Box>
-        <div className={modalStyles.modalFooterActions}>
+        <Box className={modalStyles.modalFooterActions}>
           {(agentStatus === 'running' || agentStatus === 'queued') && (
             <Box flexShrink={0}>
               <Button
@@ -170,7 +185,7 @@ export function CardModalFooter({
                 onClick={onStop}
                 loading={stoppingAgent}
               >
-                <span className={baseStyles.braidBtnInner}>
+                <Box component="span" className={baseStyles.braidBtnInner}>
                   {stoppingAgent ? (
                     <RefreshCw size={13} className={baseStyles.spin} />
                   ) : (
@@ -181,12 +196,13 @@ export function CardModalFooter({
                     : agentStatus === 'running'
                       ? 'Kill Agent'
                       : 'Cancel Queue'}
-                </span>
+                </Box>
               </Button>
             </Box>
           )}
           {resolveButton.visible && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(
                 baseStyles.btn,
@@ -208,10 +224,11 @@ export function CardModalFooter({
                 <GitMerge size={14} />
               )}
               {resolveButton.label}
-            </button>
+            </Box>
           )}
           {canDraftPlan && (
-            <button
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, modalStyles.modalFooterBtn)}
               onClick={onDraftPlan}
@@ -229,9 +246,10 @@ export function CardModalFooter({
                 <ClipboardList size={14} />
               )}
               {draftingPlan ? 'Planning...' : 'Draft Plan'}
-            </button>
+            </Box>
           )}
-          <button
+          <Box
+            component="button"
             type="button"
             className={primaryButtonClass}
             data-testid="primary-action-btn"
@@ -254,9 +272,9 @@ export function CardModalFooter({
               <Play size={14} />
             )}
             {primaryButtonLabel}
-          </button>
-        </div>
-      </div>
+          </Box>
+        </Box>
+      </Box>
     </>
   );
 }
