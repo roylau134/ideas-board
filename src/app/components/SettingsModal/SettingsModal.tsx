@@ -211,8 +211,12 @@ export function SettingsModal() {
                 >
                   <div className={cliArgsStyles.cliArgsHeader}>
                     <span>
-                      Available <code>{cliBinaryName}</code> CLI Arguments (from{' '}
-                      <code>--help</code>)
+                      Available{' '}
+                      <code className={cliArgsStyles.cliArgsCode}>
+                        {cliBinaryName}
+                      </code>{' '}
+                      CLI Arguments (from{' '}
+                      <code className={cliArgsStyles.cliArgsCode}>--help</code>)
                     </span>
                     <button
                       type="button"
@@ -246,6 +250,7 @@ export function SettingsModal() {
                           >
                             <input
                               type="checkbox"
+                              className={cliArgsStyles.cliArgCheckbox}
                               checked={checked}
                               onChange={(e) =>
                                 setForm({

@@ -1,4 +1,4 @@
-import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 
 import { borders, tones } from '../../styles/tokens/tokens';
 
@@ -14,7 +14,7 @@ export const creditAlert = style({
   flexShrink: 0,
 });
 
-globalStyle(`${creditAlert} strong`, {
+export const creditAlertStrong = style({
   color: tones.brandAccent.color,
 });
 

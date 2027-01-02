@@ -51,7 +51,7 @@ export const mdList = style({
   paddingLeft: '20px',
 });
 
-globalStyle(`${mdList} li`, {
+export const mdListItem = style({
   margin: '3px 0',
 });
 
@@ -109,16 +109,19 @@ export const mdTable = style({
   fontSize: '0.8rem',
 });
 
-globalStyle(`${mdTable} th, ${mdTable} td`, {
+export const mdTableCell = style({
   border: `1px solid ${borders.standard}`,
   padding: '6px 8px',
   textAlign: 'left',
 });
 
-globalStyle(`${mdTable} th`, {
-  background: surfaces.muted,
-  fontWeight: 600,
-});
+export const mdTableHeader = style([
+  mdTableCell,
+  {
+    background: surfaces.muted,
+    fontWeight: 600,
+  },
+]);
 
 export const mdImageLink = style({
   display: 'inline-block',

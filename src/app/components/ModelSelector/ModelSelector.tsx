@@ -50,9 +50,15 @@ export function ModelSelector() {
         disabled={updatingModel}
         onChange={(e) => void selectModel(e.target.value)}
       >
-        <option value="">Default model</option>
+        <option value="" className={headerStyles.modelOption}>
+          Default model
+        </option>
         {options.map((opt) => (
-          <option key={opt.id} value={opt.id}>
+          <option
+            key={opt.id}
+            value={opt.id}
+            className={headerStyles.modelOption}
+          >
             {opt.label}
           </option>
         ))}

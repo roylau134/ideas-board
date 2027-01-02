@@ -238,6 +238,7 @@ export function CardCommentsSection({
                   baseStyles.btn,
                   baseStyles.btnSm,
                   baseStyles.btnContinue,
+                  detailStyles.commentContinueBtn,
                 )}
                 onClick={() => void continueWithComment()}
                 disabled={continuing}

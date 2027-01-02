@@ -1,4 +1,4 @@
-import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 
 import {
   borders,
@@ -31,7 +31,7 @@ export const cliArgsHeader = style({
   color: text.secondary,
 });
 
-globalStyle(`${cliArgsHeader} code`, {
+export const cliArgsCode = style({
   fontFamily: fonts.mono,
   color: text.primary,
 });
@@ -65,22 +65,21 @@ export const cliArgItem = style({
     '&:hover': {
       background: surfaces.hover,
     },
+    [`${field} &`]: {
+      display: 'flex',
+      alignItems: 'flex-start',
+      gap: '8px',
+      fontSize: '0.8rem',
+      fontWeight: 400,
+      color: text.primary,
+      cursor: 'pointer',
+      padding: '3px 4px',
+      borderRadius: '5px',
+    },
   },
 });
 
-globalStyle(`${field} label${cliArgItem}`, {
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: '8px',
-  fontSize: '0.8rem',
-  fontWeight: 400,
-  color: text.primary,
-  cursor: 'pointer',
-  padding: '3px 4px',
-  borderRadius: '5px',
-});
-
-globalStyle(`${cliArgItem} input[type='checkbox']`, {
+export const cliArgCheckbox = style({
   width: '14px',
   height: '14px',
   marginTop: '2px',

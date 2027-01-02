@@ -66,9 +66,15 @@ export function BoardHeader() {
               value={selectedRepoFilter}
               onChange={(e) => setSelectedRepoFilter(e.target.value)}
             >
-              <option value="all">All Repos ({repos.length})</option>
+              <option value="all" className={headerStyles.repoFilterOption}>
+                All Repos ({repos.length})
+              </option>
               {repos.map((repo) => (
-                <option key={repo.id} value={repo.id}>
+                <option
+                  key={repo.id}
+                  value={repo.id}
+                  className={headerStyles.repoFilterOption}
+                >
                   {repo.name}
                 </option>
               ))}
@@ -82,7 +88,7 @@ export function BoardHeader() {
             onClick={openSettings}
             title={repoPath || 'Set local repo path...'}
           >
-            <FolderGit2 size={15} />
+            <FolderGit2 size={15} className={headerStyles.repoPillIcon} />
             <span className={headerStyles.repoPillText}>
               <Text size="xsmall" tone="secondary">
                 {repoPath || 'Set local repo path...'}
@@ -99,6 +105,7 @@ export function BoardHeader() {
             type="button"
             className={cx(
               baseStyles.btn,
+              headerStyles.headerActionBtn,
               pickupDisplay.paused && baseStyles.btnWarning,
             )}
             onClick={() => void toggleAutoPickup(!pickupDisplay.paused)}

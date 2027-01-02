@@ -1,8 +1,6 @@
-import { globalStyle, style } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 import { borders, surfaces, text } from '../../styles/tokens/tokens';
-
-import { btn } from '../../styles/base.css';
 
 export const header = style({
   display: 'flex',
@@ -35,7 +33,7 @@ export const headerActions = style({
   gap: '8px',
 });
 
-globalStyle(`${headerActions} ${btn}`, {
+export const headerActionBtn = style({
   height: '40px',
   minHeight: '40px',
   padding: '6px 12px',
@@ -70,7 +68,7 @@ export const repoPill = style({
   },
 });
 
-globalStyle(`${repoPill} svg`, {
+export const repoPillIcon = style({
   flexShrink: 0,
 });
 
@@ -116,7 +114,7 @@ export const repoFilterSelect = style({
   cursor: 'pointer',
 });
 
-globalStyle(`${repoFilterSelect} option`, {
+export const repoFilterOption = style({
   background: surfaces.surface,
   color: text.primary,
 });

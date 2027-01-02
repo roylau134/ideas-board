@@ -1,4 +1,4 @@
-import { globalStyle, style } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 import { borders, fonts, surfaces, text } from '../../styles/tokens/tokens';
 
@@ -30,7 +30,7 @@ export const promptModalMeta = style({
   color: text.secondary,
 });
 
-globalStyle(`${promptModalMeta} code`, {
+export const promptModalCode = style({
   background: surfaces.subtle,
   border: `1px solid ${borders.standard}`,
   borderRadius: '4px',

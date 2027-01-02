@@ -105,8 +105,10 @@ export function CardModalFooter({
             <span className={feedbackStyles.modalFeedbackDetail}>
               {creditError.message}
               {showResetHint ? ` ${creditError.resetHint}` : ''} Click{' '}
-              <strong>Continue</strong> once credits are available to resume
-              where the agent stopped.
+              <strong className={feedbackStyles.creditAlertStrong}>
+                Continue
+              </strong>{' '}
+              once credits are available to resume where the agent stopped.
             </span>
           </div>
         </div>

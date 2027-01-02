@@ -1,4 +1,4 @@
-import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 
 import {
   borders,
@@ -7,8 +7,6 @@ import {
   text,
   tones,
 } from '../../styles/tokens/tokens';
-
-import { btnContinue } from '../../styles/base.css';
 
 export const jiraCommentsHeader = style({
   display: 'flex',
@@ -332,17 +330,18 @@ export const commentContinueActions = style({
   gap: '6px',
 });
 
-globalStyle(`${commentContinueBar} ${btnContinue}`, {
+export const commentContinueBtn = style({
   background: surfaces.formAccent,
   borderColor: borders.accent,
   color: text.inverted,
   fontSize: '0.76rem',
   padding: '4px 9px',
-});
-
-globalStyle(`${commentContinueBar} ${btnContinue}:hover:not(:disabled)`, {
-  background: surfaces.formAccentHover,
-  borderColor: borders.accent,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.formAccentHover,
+      borderColor: borders.accent,
+    },
+  },
 });
 
 export const commentContinueDismiss = style({

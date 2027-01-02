@@ -120,13 +120,17 @@ export function MarkdownRenderer({
             return block.ordered ? (
               <ol key={idx} className={planStyles.mdList}>
                 {block.items.map((item, itemIdx) => (
-                  <li key={itemIdx}>{renderInline(item)}</li>
+                  <li key={itemIdx} className={planStyles.mdListItem}>
+                    {renderInline(item)}
+                  </li>
                 ))}
               </ol>
             ) : (
               <ul key={idx} className={planStyles.mdList}>
                 {block.items.map((item, itemIdx) => (
-                  <li key={itemIdx}>{renderInline(item)}</li>
+                  <li key={itemIdx} className={planStyles.mdListItem}>
+                    {renderInline(item)}
+                  </li>
                 ))}
               </ul>
             );
@@ -143,7 +147,9 @@ export function MarkdownRenderer({
                   <thead>
                     <tr>
                       {block.headers.map((header, hIdx) => (
-                        <th key={hIdx}>{renderInline(header)}</th>
+                        <th key={hIdx} className={planStyles.mdTableHeader}>
+                          {renderInline(header)}
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -151,7 +157,9 @@ export function MarkdownRenderer({
                     {block.rows.map((row, rIdx) => (
                       <tr key={rIdx}>
                         {row.map((cell, cIdx) => (
-                          <td key={cIdx}>{renderInline(cell)}</td>
+                          <td key={cIdx} className={planStyles.mdTableCell}>
+                            {renderInline(cell)}
+                          </td>
                         ))}
                       </tr>
                     ))}

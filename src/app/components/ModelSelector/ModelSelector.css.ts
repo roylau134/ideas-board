@@ -1,4 +1,4 @@
-import { globalStyle, style } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 import { borders, surfaces, text } from '../../styles/tokens/tokens';
 
@@ -42,7 +42,7 @@ export const modelSelect = style({
   cursor: 'pointer',
 });
 
-globalStyle(`${modelSelect} option`, {
+export const modelOption = style({
   background: surfaces.surface,
   color: text.primary,
 });

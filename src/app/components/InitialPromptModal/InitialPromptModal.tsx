@@ -105,7 +105,10 @@ export function InitialPromptModal({
         >
           <div className={promptModalStyles.promptModalMeta}>
             <span>
-              Command: <code>{progress.command}</code>
+              Command:{' '}
+              <code className={promptModalStyles.promptModalCode}>
+                {progress.command}
+              </code>
             </span>
             <span>
               Started: {new Date(progress.startedAt).toLocaleString()}
