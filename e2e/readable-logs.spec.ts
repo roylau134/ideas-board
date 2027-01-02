@@ -179,62 +179,84 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
     await page.goto(server.baseUrl);
     await page.getByText('Improve readable agent logs').click();
 
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
 
     // Progress panel should show human-readable labels and stack consecutive Updated progress lines
-    const progressPanel = modal.locator('.progress-panel');
+    const progressPanel = modal.locator('[data-testid="progress-panel"]');
     await expect(progressPanel).toContainText('Live stream');
     await expect(progressPanel).not.toContainText('stream-json');
     await expect(progressPanel).toContainText('Reading file: app/App.tsx');
     await expect(
-      progressPanel.locator('.progress-step', { hasText: 'Updated progress' }),
+      progressPanel.locator('[data-testid="progress-step"]', {
+        hasText: 'Updated progress',
+      }),
     ).toHaveCount(1);
-    await expect(progressPanel.locator('.log-repeat-badge')).toHaveText('×3');
+    await expect(
+      progressPanel.locator('[data-testid="log-repeat-badge"]'),
+    ).toHaveText('×3');
     await expect(progressPanel).not.toContainText('step_update');
 
     // Progress panel should distinguish Server vs LLM steps
     await expect(
       progressPanel.locator(
-        '.progress-step-source-server .log-source-badge-server',
+        '[data-testid="progress-step"][data-source="server"] [data-testid="log-source-badge"][data-source="server"]',
       ),
     ).toHaveCount(2);
     await expect(
       progressPanel
-        .locator('.progress-step-source-llm .log-source-badge-llm')
+        .locator(
+          '[data-testid="progress-step"][data-source="llm"] [data-testid="log-source-badge"][data-source="llm"]',
+        )
         .first(),
     ).toHaveText('LLM');
 
     // Agent comment should render readable rows by default, distinguish Server vs LLM, and stack consecutive Updated progress lines
-    const agentComment = modal.locator('.comment-agent').first();
+    const agentComment = modal
+      .locator('[data-testid="jira-comment"][data-author="agent"]')
+      .first();
     await expect(
       agentComment.locator(
-        '.agent-log-row-source-server .log-source-badge-server',
+        '[data-testid="agent-log-row"][data-source="server"] [data-testid="log-source-badge"][data-source="server"]',
       ),
     ).toHaveText('Server');
     await expect(
       agentComment
-        .locator('.agent-log-row-source-llm .log-source-badge-llm')
+        .locator(
+          '[data-testid="agent-log-row"][data-source="llm"] [data-testid="log-source-badge"][data-source="llm"]',
+        )
         .first(),
     ).toHaveText('LLM');
     await expect(
-      agentComment.locator('.agent-log-row', { hasText: 'Updated progress' }),
+      agentComment.locator('[data-testid="agent-log-row"]', {
+        hasText: 'Updated progress',
+      }),
     ).toHaveCount(1);
-    await expect(agentComment.locator('.log-repeat-badge')).toHaveText('×4');
+    await expect(
+      agentComment.locator('[data-testid="log-repeat-badge"]'),
+    ).toHaveText('×4');
     await expect(agentComment).toContainText('Reading file: app/App.tsx');
     await expect(agentComment).toContainText('Running command: npm test');
     await expect(agentComment).toContainText('Finished successfully');
     await expect(agentComment).not.toContainText('step_update');
 
     // System comment renders with Server / System attribution and can be filtered via Server tab
-    const systemComment = modal.locator('.comment-system').first();
+    const systemComment = modal
+      .locator('[data-testid="jira-comment"][data-author="system"]')
+      .first();
     await expect(systemComment).toContainText('Server');
-    await expect(systemComment.locator('.jira-role-badge-system')).toHaveText(
-      'System',
-    );
+    await expect(
+      systemComment.locator(
+        '[data-testid="jira-role-badge"][data-author="system"]',
+      ),
+    ).toHaveText('System');
     await modal.getByRole('tab', { name: /Server/ }).click();
-    await expect(modal.locator('.comment-system')).toHaveCount(1);
-    await expect(modal.locator('.comment-agent')).toHaveCount(0);
+    await expect(
+      modal.locator('[data-testid="jira-comment"][data-author="system"]'),
+    ).toHaveCount(1);
+    await expect(
+      modal.locator('[data-testid="jira-comment"][data-author="agent"]'),
+    ).toHaveCount(0);
     await modal.getByRole('tab', { name: /All/ }).click();
 
     // Toggling Raw shows the original raw log text including [Server] prefix

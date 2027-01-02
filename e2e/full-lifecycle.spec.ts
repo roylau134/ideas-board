@@ -9,8 +9,8 @@ import {
 } from './helpers.js';
 
 function getColumn(page: Page, title: string) {
-  return page.locator('section.column', {
-    has: page.locator('.column-title', { hasText: title }),
+  return page.locator('section[data-testid="column"]', {
+    has: page.locator('[data-testid="column-title"]', { hasText: title }),
   });
 }
 
@@ -43,10 +43,12 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     // 1. Cold start: state.json does not exist yet, board renders cleanly with 0 cards
     expect(fs.existsSync(srv.dataFile)).toBe(false);
     await page.goto(srv.baseUrl);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
-    await expect(page.locator('section.column')).toHaveCount(8);
-    await expect(page.locator('.card')).toHaveCount(0);
-    await expect(page.locator('.repo-pill')).toContainText(
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
+    await expect(page.locator('section[data-testid="column"]')).toHaveCount(8);
+    await expect(page.locator('[data-testid="card"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="repo-pill"]')).toContainText(
       'Set local repo path...',
     );
 
@@ -60,15 +62,17 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     await page.locator('#settings-agent-command').fill(agentCommand);
     await page.getByRole('button', { name: /Save Settings/i }).click();
 
-    await expect(page.locator('.repo-pill')).toContainText(srv.repoDir);
+    await expect(page.locator('[data-testid="repo-pill"]')).toContainText(
+      srv.repoDir,
+    );
     expect(fs.existsSync(srv.dataFile)).toBe(true);
 
     // Pause auto-pickup via header toggle so we drive every transition deterministically
     const pickupBtn = page.getByRole('button', { name: /Stop Pickup/i });
     await pickupBtn.click();
-    await expect(page.locator('.sync-banner-warning')).toContainText(
-      'LLM auto-pickup paused',
-    );
+    await expect(
+      page.locator('[data-testid="sync-banner-warning"]'),
+    ).toContainText('LLM auto-pickup paused');
 
     // 3. Create a new card in Triage via New Card modal
     await page.getByRole('button', { name: /New Card/i }).click();
@@ -87,7 +91,7 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     const prReviewCol = getColumn(page, 'PR Review');
     const doneCol = getColumn(page, 'Done');
 
-    const triageCard = triageCol.locator('.card', {
+    const triageCard = triageCol.locator('[data-testid="card"]', {
       hasText: 'End-to-end lifecycle feature',
     });
     await expect(triageCard).toBeVisible();
@@ -95,32 +99,36 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
 
     // 4. Open card, move Triage -> TODO, and draft plan into Plan Review
     await triageCard.click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
-    await modal.locator('.status-select-row select').selectOption('todo');
+    await modal.locator('[data-testid="status-select"]').selectOption('todo');
     await expect(
-      todoCol.locator('.card', { hasText: 'End-to-end lifecycle feature' }),
+      todoCol.locator('[data-testid="card"]', {
+        hasText: 'End-to-end lifecycle feature',
+      }),
     ).toBeVisible();
 
     await modal.getByRole('button', { name: /Run Agent Now/i }).click();
 
     // 5. Plan Review: verify Awaiting Approval badge, Markdown + Mermaid, edit & approve
-    await expect(modal.locator('.plan-status-badge')).toHaveText(
+    await expect(modal.locator('[data-testid="plan-status-badge"]')).toHaveText(
       'Awaiting Approval',
       {
         timeout: 10_000,
       },
     );
     await expect(
-      modal.locator('.plan-content h2', { hasText: 'Approach' }),
+      modal.locator('[data-testid="plan-content"] h2', { hasText: 'Approach' }),
     ).toBeVisible();
     await expect(
-      modal.locator('.plan-content .md-mermaid-diagram svg'),
+      modal.locator(
+        '[data-testid="plan-content"] [data-testid="md-mermaid-diagram"] svg',
+      ),
     ).toBeVisible({
       timeout: 10_000,
     });
     await expect(
-      planReviewCol.locator('.card', {
+      planReviewCol.locator('[data-testid="card"]', {
         hasText: 'End-to-end lifecycle feature',
       }),
     ).toBeVisible();
@@ -132,7 +140,9 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     );
     await modal.getByRole('button', { name: /Save Plan/i }).click();
     await expect(
-      modal.locator('.plan-content h3', { hasText: 'Reviewer Note' }),
+      modal.locator('[data-testid="plan-content"] h3', {
+        hasText: 'Reviewer Note',
+      }),
     ).toBeVisible();
 
     // 6. Approve & Implement -> live WebSocket In Progress -> PR Review with PR #42
@@ -148,13 +158,13 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
 
     await modal.getByRole('button', { name: /Approve & Implement/i }).click();
     await expect(
-      inProgressCol.locator('.card', {
+      inProgressCol.locator('[data-testid="card"]', {
         hasText: 'End-to-end lifecycle feature',
       }),
     ).toBeVisible({ timeout: 10_000 });
 
     // Wait for implementation to finish and move card to PR Review with PR #42
-    const prCard = prReviewCol.locator('.card', {
+    const prCard = prReviewCol.locator('[data-testid="card"]', {
       hasText: 'End-to-end lifecycle feature',
     });
     await expect(prCard).toBeVisible({ timeout: 10_000 });
@@ -170,8 +180,8 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
       },
     ]);
 
-    await page.locator('.refresh-trigger-btn').click();
-    const doneCard = doneCol.locator('.card', {
+    await page.locator('[data-testid="refresh-trigger-btn"]').click();
+    const doneCard = doneCol.locator('[data-testid="card"]', {
       hasText: 'End-to-end lifecycle feature',
     });
     await expect(doneCard).toBeVisible({ timeout: 10_000 });
@@ -179,19 +189,25 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
 
     // 8. Reload & deep-link (/?card=IDEA-1) persistence check
     await page.goto(`${srv.baseUrl}/?card=IDEA-1`);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
-    await expect(page.locator('.repo-pill')).toContainText(srv.repoDir);
     await expect(
-      doneCol.locator('.card', { hasText: 'End-to-end lifecycle feature' }),
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
     ).toBeVisible();
-    await expect(page.locator('.modal')).toBeVisible();
-    await expect(page.locator('.modal')).toContainText(
+    await expect(page.locator('[data-testid="repo-pill"]')).toContainText(
+      srv.repoDir,
+    );
+    await expect(
+      doneCol.locator('[data-testid="card"]', {
+        hasText: 'End-to-end lifecycle feature',
+      }),
+    ).toBeVisible();
+    await expect(page.locator('[data-testid="modal"]')).toBeVisible();
+    await expect(page.locator('[data-testid="modal"]')).toContainText(
       'End-to-end lifecycle feature',
     );
-    await expect(page.locator('.modal')).toContainText('IDEA-1');
-    await expect(page.locator('.modal .plan-status-badge')).toHaveText(
-      'Approved',
-    );
+    await expect(page.locator('[data-testid="modal"]')).toContainText('IDEA-1');
+    await expect(
+      page.locator('[data-testid="modal"] [data-testid="plan-status-badge"]'),
+    ).toHaveText('Approved');
     expect(pageErrors).toEqual([]);
   });
 
@@ -209,7 +225,9 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
     );
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
     // Configure via Settings modal and pause auto-pickup
     await page.getByRole('button', { name: /Repo Settings/i }).click();
@@ -221,7 +239,9 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
 
     // Toggle Plan First OFF from Plan Review column header
     const planReviewCol = getColumn(page, 'Plan Review');
-    const planToggleBtn = planReviewCol.locator('.column-plan-btn');
+    const planToggleBtn = planReviewCol.locator(
+      '[data-testid="column-plan-btn"]',
+    );
     await expect(planToggleBtn).toHaveText('Plan First');
     await planToggleBtn.click();
     await expect(planToggleBtn).toHaveText('Manual');
@@ -240,12 +260,14 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
 
     // Run Agent Now -> skips Plan Review and goes straight to PR Review with PR #77
     await todoCol
-      .locator('.card', { hasText: 'Direct implementation card' })
+      .locator('[data-testid="card"]', {
+        hasText: 'Direct implementation card',
+      })
       .click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: /Run Agent Now/i }).click();
 
-    const prCard = prReviewCol.locator('.card', {
+    const prCard = prReviewCol.locator('[data-testid="card"]', {
       hasText: 'Direct implementation card',
     });
     await expect(prCard).toBeVisible({ timeout: 10_000 });
@@ -261,9 +283,11 @@ test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
       },
     ]);
 
-    await page.locator('.refresh-trigger-btn').click();
+    await page.locator('[data-testid="refresh-trigger-btn"]').click();
     await expect(
-      triageCol.locator('.card', { hasText: 'Direct implementation card' }),
+      triageCol.locator('[data-testid="card"]', {
+        hasText: 'Direct implementation card',
+      }),
     ).toBeVisible({
       timeout: 10_000,
     });

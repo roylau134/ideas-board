@@ -18,6 +18,10 @@ import type {
   formatModelScanStatus,
   ModelSelectOption,
 } from '../model-state/model-state';
+import { cx } from '../styles/cx';
+
+import * as baseStyles from '../styles/base.css';
+import * as settingsStyles from './SettingsModal/SettingsModal.css';
 
 interface SettingsAgentTabProps {
   agentCommand: string;
@@ -50,8 +54,8 @@ export function SettingsAgentTab({
 }: SettingsAgentTabProps) {
   return (
     <Stack space="medium">
-      <div className="settings-section-group">
-        <div className="settings-section-heading">
+      <div className={settingsStyles.settingsSectionGroup}>
+        <div className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             CLI Command &amp; Arguments
           </Text>
@@ -65,37 +69,50 @@ export function SettingsAgentTab({
           />
           {(loadingCliArgs || cliArgOptions.length > 0) && (
             <div
-              className="cli-args-box"
+              className={settingsStyles.cliArgsBox}
+              data-testid="cli-args-box"
               role="group"
               aria-label={`Available ${cliBinaryName} CLI arguments`}
             >
-              <div className="cli-args-header">
+              <div className={settingsStyles.cliArgsHeader}>
                 <span>
-                  Available <code>{cliBinaryName}</code> CLI Arguments (from{' '}
-                  <code>--help</code>)
+                  Available{' '}
+                  <code className={settingsStyles.cliArgsCode}>
+                    {cliBinaryName}
+                  </code>{' '}
+                  CLI Arguments (from{' '}
+                  <code className={settingsStyles.cliArgsCode}>--help</code>)
                 </span>
                 <button
                   type="button"
-                  className="btn cli-args-refresh-btn"
+                  className={cx(
+                    baseStyles.btn,
+                    settingsStyles.cliArgsRefreshBtn,
+                  )}
                   onClick={onRefreshCliArgs}
                   disabled={loadingCliArgs}
                   title={`Refresh ${cliBinaryName} --help arguments`}
                 >
                   <RefreshCw
                     size={12}
-                    className={loadingCliArgs ? 'spin' : ''}
+                    className={loadingCliArgs ? baseStyles.spin : undefined}
                   />
                   {loadingCliArgs ? 'Fetching...' : 'Refresh'}
                 </button>
               </div>
               {cliArgOptions.length > 0 && (
-                <div className="cli-args-list">
+                <div className={settingsStyles.cliArgsList}>
                   {cliArgOptions.map((option) => {
                     const checked = isCliArgEnabled(agentCommand, option);
                     return (
-                      <label key={option.flag} className="cli-arg-item">
+                      <label
+                        key={option.flag}
+                        className={settingsStyles.cliArgItem}
+                        data-testid="cli-arg-item"
+                      >
                         <input
                           type="checkbox"
+                          className={settingsStyles.cliArgCheckbox}
                           checked={checked}
                           onChange={(e) =>
                             onAgentCommandChange(
@@ -107,9 +124,11 @@ export function SettingsAgentTab({
                             )
                           }
                         />
-                        <span className="cli-arg-text">
-                          <code className="cli-arg-flag">{option.label}</code>
-                          <span className="cli-arg-desc">
+                        <span className={settingsStyles.cliArgText}>
+                          <code className={settingsStyles.cliArgFlag}>
+                            {option.label}
+                          </code>
+                          <span className={settingsStyles.cliArgDesc}>
                             {option.description}
                           </span>
                         </span>
@@ -123,8 +142,8 @@ export function SettingsAgentTab({
         </Stack>
       </div>
 
-      <div className="settings-section-group">
-        <div className="settings-section-heading">
+      <div className={settingsStyles.settingsSectionGroup}>
+        <div className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Model Selection
           </Text>
@@ -158,10 +177,10 @@ export function SettingsAgentTab({
                 onClick={onScanModels}
                 loading={scanningModels}
               >
-                <span className="braid-btn-inner">
+                <span className={baseStyles.braidBtnInner}>
                   <RefreshCw
                     size={14}
-                    className={scanningModels ? 'spin' : ''}
+                    className={scanningModels ? baseStyles.spin : undefined}
                   />
                   {scanningModels ? 'Scanning...' : 'Scan Models'}
                 </span>
@@ -169,7 +188,12 @@ export function SettingsAgentTab({
             </Column>
           </Columns>
           <div
-            className={`model-scan-status model-scan-status-${scanStatus.tone}`}
+            className={cx(
+              settingsStyles.modelScanStatus,
+              settingsStyles.modelScanStatusVariant[scanStatus.tone],
+            )}
+            data-testid="model-scan-status"
+            data-tone={scanStatus.tone}
             role="status"
           >
             <Text size="xsmall" tone="secondary">

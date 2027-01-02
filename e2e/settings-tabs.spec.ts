@@ -60,7 +60,7 @@ test.describe('Settings modal tabs and collapsible repositories (Playwright E2E)
     await page.goto(baseUrl);
 
     await page.getByRole('button', { name: 'Repo Settings' }).click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
 
     const reposTab = modal.getByRole('tab', { name: 'Repositories (1)' });

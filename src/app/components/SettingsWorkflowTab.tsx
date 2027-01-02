@@ -5,6 +5,8 @@ import {
   normalizeCardKeyPrefix,
 } from '../../shared/card-key/card-key';
 
+import * as settingsStyles from './SettingsModal/SettingsModal.css';
+
 interface SettingsWorkflowTabProps {
   cardKeyPrefix: string;
   autoPickDelaySec: number;
@@ -32,8 +34,8 @@ export function SettingsWorkflowTab({
 }: SettingsWorkflowTabProps) {
   return (
     <Stack space="medium">
-      <div className="settings-section-group">
-        <div className="settings-section-heading">
+      <div className={settingsStyles.settingsSectionGroup}>
+        <div className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Board Identification
           </Text>
@@ -49,8 +51,8 @@ export function SettingsWorkflowTab({
         />
       </div>
 
-      <div className="settings-section-group">
-        <div className="settings-section-heading">
+      <div className={settingsStyles.settingsSectionGroup}>
+        <div className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Scheduling &amp; Concurrency
           </Text>
@@ -75,8 +77,8 @@ export function SettingsWorkflowTab({
         </Stack>
       </div>
 
-      <div className="settings-section-group">
-        <div className="settings-section-heading">
+      <div className={settingsStyles.settingsSectionGroup}>
+        <div className={settingsStyles.settingsSectionHeading}>
           <Text size="small" weight="strong">
             Automation Controls
           </Text>

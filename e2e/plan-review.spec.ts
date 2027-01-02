@@ -80,15 +80,21 @@ if (prompt.includes('do NOT modify any files')) {
   }) => {
     await page.goto(baseUrl);
 
-    const planReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'Plan Review' }),
+    const planReviewCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'Plan Review',
+      }),
     });
-    const planToggleBtn = planReviewCol.locator('.column-plan-btn');
+    const planToggleBtn = planReviewCol.locator(
+      '[data-testid="column-plan-btn"]',
+    );
 
     // Default state: Plan First is ON and empty-state hint explains the workflow
     await expect(planToggleBtn).toHaveText('Plan First');
     await expect(planToggleBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(planReviewCol.locator('.column-empty-hint')).toContainText(
+    await expect(
+      planReviewCol.locator('[data-testid="column-empty-hint"]'),
+    ).toContainText(
       'TODO cards will draft a plan here for your approval before implementation.',
     );
 
@@ -96,7 +102,9 @@ if (prompt.includes('do NOT modify any files')) {
     await planToggleBtn.click();
     await expect(planToggleBtn).toHaveText('Manual');
     await expect(planToggleBtn).toHaveAttribute('aria-pressed', 'false');
-    await expect(planReviewCol.locator('.column-empty-hint')).toContainText(
+    await expect(
+      planReviewCol.locator('[data-testid="column-empty-hint"]'),
+    ).toContainText(
       'Plan-first is off. Toggle Plan First above, drag a card here, or click Draft Plan on a card.',
     );
 
@@ -124,26 +132,30 @@ if (prompt.includes('do NOT modify any files')) {
     await page.getByRole('button', { name: /Create Card/i }).click();
 
     // Open card and click Run Agent Now -> should draft plan and move to Plan Review
-    await page.locator('.card', { hasText: 'Plan-first feature' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Plan-first feature' })
+      .click();
     await page.getByRole('button', { name: /Run Agent Now/i }).click();
 
     // Wait for Plan Review section with Awaiting Approval badge, formatted Markdown, and Mermaid SVG
-    await expect(page.locator('.plan-status-badge')).toHaveText(
+    await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText(
       'Awaiting Approval',
       {
         timeout: 10_000,
       },
     );
     await expect(
-      page.locator('.plan-content h2', { hasText: 'Approach' }),
+      page.locator('[data-testid="plan-content"] h2', { hasText: 'Approach' }),
     ).toBeVisible();
     await expect(
-      page.locator('.plan-content strong', {
+      page.locator('[data-testid="plan-content"] strong', {
         hasText: 'Implement feature safely',
       }),
     ).toBeVisible();
     await expect(
-      page.locator('.plan-content .md-mermaid-diagram svg'),
+      page.locator(
+        '[data-testid="plan-content"] [data-testid="md-mermaid-diagram"] svg',
+      ),
     ).toBeVisible({
       timeout: 10_000,
     });
@@ -161,7 +173,7 @@ if (prompt.includes('do NOT modify any files')) {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
       'base64',
     );
-    await page.locator('input.plan-file-input').setInputFiles({
+    await page.locator('input[data-testid="plan-file-input"]').setInputFiles({
       name: 'wireframe.png',
       mimeType: 'image/png',
       buffer: pngBuffer,
@@ -172,49 +184,62 @@ if (prompt.includes('do NOT modify any files')) {
 
     await page.getByRole('tab', { name: /Preview/i }).click();
     await expect(
-      page.locator('.plan-content h3', { hasText: 'User Note' }),
+      page.locator('[data-testid="plan-content"] h3', { hasText: 'User Note' }),
     ).toBeVisible();
-    await expect(page.locator('.plan-content img.md-image')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="plan-content"] img[data-testid="md-image"]'),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /Save Plan/i }).click();
     await expect(
-      page.locator('.plan-content h3', { hasText: 'User Note' }),
+      page.locator('[data-testid="plan-content"] h3', { hasText: 'User Note' }),
     ).toBeVisible();
-    await expect(page.locator('.plan-content img.md-image')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="plan-content"] img[data-testid="md-image"]'),
+    ).toBeVisible();
 
     // Close modal and verify card is in Plan Review column with Plan ready badge
     await page.getByRole('button', { name: 'Close card modal' }).click();
     await expect(
-      planReviewCol.locator('.card', { hasText: 'Plan-first feature' }),
+      planReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Plan-first feature',
+      }),
     ).toBeVisible();
     await expect(
       planReviewCol
-        .locator('.card', { hasText: 'Plan-first feature' })
-        .locator('.status-pill'),
+        .locator('[data-testid="card"]', { hasText: 'Plan-first feature' })
+        .locator('[data-testid="card-status-pill"]'),
     ).toHaveText('Plan ready');
 
     // Re-open card and click Approve & Implement
     await planReviewCol
-      .locator('.card', { hasText: 'Plan-first feature' })
+      .locator('[data-testid="card"]', { hasText: 'Plan-first feature' })
       .click();
     await page.getByRole('button', { name: /Approve & Implement/i }).click();
 
     // Plan becomes Approved and card moves to PR Review with PR #99
-    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', {
-      timeout: 10_000,
-    });
+    await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText(
+      'Approved',
+      { timeout: 10_000 },
+    );
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
-    const prReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    const prReviewCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Plan-first feature' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Plan-first feature',
+      }),
     ).toBeVisible({
       timeout: 10_000,
     });
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Plan-first feature' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Plan-first feature',
+      }),
     ).toContainText('PR #99');
   });
 
@@ -245,29 +270,35 @@ if (prompt.includes('do NOT modify any files')) {
 
     await page.goto(baseUrl);
     await page
-      .locator('.card', { hasText: 'Legacy escaped plan card' })
+      .locator('[data-testid="card"]', { hasText: 'Legacy escaped plan card' })
       .click();
 
     await expect(
-      page.locator('.plan-content h1', {
+      page.locator('[data-testid="plan-content"] h1', {
         hasText: 'Implementation Plan — Usability & Flow',
       }),
     ).toBeVisible();
     await expect(
-      page.locator('.plan-content h2', { hasText: '1. Design' }),
+      page.locator('[data-testid="plan-content"] h2', { hasText: '1. Design' }),
     ).toBeVisible();
     await expect(
-      page.locator('.plan-content li', {
+      page.locator('[data-testid="plan-content"] li', {
         hasText: 'Decode escaped newlines & unicode',
       }),
     ).toBeVisible();
     await expect(
-      page.locator('.plan-content .md-mermaid-diagram svg'),
+      page.locator(
+        '[data-testid="plan-content"] [data-testid="md-mermaid-diagram"] svg',
+      ),
     ).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.locator('.plan-content')).not.toContainText('\\u0026');
-    await expect(page.locator('.plan-content')).not.toContainText('\\n#');
+    await expect(
+      page.locator('[data-testid="plan-content"]'),
+    ).not.toContainText('\\u0026');
+    await expect(
+      page.locator('[data-testid="plan-content"]'),
+    ).not.toContainText('\\n#');
   });
 
   test('moves card from Plan Review to In Progress immediately on Approve & Implement (both running and queued) then to PR Review', async ({
@@ -340,65 +371,89 @@ const timer = setInterval(() => {
 
     await page.goto(baseUrl);
 
-    const planReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'Plan Review' }),
+    const planReviewCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'Plan Review',
+      }),
     });
-    const inProgressCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'In Progress' }),
+    const inProgressCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
     });
-    const prReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    const prReviewCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
 
     // Both cards start in Plan Review
     await expect(
-      planReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+      planReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Approve immediate card',
+      }),
     ).toBeVisible();
     await expect(
-      planReviewCol.locator('.card', { hasText: 'Approve queued card' }),
+      planReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Approve queued card',
+      }),
     ).toBeVisible();
 
     // Approve first card -> immediately moves to In Progress (Running)
     await planReviewCol
-      .locator('.card', { hasText: 'Approve immediate card' })
+      .locator('[data-testid="card"]', { hasText: 'Approve immediate card' })
       .click();
     await page.getByRole('button', { name: /Approve & Implement/i }).click();
-    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', {
-      timeout: 10_000,
-    });
+    await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText(
+      'Approved',
+      { timeout: 10_000 },
+    );
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      planReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+      planReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Approve immediate card',
+      }),
     ).toHaveCount(0);
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Approve immediate card' }),
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Approve immediate card',
+      }),
     ).toBeVisible({ timeout: 10_000 });
 
     // Approve second card while first is still running -> immediately moves to In Progress (Queued)
     await planReviewCol
-      .locator('.card', { hasText: 'Approve queued card' })
+      .locator('[data-testid="card"]', { hasText: 'Approve queued card' })
       .click();
     await page.getByRole('button', { name: /Approve & Implement/i }).click();
-    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', {
-      timeout: 10_000,
-    });
+    await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText(
+      'Approved',
+      { timeout: 10_000 },
+    );
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      planReviewCol.locator('.card', { hasText: 'Approve queued card' }),
+      planReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Approve queued card',
+      }),
     ).toHaveCount(0);
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Approve queued card' }),
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Approve queued card',
+      }),
     ).toBeVisible({ timeout: 10_000 });
 
     // Release stub agent -> both cards finish and move to PR Review
     fs.writeFileSync(releaseFile, 'go', 'utf8');
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Approve immediate card',
+      }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Approve queued card' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Approve queued card',
+      }),
     ).toBeVisible({ timeout: 15_000 });
   });
 });

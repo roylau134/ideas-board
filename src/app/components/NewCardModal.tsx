@@ -19,6 +19,9 @@ import {
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useModals } from '../context/ModalContext/ModalContext';
 
+import * as baseStyles from '../styles/base.css';
+import * as modalStyles from '../styles/modal.css';
+
 export function NewCardModal() {
   const { repos, defaultRepoId, selectedRepoFilter } = useBoard();
   const { closeNewCard: onClose } = useModals();
@@ -46,27 +49,29 @@ export function NewCardModal() {
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         component="form"
         background="surface"
         borderRadius="xlarge"
-        className="modal"
+        className={modalStyles.modal}
+        data-testid="modal"
+        data-modal="new-card"
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
-        <div className="modal-header">
+        <div className={modalStyles.modalHeader}>
           <Heading level="4">New Card</Heading>
           <button
             type="button"
-            className="btn"
+            className={baseStyles.btn}
             onClick={onClose}
             aria-label="Close new card modal"
           >
             <X size={15} />
           </button>
         </div>
-        <div className="modal-body">
+        <div className={modalStyles.modalBody}>
           <Stack space="medium">
             <TextField
               id="new-card-title"
@@ -112,7 +117,7 @@ export function NewCardModal() {
             </Dropdown>
           </Stack>
         </div>
-        <div className="modal-footer">
+        <div className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
               <Button

@@ -152,21 +152,27 @@ test('shows JIRA-style card IDs, syncs URL deep-links, copies share link, and su
     await page.goto(srv.baseUrl);
 
     // Board cards display their JIRA-style ID badges
-    const firstCard = page.locator('.card', {
+    const firstCard = page.locator('[data-testid="card"]', {
       hasText: 'Build JIRA-style card IDs',
     });
-    await expect(firstCard.locator('.card-key-badge')).toHaveText('IDEA-1');
+    await expect(
+      firstCard.locator('[data-testid="card-key-badge"]'),
+    ).toHaveText('IDEA-1');
 
-    const secondCard = page.locator('.card', {
+    const secondCard = page.locator('[data-testid="card"]', {
       hasText: 'Add deep linking support',
     });
-    await expect(secondCard.locator('.card-key-badge')).toHaveText('IDEA-2');
+    await expect(
+      secondCard.locator('[data-testid="card-key-badge"]'),
+    ).toHaveText('IDEA-2');
 
     // Clicking a card opens the modal and updates the URL to /?card=IDEA-1
     await firstCard.click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
-    await expect(modal.locator('.card-key-badge')).toHaveText('IDEA-1');
+    await expect(modal.locator('[data-testid="card-key-badge"]')).toHaveText(
+      'IDEA-1',
+    );
     await expect(page).toHaveURL(`${srv.baseUrl}/?card=IDEA-1`);
 
     // Copy link button shows "Copied!" feedback
@@ -182,20 +188,24 @@ test('shows JIRA-style card IDs, syncs URL deep-links, copies share link, and su
 
     // Deep-linking directly to /?card=IDEA-2 opens IDEA-2 immediately
     await page.goto(`${srv.baseUrl}/?card=IDEA-2`);
-    await expect(page.locator('.modal')).toBeVisible();
-    await expect(page.locator('.modal .card-key-badge')).toHaveText('IDEA-2');
-    await expect(page.locator('.modal')).toContainText(
+    await expect(page.locator('[data-testid="modal"]')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="modal"] [data-testid="card-key-badge"]'),
+    ).toHaveText('IDEA-2');
+    await expect(page.locator('[data-testid="modal"]')).toContainText(
       'Add deep linking support',
     );
 
     // Deep-linking via /card/idea-1 (case-insensitive path) opens IDEA-1
     await page.goto(`${srv.baseUrl}/card/idea-1`);
-    await expect(page.locator('.modal')).toBeVisible();
-    await expect(page.locator('.modal .card-key-badge')).toHaveText('IDEA-1');
+    await expect(page.locator('[data-testid="modal"]')).toBeVisible();
+    await expect(
+      page.locator('[data-testid="modal"] [data-testid="card-key-badge"]'),
+    ).toHaveText('IDEA-1');
 
     // Close modal and update prefix in Settings to PROJ
     await page
-      .locator('.modal')
+      .locator('[data-testid="modal"]')
       .getByRole('button', { name: 'Close card modal' })
       .click();
     await page.getByRole('button', { name: 'Settings' }).click();
@@ -205,11 +215,18 @@ test('shows JIRA-style card IDs, syncs URL deep-links, copies share link, and su
 
     // Create a new card and verify it gets PROJ-3
     await page.getByRole('button', { name: 'New Card' }).click();
-    await page.locator('.modal').getByLabel('Title').fill('Custom prefix task');
+    await page
+      .locator('[data-testid="modal"]')
+      .getByLabel('Title')
+      .fill('Custom prefix task');
     await page.getByRole('button', { name: 'Create Card' }).click();
 
-    const newCard = page.locator('.card', { hasText: 'Custom prefix task' });
-    await expect(newCard.locator('.card-key-badge')).toHaveText('PROJ-3');
+    const newCard = page.locator('[data-testid="card"]', {
+      hasText: 'Custom prefix task',
+    });
+    await expect(newCard.locator('[data-testid="card-key-badge"]')).toHaveText(
+      'PROJ-3',
+    );
   } finally {
     await srv.close();
   }

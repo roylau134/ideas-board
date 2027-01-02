@@ -201,23 +201,29 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
-    const prReviewCol = page.locator('.column', {
-      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    const prReviewCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
-    const inProgressCol = page.locator('.column', {
-      has: page.locator('.column-title', { hasText: 'In Progress' }),
+    const inProgressCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
     });
 
     await prReviewCol
-      .locator('.card', { hasText: 'Post-comment action card' })
+      .locator('[data-testid="card"]', { hasText: 'Post-comment action card' })
       .click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
 
     // Must NOT appear for pre-existing comments when opening the card
-    const continueBar = modal.locator('.comment-continue-bar');
+    const continueBar = modal.locator('[data-testid="comment-continue-bar"]');
     await expect(continueBar).toHaveCount(0);
 
     // Leave a direct comment -> bar appears right below the comment form
@@ -253,23 +259,29 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
 
     // Continue bar hides immediately and live progress runs in In Progress
     await expect(continueBar).toHaveCount(0);
-    await expect(modal.locator('.modal-header .status-pill')).toHaveText(
-      'Continuing',
-    );
-    await expect(modal.locator('.progress-panel')).toContainText(
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Continuing');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
       'Continuing from Comment',
     );
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Post-comment action card' }),
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Post-comment action card',
+      }),
     ).toBeVisible();
 
     // Completion moves back to PR Review and keeps continue bar hidden
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Post-comment action card' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Post-comment action card',
+      }),
     ).toBeVisible({
       timeout: 10_000,
     });
-    await expect(modal.locator('.comments')).toContainText(
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'Continued work from comment (exit 0)',
     );
     await expect(continueBar).toHaveCount(0);
@@ -306,23 +318,31 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
     // 1) Cancelled card: submitting a comment does NOT show Continue with comment
-    await page.locator('.card', { hasText: 'Cancelled Comment Card' }).click();
-    const modal = page.locator('.modal');
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Cancelled Comment Card' })
+      .click();
+    const modal = page.locator('[data-testid="modal"]');
     await modal
       .getByPlaceholder('Leave a comment or feedback for the AI...')
       .fill('Note on cancelled task');
     await modal.getByRole('button', { name: 'Send' }).click();
-    await expect(modal.locator('.comments')).toContainText(
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'Note on cancelled task',
     );
-    await expect(modal.locator('.comment-continue-bar')).toHaveCount(0);
+    await expect(
+      modal.locator('[data-testid="comment-continue-bar"]'),
+    ).toHaveCount(0);
     await modal.getByRole('button', { name: 'Close card modal' }).click();
 
     // 2) Running card: submitting a comment while running does NOT show Continue with comment
-    await page.locator('.card', { hasText: 'Running Comment Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Running Comment Card' })
+      .click();
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
     await expect(
       modal.getByRole('button', { name: 'Kill Agent' }),
@@ -332,10 +352,12 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
       .getByPlaceholder('Leave a comment or feedback for the AI...')
       .fill('Comment while running');
     await modal.getByRole('button', { name: 'Send' }).click();
-    await expect(modal.locator('.comments')).toContainText(
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
       'Comment while running',
     );
-    await expect(modal.locator('.comment-continue-bar')).toHaveCount(0);
+    await expect(
+      modal.locator('[data-testid="comment-continue-bar"]'),
+    ).toHaveCount(0);
 
     await modal.getByRole('button', { name: 'Kill Agent' }).click();
     await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
