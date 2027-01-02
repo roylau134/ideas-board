@@ -108,6 +108,10 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 ### Layer 2 — Stem (Focused Colocated Unit Tests)
 - `src/app/comment-action.test.ts` — Post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply).
 - `src/app/comment-format.test.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`).
+- `src/app/context/BoardContext/BoardContext.test.tsx` — `BoardProvider` / `useBoard` guard error, default board state, derived counts, repo filter, and mutation callbacks.
+- `src/app/context/CardDragContext/CardDragContext.test.tsx` — `CardDragProvider` / `useCardDrag` guard errors (outside `CardDragProvider` and outside `BoardProvider`) and initial drag state/handlers.
+- `src/app/context/LocalModelsContext/LocalModelsContext.test.tsx` — `LocalModelsProvider` / `useLocalModelsContext` guard errors and initial local models state/actions.
+- `src/app/context/ModalContext/ModalContext.test.tsx` — `ModalProvider` / `useModals` guard errors, initial modal state/callbacks, and URL query parameter initialization (`?card=...`).
 - `src/app/date.test.ts` — Relative & full timestamp formatting (`Today`, `Yesterday`, calendar dates).
 - `src/app/log-format.test.ts` — Human-readable log line & activity formatting (translating `step_update`, snake_case events, and tool calls into plain English for non-dev users).
 - `src/app/markdown.test.ts` — Pure Markdown AST parser (`parseMarkdownBlocks`, `parseInlineMarkdown`, `sanitizeUrl`) covering headings, lists, code blocks, `mermaid` diagrams, tables, blockquotes, inline formatting, images, and unsafe URL rejection.

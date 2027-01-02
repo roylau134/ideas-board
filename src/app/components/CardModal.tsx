@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { getCardAction, getCardCreditError } from '../../shared/credit-error';
 import { canDraftPlanForCard } from '../../shared/plan';
 import { getAgentProgressSummary } from '../../shared/progress';
-import type { Card, RepoEntry, SyncStatus } from '../../shared/types';
+import type { Card, SyncStatus } from '../../shared/types';
 import {
   draftCardPlanApi,
   resolveCardConflictApi,
   triggerCardAgentApi,
 } from '../api/boardApi';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import {
   formatCardSyncFeedback,
   hasPrConflict,
@@ -33,23 +35,14 @@ import { CardStatusColumnField } from './CardStatusColumnField';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { CardRepoField } from './RepoListEditor';
 
-interface CardModalProps {
-  card: Card;
-  repos: RepoEntry[];
-  defaultRepoId: string;
-  onCardUpdated: (updated: Card) => void;
-  onSyncStatusUpdated: (next: SyncStatus | undefined) => void;
-  onClose: () => void;
-}
-
-export function CardModal({
-  card,
-  repos,
-  defaultRepoId,
-  onCardUpdated,
-  onSyncStatusUpdated,
-  onClose,
-}: CardModalProps) {
+export function CardModal({ card }: { card: Card }) {
+  const {
+    repos,
+    defaultRepoId,
+    applyCardUpdate: onCardUpdated,
+    applySyncStatus: onSyncStatusUpdated,
+  } = useBoard();
+  const { closeCard: onClose } = useModals();
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [prevPrUrl, setPrevPrUrl] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);

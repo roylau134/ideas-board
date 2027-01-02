@@ -218,7 +218,10 @@ describe('Testing documentation integrity', () => {
   });
 
   it('registers every src/**/*.test.ts and e2e/*.spec.ts suite in docs/testing.md and docs/system-diagram.md without stale legacy paths', () => {
-    const srcTests = collectFiles('src', (rel) => rel.endsWith('.test.ts'));
+    const srcTests = collectFiles(
+      'src',
+      (rel) => rel.endsWith('.test.ts') || rel.endsWith('.test.tsx'),
+    );
     const e2eTests = collectFiles('e2e', (rel) => rel.endsWith('.spec.ts'));
     const allSuites = [...srcTests, ...e2eTests];
 
