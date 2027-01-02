@@ -161,6 +161,13 @@ export async function handleAgentActionRoutes(
       });
       return true;
     }
+    const cfg = store.getState().config;
+    const validationError =
+      validateAgentRepoPath(cfg.repoPath) ?? validateAgentCommand(cfg.agentCommand);
+    if (validationError) {
+      sendJson(res, 400, { ok: false, error: validationError, card: existing });
+      return true;
+    }
     const nowIso = new Date().toISOString();
     if (existing.plan) {
       store.updateCard(id, {
