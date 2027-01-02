@@ -1,5 +1,6 @@
 import type http from 'node:http';
 import { isCardOutOfCredit } from '../../shared/credit-error.js';
+import { resolveCardRepo } from '../../shared/repos.js';
 import type { AgentTaskMode, RunMode } from '../../shared/types.js';
 import {
   isCardQueued,
@@ -51,11 +52,13 @@ function startCardAgentAction(
   });
   if (!isCardRunning(id) && !isCardQueued(id)) {
     const cfg = store.getState().config;
+    const latestCard = store.getCard(id) ?? existing;
+    const cardRepo = resolveCardRepo(latestCard, cfg);
     const error =
-      validateAgentRepoPath(cfg.repoPath) ??
+      validateAgentRepoPath(cardRepo.path) ??
       validateAgentCommand(cfg.agentCommand) ??
       options.fallbackError;
-    sendJson(res, 400, { ok: false, error, card: store.getCard(id) });
+    sendJson(res, 400, { ok: false, error, card: latestCard });
     return true;
   }
   sendJson(res, 202, {

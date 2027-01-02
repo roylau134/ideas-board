@@ -16,6 +16,7 @@ import {
   parseCardKeyNumber,
 } from '../shared/card-key.js';
 import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args.js';
+import { deriveRepoName, getNormalizedRepos, normalizeRepoConfig } from '../shared/repos.js';
 import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   DEFAULT_NEW_CARD_COLUMN,
@@ -67,11 +68,11 @@ class Store {
         const cards = Array.isArray(parsed.cards) ? parsed.cards : [];
         const { nextCardNumber } = this.ensureCardKeys(cards, prefix, parsed.nextCardNumber);
         return {
-          config: {
+          config: normalizeRepoConfig({
             ...mergedConfig,
             cardKeyPrefix: prefix,
             maxConcurrentCards: normalizeMaxConcurrentCards(mergedConfig.maxConcurrentCards),
-          },
+          }),
           cards,
           nextCardNumber,
           ...(parsed.localModels && Array.isArray(parsed.localModels.models)
@@ -82,7 +83,9 @@ class Store {
     } catch (err) {
       console.error('Failed to load .ideas-board.json, using default state:', err);
     }
-    return structuredClone(DEFAULT_STATE);
+    const fallback = structuredClone(DEFAULT_STATE);
+    fallback.config = normalizeRepoConfig(fallback.config);
+    return fallback;
   }
 
   private ensureCardKeys(
@@ -141,9 +144,33 @@ class Store {
   }
 
   updateConfig(patch: Partial<RepoConfig>): RepoConfig {
-    this.state.config = {
+    let nextRepos = patch.repos ?? this.state.config.repos;
+    if (
+      patch.repos === undefined &&
+      (patch.repoPath !== undefined || patch.repoPrompt !== undefined)
+    ) {
+      const { repos, defaultRepoId } = getNormalizedRepos(this.state.config);
+      nextRepos = repos.map((repo) => {
+        if (repo.id !== defaultRepoId) return repo;
+        const nextPath = patch.repoPath !== undefined ? patch.repoPath.trim() : repo.path;
+        const nextPrompt = patch.repoPrompt !== undefined ? patch.repoPrompt : repo.prompt;
+        const wasDerivedName =
+          !repo.name ||
+          repo.name === 'Default Repo' ||
+          repo.name === deriveRepoName(repo.path, 'Default Repo');
+        return {
+          ...repo,
+          path: nextPath,
+          prompt: nextPrompt,
+          name: wasDerivedName ? deriveRepoName(nextPath, 'Default Repo') : repo.name,
+        };
+      });
+    }
+
+    this.state.config = normalizeRepoConfig({
       ...this.state.config,
       ...patch,
+      repos: nextRepos,
       agentModel:
         typeof patch.agentModel === 'string'
           ? patch.agentModel.trim()
@@ -168,7 +195,7 @@ class Store {
           ? patch.requirePlanApproval
           : this.state.config.requirePlanApproval,
       ),
-    };
+    });
     this.save();
     return this.state.config;
   }
@@ -183,7 +210,12 @@ class Store {
     return findCardByRef(this.state.cards, idOrKey);
   }
 
-  createCard(input: { title: string; description?: string; column?: ColumnId }): Card {
+  createCard(input: {
+    title: string;
+    description?: string;
+    column?: ColumnId;
+    repoId?: string;
+  }): Card {
     const now = new Date().toISOString();
     const prefix = normalizeCardKeyPrefix(this.state.config.cardKeyPrefix);
     const nextNumber =
@@ -194,10 +226,15 @@ class Store {
         : 1;
     const key = formatCardKey(prefix, nextNumber);
     this.state.nextCardNumber = nextNumber + 1;
+    const resolvedRepoId =
+      typeof input.repoId === 'string' && input.repoId.trim()
+        ? input.repoId.trim()
+        : this.state.config.defaultRepoId;
 
     const card: Card = {
       id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       key,
+      ...(resolvedRepoId ? { repoId: resolvedRepoId } : {}),
       title: input.title.trim(),
       description: (input.description ?? '').trim(),
       column: input.column ?? DEFAULT_NEW_CARD_COLUMN,
@@ -219,6 +256,7 @@ class Store {
         | 'title'
         | 'description'
         | 'column'
+        | 'repoId'
         | 'prUrl'
         | 'prStatus'
         | 'plan'
@@ -232,6 +270,9 @@ class Store {
     if (!card) return undefined;
     const prevPrUrl = card.prUrl;
     Object.assign(card, patch, { updatedAt: new Date().toISOString() });
+    if ('repoId' in patch && !patch.repoId) {
+      delete card.repoId;
+    }
     if ('prUrl' in patch && !patch.prUrl) {
       delete card.prUrl;
       if (!('prStatus' in patch)) {

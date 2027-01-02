@@ -339,3 +339,34 @@ globalStyle('.action-error', {
   borderRadius: '6px',
   padding: '8px 10px',
 });
+
+globalStyle('.repo-editor-list', {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+});
+
+globalStyle('.repo-editor-header', {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '8px',
+});
+
+globalStyle('.repo-editor-item', {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+  padding: '12px',
+  borderRadius: '8px',
+  background: surfaces.subtle,
+  border: `1px solid ${borders.standard}`,
+});
+
+globalStyle('.repo-editor-item-header', {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  gap: '8px',
+});
