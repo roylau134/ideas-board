@@ -1,7 +1,7 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 import { borders, surfaces, text, tones } from './tokens';
 
-globalStyle('.board', {
+export const board = style({
   display: 'grid',
   gridAutoFlow: 'column',
   gridAutoColumns: 'minmax(220px, 1fr)',
@@ -11,7 +11,7 @@ globalStyle('.board', {
   flex: 1,
 });
 
-globalStyle('.column', {
+export const column = style({
   display: 'flex',
   flexDirection: 'column',
   background: surfaces.subtle,
@@ -21,35 +21,52 @@ globalStyle('.column', {
   transition: 'border-color 0.2s',
 });
 
-globalStyle('.column-pickup-paused', {
+export const columnPickupPaused = style({
   borderColor: borders.cautionLight,
   background: tones.caution.background,
 });
 
-globalStyle('.column-pickup-paused .column-header', {
-  borderBottomColor: borders.cautionLight,
-});
-
-globalStyle('.column-cancelled', {
+export const columnCancelled = style({
   borderStyle: 'dashed',
   borderColor: borders.standard,
   background: surfaces.muted,
 });
 
-globalStyle('.column-cancelled .column-header', {
-  borderBottomColor: borders.standard,
+export const columnHeader = style({
+  padding: '12px 14px',
+  borderBottom: `1px solid ${borders.standard}`,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  selectors: {
+    [`${columnPickupPaused} &`]: {
+      borderBottomColor: borders.cautionLight,
+    },
+    [`${columnCancelled} &`]: {
+      borderBottomColor: borders.standard,
+    },
+  },
 });
 
-globalStyle('.column-cancelled .column-title', {
-  color: text.secondary,
+export const columnTitle = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  fontWeight: 600,
+  fontSize: '0.9rem',
+  selectors: {
+    [`${columnCancelled} &`]: {
+      color: text.secondary,
+    },
+  },
 });
 
-globalStyle('.column-title-icon', {
+export const columnTitleIcon = style({
   flexShrink: 0,
   opacity: 0.85,
 });
 
-globalStyle('.column-pickup-btn', {
+export const columnPickupBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -63,29 +80,30 @@ globalStyle('.column-pickup-btn', {
   whiteSpace: 'nowrap',
   flexShrink: 0,
   cursor: 'pointer',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      borderColor: borders.caution,
+      color: text.caution,
+    },
+    '&:disabled': {
+      opacity: 0.55,
+      cursor: 'not-allowed',
+    },
+  },
 });
 
-globalStyle('.column-pickup-btn:hover:not(:disabled)', {
-  borderColor: borders.caution,
-  color: text.caution,
-});
-
-globalStyle('.column-pickup-btn.paused', {
+export const columnPickupBtnPaused = style({
   background: tones.caution.background,
   borderColor: borders.caution,
   color: tones.caution.color,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.cautionLight,
+    },
+  },
 });
 
-globalStyle('.column-pickup-btn.paused:hover:not(:disabled)', {
-  background: surfaces.cautionLight,
-});
-
-globalStyle('.column-pickup-btn:disabled', {
-  opacity: 0.55,
-  cursor: 'not-allowed',
-});
-
-globalStyle('.column-plan-btn', {
+export const columnPlanBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -97,29 +115,30 @@ globalStyle('.column-plan-btn', {
   fontSize: '0.7rem',
   fontWeight: 600,
   cursor: 'pointer',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      borderColor: borders.promote,
+      color: text.promote,
+    },
+    '&:disabled': {
+      opacity: 0.55,
+      cursor: 'not-allowed',
+    },
+  },
 });
 
-globalStyle('.column-plan-btn:hover:not(:disabled)', {
-  borderColor: borders.promote,
-  color: text.promote,
-});
-
-globalStyle('.column-plan-btn.active', {
+export const columnPlanBtnActive = style({
   background: tones.promote.background,
   borderColor: borders.promote,
   color: tones.promote.color,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.promoteLight,
+    },
+  },
 });
 
-globalStyle('.column-plan-btn.active:hover:not(:disabled)', {
-  background: surfaces.promoteLight,
-});
-
-globalStyle('.column-plan-btn:disabled', {
-  opacity: 0.55,
-  cursor: 'not-allowed',
-});
-
-globalStyle('.column-empty-hint', {
+export const columnEmptyHint = style({
   fontSize: '0.76rem',
   lineHeight: 1.45,
   color: text.secondary,
@@ -129,29 +148,13 @@ globalStyle('.column-empty-hint', {
   padding: '10px 11px',
 });
 
-globalStyle('.column-header', {
-  padding: '12px 14px',
-  borderBottom: `1px solid ${borders.standard}`,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-});
-
-globalStyle('.column-title', {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  fontWeight: 600,
-  fontSize: '0.9rem',
-});
-
-globalStyle('.column-header-meta', {
+export const columnHeaderMeta = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
 });
 
-globalStyle('.column-warning-pill', {
+export const columnWarningPill = style({
   fontSize: '0.7rem',
   fontWeight: 600,
   color: tones.caution.color,
@@ -161,7 +164,7 @@ globalStyle('.column-warning-pill', {
   borderRadius: '999px',
 });
 
-globalStyle('.column-sync-btn', {
+export const columnSyncBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -173,19 +176,19 @@ globalStyle('.column-sync-btn', {
   fontSize: '0.7rem',
   fontWeight: 600,
   cursor: 'pointer',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.accentSoftHover,
+      color: text.linkHover,
+    },
+    '&:disabled': {
+      opacity: 0.55,
+      cursor: 'not-allowed',
+    },
+  },
 });
 
-globalStyle('.column-sync-btn:hover:not(:disabled)', {
-  background: surfaces.accentSoftHover,
-  color: text.linkHover,
-});
-
-globalStyle('.column-sync-btn:disabled', {
-  opacity: 0.55,
-  cursor: 'not-allowed',
-});
-
-globalStyle('.column-count', {
+export const columnCount = style({
   fontSize: '0.75rem',
   color: text.secondary,
   background: surfaces.surface,
@@ -195,7 +198,7 @@ globalStyle('.column-count', {
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.column-body', {
+export const columnBody = style({
   padding: '10px',
   display: 'flex',
   flexDirection: 'column',

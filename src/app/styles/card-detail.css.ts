@@ -1,27 +1,45 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 import { borders, surfaces, text, tones } from './tokens';
+import { commentAgent } from './modal.css';
 
-globalStyle('.modal-card-detail', {
+export const modalCardDetail = style({
   maxWidth: 'min(1160px, 95vw)',
   height: 'min(88vh, 860px)',
+  '@media': {
+    '(max-width: 860px)': {
+      height: 'auto',
+      maxHeight: '92vh',
+    },
+  },
 });
 
-globalStyle('.modal-body-card-detail', {
+export const modalBodyCardDetail = style({
   padding: 0,
   overflow: 'hidden',
   flex: 1,
   minHeight: 0,
   display: 'block',
+  '@media': {
+    '(max-width: 860px)': {
+      overflowY: 'auto',
+    },
+  },
 });
 
-globalStyle('.card-detail-layout', {
+export const cardDetailLayout = style({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.05fr)',
   height: '100%',
   minHeight: 0,
+  '@media': {
+    '(max-width: 860px)': {
+      gridTemplateColumns: '1fr',
+      height: 'auto',
+    },
+  },
 });
 
-globalStyle('.card-detail-main', {
+export const cardDetailMain = style({
   padding: '18px',
   overflowY: 'auto',
   display: 'flex',
@@ -29,9 +47,16 @@ globalStyle('.card-detail-main', {
   gap: '14px',
   borderRight: `1px solid ${borders.standard}`,
   minHeight: 0,
+  '@media': {
+    '(max-width: 860px)': {
+      borderRight: 'none',
+      borderBottom: `1px solid ${borders.standard}`,
+      overflowY: 'visible',
+    },
+  },
 });
 
-globalStyle('.card-detail-description', {
+export const cardDetailDescription = style({
   background: surfaces.subtle,
   border: `1px solid ${borders.standard}`,
   borderRadius: '8px',
@@ -40,7 +65,7 @@ globalStyle('.card-detail-description', {
   lineHeight: 1.55,
 });
 
-globalStyle('.card-detail-comments', {
+export const cardDetailComments = style({
   padding: '16px 18px',
   display: 'flex',
   flexDirection: 'column',
@@ -48,9 +73,14 @@ globalStyle('.card-detail-comments', {
   minHeight: 0,
   overflow: 'hidden',
   background: surfaces.subtle,
+  '@media': {
+    '(max-width: 860px)': {
+      overflow: 'visible',
+    },
+  },
 });
 
-globalStyle('.jira-comments-header', {
+export const jiraCommentsHeader = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -59,7 +89,7 @@ globalStyle('.jira-comments-header', {
   flexShrink: 0,
 });
 
-globalStyle('.jira-comments-title', {
+export const jiraCommentsTitle = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -68,7 +98,7 @@ globalStyle('.jira-comments-title', {
   color: text.primary,
 });
 
-globalStyle('.jira-comments-tabs', {
+export const jiraCommentsTabs = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -78,7 +108,7 @@ globalStyle('.jira-comments-tabs', {
   padding: '2px',
 });
 
-globalStyle('.jira-tab-btn', {
+export const jiraTabBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '5px',
@@ -90,20 +120,21 @@ globalStyle('.jira-tab-btn', {
   fontWeight: 500,
   color: text.secondary,
   cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      color: text.primary,
+      background: surfaces.hover,
+    },
+  },
 });
 
-globalStyle('.jira-tab-btn:hover', {
-  color: text.primary,
-  background: surfaces.hover,
-});
-
-globalStyle('.jira-tab-btn.active', {
+export const jiraTabBtnActive = style({
   background: tones.accent.background,
   color: tones.accent.color,
   fontWeight: 600,
 });
 
-globalStyle('.jira-tab-count', {
+export const jiraTabCount = style({
   fontSize: '0.7rem',
   padding: '0 5px',
   borderRadius: '999px',
@@ -111,7 +142,7 @@ globalStyle('.jira-tab-count', {
   color: 'inherit',
 });
 
-globalStyle('.jira-comments-list', {
+export const jiraCommentsList = style({
   flex: 1,
   minHeight: 0,
   maxHeight: 'none',
@@ -120,9 +151,14 @@ globalStyle('.jira-comments-list', {
   flexDirection: 'column',
   gap: '12px',
   paddingRight: '4px',
+  '@media': {
+    '(max-width: 860px)': {
+      maxHeight: '360px',
+    },
+  },
 });
 
-globalStyle('.jira-comments-empty', {
+export const jiraCommentsEmpty = style({
   padding: '28px 16px',
   textAlign: 'center',
   fontSize: '0.82rem',
@@ -131,7 +167,7 @@ globalStyle('.jira-comments-empty', {
   borderRadius: '8px',
 });
 
-globalStyle('.jira-comment', {
+export const jiraComment = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '10px',
@@ -141,7 +177,7 @@ globalStyle('.jira-comment', {
   whiteSpace: 'normal',
 });
 
-globalStyle('.jira-comment-avatar', {
+export const jiraCommentAvatar = style({
   width: '30px',
   height: '30px',
   borderRadius: '999px',
@@ -153,32 +189,33 @@ globalStyle('.jira-comment-avatar', {
   border: `1px solid ${borders.standard}`,
 });
 
-globalStyle('.jira-comment-avatar-agent', {
+export const jiraCommentAvatarAgent = style({
   background: tones.info.background,
   borderColor: tones.info.border,
   color: tones.info.color,
 });
 
-globalStyle('.jira-comment-avatar-user', {
+export const jiraCommentAvatarUser = style({
   background: tones.neutral.background,
   borderColor: tones.neutral.border,
   color: text.primary,
 });
 
-globalStyle('.jira-comment-card', {
+export const jiraCommentCard = style({
   flex: 1,
   minWidth: 0,
   background: surfaces.surface,
   border: `1px solid ${borders.standard}`,
   borderRadius: '8px',
   padding: '10px 12px',
+  selectors: {
+    [`${commentAgent} &`]: {
+      borderColor: tones.info.border,
+    },
+  },
 });
 
-globalStyle('.comment-agent .jira-comment-card', {
-  borderColor: tones.info.border,
-});
-
-globalStyle('.jira-comment-header', {
+export const jiraCommentHeader = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -188,7 +225,7 @@ globalStyle('.jira-comment-header', {
   color: text.secondary,
 });
 
-globalStyle('.jira-comment-author', {
+export const jiraCommentAuthor = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -196,7 +233,7 @@ globalStyle('.jira-comment-author', {
   fontWeight: 600,
 });
 
-globalStyle('.jira-role-badge', {
+export const jiraRoleBadge = style({
   fontSize: '0.66rem',
   fontWeight: 600,
   padding: '1px 6px',
@@ -205,19 +242,19 @@ globalStyle('.jira-role-badge', {
   letterSpacing: '0.03em',
 });
 
-globalStyle('.jira-role-badge-agent', {
+export const jiraRoleBadgeAgent = style({
   background: tones.info.background,
   color: tones.info.color,
   border: `1px solid ${tones.info.border}`,
 });
 
-globalStyle('.jira-role-badge-user', {
+export const jiraRoleBadgeUser = style({
   background: tones.neutral.background,
   color: tones.neutral.color,
   border: `1px solid ${tones.neutral.border}`,
 });
 
-globalStyle('.jira-comment-content', {
+export const jiraCommentContent = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
@@ -226,12 +263,12 @@ globalStyle('.jira-comment-content', {
   overflowWrap: 'anywhere',
 });
 
-globalStyle('.comment-markdown', {
+export const commentMarkdown = style({
   fontSize: '0.84rem',
   lineHeight: 1.55,
 });
 
-globalStyle('.jira-comment-composer', {
+export const jiraCommentComposer = style({
   flexShrink: 0,
   display: 'flex',
   flexDirection: 'column',
@@ -240,13 +277,13 @@ globalStyle('.jira-comment-composer', {
   borderTop: `1px solid ${borders.standard}`,
 });
 
-globalStyle('.jira-comment-form', {
+export const jiraCommentForm = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
 });
 
-globalStyle('.jira-comment-textarea', {
+export const jiraCommentTextarea = style({
   minHeight: '68px',
   maxHeight: '160px',
   resize: 'vertical',
@@ -254,66 +291,14 @@ globalStyle('.jira-comment-textarea', {
   lineHeight: 1.45,
 });
 
-globalStyle('.jira-comment-form-footer', {
+export const jiraCommentFormFooter = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '8px',
 });
 
-globalStyle('.jira-comment-hint', {
+export const jiraCommentHint = style({
   fontSize: '0.72rem',
   color: text.secondary,
-});
-
-globalStyle('.modal-card-detail', {
-  '@media': {
-    '(max-width: 860px)': {
-      height: 'auto',
-      maxHeight: '92vh',
-    },
-  },
-});
-
-globalStyle('.modal-body-card-detail', {
-  '@media': {
-    '(max-width: 860px)': {
-      overflowY: 'auto',
-    },
-  },
-});
-
-globalStyle('.card-detail-layout', {
-  '@media': {
-    '(max-width: 860px)': {
-      gridTemplateColumns: '1fr',
-      height: 'auto',
-    },
-  },
-});
-
-globalStyle('.card-detail-main', {
-  '@media': {
-    '(max-width: 860px)': {
-      borderRight: 'none',
-      borderBottom: `1px solid ${borders.standard}`,
-      overflowY: 'visible',
-    },
-  },
-});
-
-globalStyle('.card-detail-comments', {
-  '@media': {
-    '(max-width: 860px)': {
-      overflow: 'visible',
-    },
-  },
-});
-
-globalStyle('.jira-comments-list', {
-  '@media': {
-    '(max-width: 860px)': {
-      maxHeight: '360px',
-    },
-  },
 });

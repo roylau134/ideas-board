@@ -1,4 +1,4 @@
-import { globalStyle, keyframes } from '@vanilla-extract/css';
+import { keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { borders, surfaces, text, tones } from './tokens';
 
 const pulseDot = keyframes({
@@ -6,7 +6,7 @@ const pulseDot = keyframes({
   '50%': { opacity: 0.45, transform: 'scale(0.85)' },
 });
 
-globalStyle('.progress-dot', {
+export const progressDot = style({
   display: 'inline-block',
   width: '7px',
   height: '7px',
@@ -14,22 +14,22 @@ globalStyle('.progress-dot', {
   flexShrink: 0,
 });
 
-globalStyle('.progress-dot-active', {
-  background: surfaces.positive,
-  animation: `${pulseDot} 1.4s ease-in-out infinite`,
+export const progressDotHealth = styleVariants({
+  active: {
+    background: surfaces.positive,
+    animation: `${pulseDot} 1.4s ease-in-out infinite`,
+  },
+  quiet: {
+    background: surfaces.caution,
+    animation: `${pulseDot} 2s ease-in-out infinite`,
+  },
+  possibly_stuck: {
+    background: surfaces.critical,
+    animation: `${pulseDot} 0.9s ease-in-out infinite`,
+  },
 });
 
-globalStyle('.progress-dot-quiet', {
-  background: surfaces.caution,
-  animation: `${pulseDot} 2s ease-in-out infinite`,
-});
-
-globalStyle('.progress-dot-possibly_stuck', {
-  background: surfaces.critical,
-  animation: `${pulseDot} 0.9s ease-in-out infinite`,
-});
-
-globalStyle('.card-progress', {
+export const cardProgress = style({
   marginBottom: '8px',
   padding: '7px 8px',
   borderRadius: '6px',
@@ -40,16 +40,18 @@ globalStyle('.card-progress', {
   gap: '3px',
 });
 
-globalStyle('.card-progress-quiet', {
-  borderColor: tones.caution.border,
+export const cardProgressHealth = styleVariants({
+  active: {},
+  quiet: {
+    borderColor: tones.caution.border,
+  },
+  possibly_stuck: {
+    borderColor: borders.critical,
+    background: tones.critical.background,
+  },
 });
 
-globalStyle('.card-progress-possibly_stuck', {
-  borderColor: borders.critical,
-  background: tones.critical.background,
-});
-
-globalStyle('.card-progress-row', {
+export const cardProgressRow = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -59,7 +61,7 @@ globalStyle('.card-progress-row', {
   fontWeight: 600,
 });
 
-globalStyle('.card-progress-status', {
+export const cardProgressStatus = style({
   display: 'inline-flex',
   alignItems: 'center',
   flexWrap: 'wrap',
@@ -68,7 +70,7 @@ globalStyle('.card-progress-status', {
   minWidth: 0,
 });
 
-globalStyle('.card-progress-timer', {
+export const cardProgressTimer = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '3px',
@@ -78,7 +80,7 @@ globalStyle('.card-progress-timer', {
   flexShrink: 0,
 });
 
-globalStyle('.card-progress-activity', {
+export const cardProgressActivity = style({
   fontSize: '0.74rem',
   color: text.primary,
   whiteSpace: 'nowrap',
@@ -86,17 +88,18 @@ globalStyle('.card-progress-activity', {
   textOverflow: 'ellipsis',
 });
 
-globalStyle('.card-progress-sub', {
+export const cardProgressSub = style({
   fontSize: '0.68rem',
   color: text.secondary,
+  selectors: {
+    [`${cardProgressHealth.possibly_stuck} &`]: {
+      color: text.critical,
+      fontWeight: 600,
+    },
+  },
 });
 
-globalStyle('.card-progress-possibly_stuck .card-progress-sub', {
-  color: text.critical,
-  fontWeight: 600,
-});
-
-globalStyle('.progress-panel', {
+export const progressPanel = style({
   background: surfaces.subtle,
   border: `1px solid ${tones.info.border}`,
   borderRadius: '8px',
@@ -106,27 +109,29 @@ globalStyle('.progress-panel', {
   gap: '10px',
 });
 
-globalStyle('.progress-panel-quiet', {
-  borderColor: tones.caution.border,
+export const progressPanelState = styleVariants({
+  active: {},
+  quiet: {
+    borderColor: tones.caution.border,
+  },
+  out_of_credit: {
+    borderColor: tones.brandAccent.border,
+  },
+  possibly_stuck: {
+    borderColor: borders.critical,
+  },
+  error: {
+    borderColor: borders.critical,
+  },
+  done: {
+    borderColor: tones.positive.border,
+  },
+  stopped: {
+    borderColor: borders.standard,
+  },
 });
 
-globalStyle('.progress-panel-out_of_credit', {
-  borderColor: tones.brandAccent.border,
-});
-
-globalStyle('.progress-panel-possibly_stuck, .progress-panel-error', {
-  borderColor: borders.critical,
-});
-
-globalStyle('.progress-panel-done', {
-  borderColor: tones.positive.border,
-});
-
-globalStyle('.progress-panel-stopped', {
-  borderColor: borders.standard,
-});
-
-globalStyle('.progress-panel-header', {
+export const progressPanelHeader = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -134,20 +139,20 @@ globalStyle('.progress-panel-header', {
   flexWrap: 'wrap',
 });
 
-globalStyle('.progress-panel-title', {
+export const progressPanelTitle = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
   fontSize: '0.85rem',
 });
 
-globalStyle('.progress-panel-tags', {
+export const progressPanelTags = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
 });
 
-globalStyle('.progress-tag', {
+export const progressTag = style({
   fontSize: '0.7rem',
   padding: '2px 7px',
   borderRadius: '999px',
@@ -156,7 +161,7 @@ globalStyle('.progress-tag', {
   color: text.secondary,
 });
 
-globalStyle('.progress-badge', {
+export const progressBadge = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '5px',
@@ -166,38 +171,44 @@ globalStyle('.progress-badge', {
   borderRadius: '999px',
 });
 
-globalStyle('.progress-badge-active, .progress-badge-done', {
-  background: tones.positive.background,
-  color: tones.positive.color,
+export const progressBadgeState = styleVariants({
+  active: {
+    background: tones.positive.background,
+    color: tones.positive.color,
+  },
+  done: {
+    background: tones.positive.background,
+    color: tones.positive.color,
+  },
+  quiet: {
+    background: tones.caution.background,
+    color: tones.caution.color,
+  },
+  out_of_credit: {
+    background: tones.brandAccent.background,
+    color: tones.brandAccent.color,
+  },
+  possibly_stuck: {
+    background: tones.critical.background,
+    color: tones.critical.color,
+  },
+  error: {
+    background: tones.critical.background,
+    color: tones.critical.color,
+  },
+  stopped: {
+    background: tones.neutral.background,
+    color: tones.neutral.color,
+  },
 });
 
-globalStyle('.progress-badge-quiet', {
-  background: tones.caution.background,
-  color: tones.caution.color,
-});
-
-globalStyle('.progress-badge-out_of_credit', {
-  background: tones.brandAccent.background,
-  color: tones.brandAccent.color,
-});
-
-globalStyle('.progress-badge-possibly_stuck, .progress-badge-error', {
-  background: tones.critical.background,
-  color: tones.critical.color,
-});
-
-globalStyle('.progress-badge-stopped', {
-  background: tones.neutral.background,
-  color: tones.neutral.color,
-});
-
-globalStyle('.progress-metrics', {
+export const progressMetrics = style({
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
   gap: '8px',
 });
 
-globalStyle('.progress-metric', {
+export const progressMetric = style({
   background: surfaces.surface,
   border: `1px solid ${borders.standard}`,
   borderRadius: '6px',
@@ -208,14 +219,14 @@ globalStyle('.progress-metric', {
   fontSize: '0.78rem',
 });
 
-globalStyle('.progress-metric-label', {
+export const progressMetricLabel = style({
   fontSize: '0.68rem',
   color: text.secondary,
   textTransform: 'uppercase',
   letterSpacing: '0.03em',
 });
 
-globalStyle('.progress-current', {
+export const progressCurrent = style({
   fontSize: '0.82rem',
   fontWeight: 500,
   background: surfaces.surface,

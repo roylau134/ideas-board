@@ -5,6 +5,9 @@ import type { PickupDisplayState } from '../pickup-state';
 import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
 import { BoardCard } from './BoardCard';
+import * as baseStyles from '../styles/base.css';
+import * as boardStyles from '../styles/board.css';
+import { cx } from '../styles/cx';
 
 interface BoardColumnProps {
   column: { id: ColumnId; title: string; description: string };
@@ -66,22 +69,34 @@ export function BoardColumn({
       component="section"
       background="neutralLight"
       borderRadius="large"
-      className={`column ${isTodoPaused ? 'column-pickup-paused' : ''} ${isCancelledCol ? 'column-cancelled' : ''}`}
+      className={cx(
+        boardStyles.column,
+        isTodoPaused && boardStyles.columnPickupPaused,
+        isCancelledCol && boardStyles.columnCancelled,
+      )}
+      data-testid="column"
+      data-column={column.id}
+      data-cancelled={isCancelledCol ? 'true' : undefined}
       onDragOver={(e) => e.preventDefault()}
       onDrop={() => onDropCard(column.id)}
     >
-      <div className="column-header" title={column.description}>
-        <span className="column-title">
-          {isCancelledCol && <Ban size={13} className="column-title-icon" aria-hidden="true" />}
+      <div className={boardStyles.columnHeader} title={column.description}>
+        <span className={boardStyles.columnTitle} data-testid="column-title">
+          {isCancelledCol && (
+            <Ban size={13} className={boardStyles.columnTitleIcon} aria-hidden="true" />
+          )}
           <Text size="small" weight="strong" tone={isCancelledCol ? 'secondary' : 'neutral'}>
             {column.title}
           </Text>
         </span>
-        <span className="column-header-meta">
+        <span className={boardStyles.columnHeaderMeta}>
           {column.id === 'todo' && (
             <button
               type="button"
-              className={`column-pickup-btn ${pickupDisplay.paused ? 'paused' : ''}`}
+              className={cx(
+                boardStyles.columnPickupBtn,
+                pickupDisplay.paused && boardStyles.columnPickupBtnPaused,
+              )}
               onClick={() => onTogglePickup(!pickupDisplay.paused)}
               disabled={togglingPickup}
               title={pickupDisplay.todoColumnTitle}
@@ -94,7 +109,11 @@ export function BoardColumn({
           {planReviewDisplay && (
             <button
               type="button"
-              className={`column-plan-btn ${planReviewDisplay.enabled ? 'active' : ''}`}
+              className={cx(
+                boardStyles.columnPlanBtn,
+                planReviewDisplay.enabled && boardStyles.columnPlanBtnActive,
+              )}
+              data-testid="column-plan-btn"
               onClick={() => onTogglePlanApproval(!planReviewDisplay.enabled)}
               disabled={togglingPlanApproval}
               title={planReviewDisplay.headerButtonTitle}
@@ -107,12 +126,13 @@ export function BoardColumn({
           {column.id === 'pr_review' && cards.length > 0 && (
             <button
               type="button"
-              className="column-sync-btn"
+              className={boardStyles.columnSyncBtn}
+              data-testid="column-sync-btn"
               onClick={onSyncNow}
               disabled={isSyncBusy}
               title="Check PR status and auto-move merged/closed cards"
             >
-              <RefreshCw size={11} className={isSyncBusy ? 'spin' : ''} />
+              <RefreshCw size={11} className={isSyncBusy ? baseStyles.spin : undefined} />
               Sync
             </button>
           )}
@@ -125,7 +145,8 @@ export function BoardColumn({
             </Badge>
           )}
           <span
-            className="column-count"
+            className={boardStyles.columnCount}
+            data-testid="column-count"
             title={
               column.id === 'in_progress'
                 ? `Running agents: ${runningCount} / ${maxConcurrentCards} max`
@@ -140,9 +161,11 @@ export function BoardColumn({
           </span>
         </span>
       </div>
-      <div className="column-body">
+      <div className={boardStyles.columnBody}>
         {planReviewDisplay && cards.length === 0 && (
-          <div className="column-empty-hint">{planReviewDisplay.emptyHint}</div>
+          <div className={boardStyles.columnEmptyHint} data-testid="column-empty-hint">
+            {planReviewDisplay.emptyHint}
+          </div>
         )}
         {cards.map((card) => (
           <BoardCard

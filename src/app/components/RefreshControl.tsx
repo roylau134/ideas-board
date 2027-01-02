@@ -1,5 +1,8 @@
 import { AlertTriangle, Pause, Play, RefreshCw } from 'lucide-react';
 import type { RefreshDisplayState } from '../refresh-state.js';
+import * as baseStyles from '../styles/base.css';
+import { cx } from '../styles/cx';
+import * as headerStyles from '../styles/header.css';
 
 export interface RefreshControlProps {
   display: RefreshDisplayState;
@@ -20,37 +23,45 @@ export function RefreshControl({
 
   return (
     <div
-      className={`refresh-pill refresh-${display.phase}`}
+      className={cx(headerStyles.refreshPill, headerStyles.refreshState[display.phase])}
+      data-testid="refresh-pill"
+      data-phase={display.phase}
       role="group"
       aria-label="Board refresh and auto-update"
     >
-      <div className="refresh-pill-row">
+      <div className={headerStyles.refreshPillRow}>
         <button
           type="button"
-          className="refresh-trigger-btn"
+          className={headerStyles.refreshTriggerBtn}
+          data-testid="refresh-trigger-btn"
           onClick={onRefreshNow}
           disabled={disabled}
           title={display.tooltip}
           aria-label={display.actionLabel}
         >
           {display.phase === 'syncing' ? (
-            <RefreshCw size={12} className="spin" />
+            <RefreshCw size={12} className={baseStyles.spin} />
           ) : display.phase === 'error' || display.phase === 'offline' ? (
             <AlertTriangle size={12} />
           ) : (
             <>
               {display.phase === 'active' && (
-                <span className="refresh-dot" aria-hidden="true" />
+                <span className={headerStyles.refreshDot} aria-hidden="true" />
               )}
               <RefreshCw size={12} />
             </>
           )}
-          <span className="refresh-label">{display.label}</span>
-          {display.detail && <span className="refresh-detail">{display.detail}</span>}
+          <span className={headerStyles.refreshLabel} data-testid="refresh-label">
+            {display.label}
+          </span>
+          {display.detail && (
+            <span className={headerStyles.refreshDetail}>{display.detail}</span>
+          )}
         </button>
         <button
           type="button"
-          className="refresh-toggle-btn"
+          className={headerStyles.refreshToggleBtn}
+          data-testid="refresh-toggle-btn"
           onClick={onToggleAutoRefresh}
           title={toggleLabel}
           aria-label={toggleLabel}
@@ -59,9 +70,9 @@ export function RefreshControl({
           {autoRefreshEnabled ? <Pause size={10} /> : <Play size={10} />}
         </button>
       </div>
-      <span className="refresh-progress-track" aria-hidden="true">
+      <span className={headerStyles.refreshProgressTrack} aria-hidden="true">
         <span
-          className="refresh-progress-fill"
+          className={headerStyles.refreshProgressFill}
           style={{ width: `${display.progressPct}%` }}
         />
       </span>

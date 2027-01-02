@@ -119,7 +119,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Header renders with Braid Heading, Live Badge, and Braid Buttons
     await expect(page.getByRole('heading', { name: 'Ideas Board', level: 1 })).toBeVisible();
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Card' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Repo Settings' })).toBeVisible();
 
@@ -134,13 +134,13 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bodyBg).toBe('rgb(255, 255, 255)');
 
-    const normalCard = page.locator('.card', { hasText: 'Migrate header & banners to Braid' });
+    const normalCard = page.locator('[data-testid="card"]', { hasText: 'Migrate header & banners to Braid' });
     await expect(normalCard).toBeVisible();
     const normalCardBg = await normalCard.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(normalCardBg).toBe('rgb(255, 255, 255)');
 
     // Conflict and cancelled cards use light Braid tones (no dark-slate leftovers)
-    const conflictCard = page.locator('.card-conflict', {
+    const conflictCard = page.locator('[data-testid="card"][data-conflict="true"]', {
       hasText: 'Resolve conflict with Braid critical tone',
     });
     await expect(conflictCard).toBeVisible();
@@ -148,7 +148,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     expect(conflictBg).not.toBe('rgb(255, 255, 255)');
     expect(conflictBg).not.toContain('30, 41, 59');
 
-    const cancelledCard = page.locator('.card-cancelled', {
+    const cancelledCard = page.locator('[data-testid="card"][data-cancelled="true"]', {
       hasText: 'Cancelled card with Braid neutral tone',
     });
     await expect(cancelledCard).toBeVisible();
@@ -156,7 +156,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     expect(cancelledBg).not.toContain('30, 41, 59');
 
     // Card key badge uses high-contrast Braid foreground color (not legacy #cbd5e1)
-    const keyBadge = normalCard.locator('.card-key-badge');
+    const keyBadge = normalCard.locator('[data-testid="card-key-badge"]');
     await expect(keyBadge).toBeVisible();
     const keyBadgeColor = await keyBadge.evaluate((el) => getComputedStyle(el).color);
     expect(keyBadgeColor).not.toBe('rgb(203, 213, 225)');
@@ -167,7 +167,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Open New Card modal and verify Braid form controls (TextField, Textarea, Dropdown)
     await page.getByRole('button', { name: 'New Card' }).click();
-    const newCardModal = page.locator('.modal');
+    const newCardModal = page.locator('[data-testid="modal"]');
     await expect(newCardModal).toBeVisible();
     const modalBg = await newCardModal.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(modalBg).toBe('rgb(255, 255, 255)');
@@ -182,7 +182,7 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
 
     // Open Repo Settings modal and verify Braid TextFields & Checkboxes
     await page.getByRole('button', { name: 'Repo Settings' }).click();
-    const settingsModal = page.locator('.modal');
+    const settingsModal = page.locator('[data-testid="modal"]');
     await expect(settingsModal).toBeVisible();
     await expect(settingsModal.getByLabel('Local Cloned Repo Path')).toBeVisible();
     await expect(settingsModal.getByLabel('Max Concurrent Running Cards')).toBeVisible();

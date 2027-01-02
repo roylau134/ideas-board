@@ -9,6 +9,11 @@ import {
   type ReadableLogEntry,
 } from '../log-format';
 import { getAgentTaskModeLabel } from '../resolve-conflict';
+import * as baseStyles from '../styles/base.css';
+import { cx } from '../styles/cx';
+import * as progressStyles from '../styles/progress.css';
+import * as progressLogsStyles from '../styles/progress-logs.css';
+import * as promptModalStyles from '../styles/prompt-modal.css';
 import { InitialPromptModal } from './InitialPromptModal';
 
 interface AgentProgressPanelProps {
@@ -44,31 +49,58 @@ export function AgentProgressPanel({
             : 'Last Agent Run';
 
   return (
-    <div className={`progress-panel progress-panel-${summary.health}`}>
-      <div className="progress-panel-header">
-        <span className="progress-panel-title">
+    <div
+      className={cx(
+        progressStyles.progressPanel,
+        progressStyles.progressPanelState[
+          summary.health as keyof typeof progressStyles.progressPanelState
+        ],
+      )}
+      data-testid="progress-panel"
+    >
+      <div className={progressStyles.progressPanelHeader}>
+        <span className={progressStyles.progressPanelTitle}>
           <Activity size={14} />
           <strong>{progressTitle}</strong>
-          <span className={`progress-badge progress-badge-${summary.health}`}>
+          <span
+            className={cx(
+              progressStyles.progressBadge,
+              progressStyles.progressBadgeState[
+                summary.health as keyof typeof progressStyles.progressBadgeState
+              ],
+            )}
+          >
             {agentStatus === 'running' && (
-              <span className={`progress-dot progress-dot-${summary.health}`} />
+              <span
+                className={cx(
+                  progressStyles.progressDot,
+                  progressStyles.progressDotHealth[
+                    summary.health as keyof typeof progressStyles.progressDotHealth
+                  ],
+                )}
+              />
             )}
             {summary.healthLabel}
           </span>
         </span>
-        <span className="progress-panel-tags">
+        <span className={progressStyles.progressPanelTags}>
           {progress.mode !== 'implement' && (
-            <span className={`progress-tag progress-tag-mode-${progress.mode}`}>
+            <span
+              className={cx(
+                progressStyles.progressTag,
+                progressLogsStyles.runModeVariant[progress.mode],
+              )}
+            >
               {getAgentTaskModeLabel(progress.mode)}
             </span>
           )}
-          <span className="progress-tag">{summary.phaseLabel}</span>
+          <span className={progressStyles.progressTag}>{summary.phaseLabel}</span>
           {progress.streamFormat === 'stream-json' && (
-            <span className="progress-tag">Live stream</span>
+            <span className={progressStyles.progressTag}>Live stream</span>
           )}
           {progress.reattachedAt && (
             <span
-              className="progress-tag"
+              className={progressStyles.progressTag}
               title={`Reattached to detached agent after server reload at ${new Date(progress.reattachedAt).toLocaleString()}`}
             >
               reattached
@@ -77,35 +109,35 @@ export function AgentProgressPanel({
         </span>
       </div>
 
-      <div className="progress-metrics">
-        <div className="progress-metric">
-          <span className="progress-metric-label">Elapsed</span>
+      <div className={progressStyles.progressMetrics}>
+        <div className={progressStyles.progressMetric}>
+          <span className={progressStyles.progressMetricLabel}>Elapsed</span>
           <strong>{summary.elapsedLabel}</strong>
         </div>
-        <div className="progress-metric">
-          <span className="progress-metric-label">Activity</span>
+        <div className={progressStyles.progressMetric}>
+          <span className={progressStyles.progressMetricLabel}>Activity</span>
           <strong>{summary.activityStatusText}</strong>
         </div>
-        <div className="progress-metric">
-          <span className="progress-metric-label">Output</span>
+        <div className={progressStyles.progressMetric}>
+          <span className={progressStyles.progressMetricLabel}>Output</span>
           <strong>
             {progress.eventCount} events · {formatBytes(progress.outputBytes)}
           </strong>
         </div>
         {progress.pid !== undefined && (
-          <div className="progress-metric">
-            <span className="progress-metric-label">Process</span>
+          <div className={progressStyles.progressMetric}>
+            <span className={progressStyles.progressMetricLabel}>Process</span>
             <strong>PID {progress.pid}</strong>
           </div>
         )}
       </div>
 
-      <div className="progress-current" title={progress.currentActivity}>
+      <div className={progressStyles.progressCurrent} title={progress.currentActivity}>
         {formatReadableActivity(progress.currentActivity)}
       </div>
 
       {progress.recentSteps.length > 0 && (
-        <div className="progress-steps" ref={stepsRef}>
+        <div className={progressLogsStyles.progressSteps} ref={stepsRef}>
           {collapseConsecutiveLogEntries(
             progress.recentSteps
               .map((step) => formatReadableLogLine(step))
@@ -113,14 +145,26 @@ export function AgentProgressPanel({
           ).map((entry, idx) => (
             <div
               key={`${idx}-${entry.raw}`}
-              className={`progress-step progress-step-${entry.kind}`}
+              className={cx(
+                progressLogsStyles.progressStep,
+                progressLogsStyles.progressStepKind[
+                  entry.kind as keyof typeof progressLogsStyles.progressStepKind
+                ],
+              )}
+              data-testid="progress-step"
               title={entry.raw}
             >
-              {entry.timestamp && <span className="log-time">{entry.timestamp}</span>}
-              {entry.icon && <span className="log-icon">{entry.icon}</span>}
-              <span className="log-text">{entry.text}</span>
+              {entry.timestamp && (
+                <span className={progressLogsStyles.logTime}>{entry.timestamp}</span>
+              )}
+              {entry.icon && <span className={progressLogsStyles.logIcon}>{entry.icon}</span>}
+              <span className={progressLogsStyles.logText}>{entry.text}</span>
               {entry.count && entry.count > 1 && (
-                <span className="log-repeat-badge" title={`Repeated ${entry.count} times`}>
+                <span
+                  className={progressLogsStyles.logRepeatBadge}
+                  data-testid="log-repeat-badge"
+                  title={`Repeated ${entry.count} times`}
+                >
                   ×{entry.count}
                 </span>
               )}
@@ -130,10 +174,10 @@ export function AgentProgressPanel({
       )}
 
       {hasInitialPrompt && (
-        <div className="progress-panel-footer">
+        <div className={promptModalStyles.progressPanelFooter}>
           <button
             type="button"
-            className="btn btn-sm progress-prompt-btn"
+            className={cx(baseStyles.btn, baseStyles.btnSm, promptModalStyles.progressPromptBtn)}
             onClick={() => setShowPromptModal(true)}
           >
             <FileText size={13} />

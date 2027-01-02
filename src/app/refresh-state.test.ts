@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { setFileScope } from '@vanilla-extract/css/fileScope';
 import { BraidTestProvider } from 'braid-design-system/test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import App from './App.js';
-import { RefreshControl } from './components/RefreshControl.js';
 import { computeRefreshDisplayState } from './refresh-state.js';
 import { AUTO_REFRESH_INTERVAL_MS, type SyncStatus } from '../shared/types.js';
+
+setFileScope('refresh-state-test');
+const [{ default: App }, { RefreshControl }] = await Promise.all([
+  import('./App.js'),
+  import('./components/RefreshControl.js'),
+]);
 
 function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
   return {
@@ -254,9 +259,9 @@ describe('RefreshControl and RHS header layout', () => {
       }),
     );
 
-    assert.match(activeHtml, /class="refresh-pill refresh-active"/);
-    assert.match(activeHtml, /class="refresh-trigger-btn"/);
-    assert.match(activeHtml, /class="refresh-dot"/);
+    assert.match(activeHtml, /data-testid="refresh-pill"/);
+    assert.match(activeHtml, /data-phase="active"/);
+    assert.match(activeHtml, /data-testid="refresh-trigger-btn"/);
     assert.match(activeHtml, />24s<\/span>/);
     assert.match(activeHtml, /aria-label="Pause auto-refresh"/);
     assert.match(activeHtml, /aria-pressed="false"/);
@@ -286,10 +291,10 @@ describe('RefreshControl and RHS header layout', () => {
       }),
     );
 
-    assert.match(syncingHtml, /class="refresh-pill refresh-syncing"/);
-    assert.match(syncingHtml, /class="[^"]*spin[^"]*"/);
+    assert.match(syncingHtml, /data-testid="refresh-pill"/);
+    assert.match(syncingHtml, /data-phase="syncing"/);
     assert.match(syncingHtml, />Syncing\.\.\.<\/span>/);
-    assert.match(syncingHtml, /<button[^>]*class="refresh-trigger-btn"[^>]*disabled/);
+    assert.match(syncingHtml, /<button[^>]*data-testid="refresh-trigger-btn"[^>]*disabled/);
 
     const pausedDisplay = computeRefreshDisplayState({
       connected: true,
@@ -314,7 +319,8 @@ describe('RefreshControl and RHS header layout', () => {
       }),
     );
 
-    assert.match(pausedHtml, /class="refresh-pill refresh-paused"/);
+    assert.match(pausedHtml, /data-testid="refresh-pill"/);
+    assert.match(pausedHtml, /data-phase="paused"/);
     assert.match(pausedHtml, />Paused<\/span>/);
     assert.match(pausedHtml, /aria-label="Resume auto-refresh"/);
     assert.match(pausedHtml, /aria-pressed="true"/);
@@ -346,7 +352,8 @@ describe('RefreshControl and RHS header layout', () => {
       }),
     );
 
-    assert.match(errorHtml, /class="refresh-pill refresh-error"/);
+    assert.match(errorHtml, /data-testid="refresh-pill"/);
+    assert.match(errorHtml, /data-phase="error"/);
     assert.match(errorHtml, />Sync err<\/span>/);
     assert.match(errorHtml, />12s<\/span>/);
   });
@@ -356,29 +363,30 @@ describe('RefreshControl and RHS header layout', () => {
       createElement(BraidTestProvider, null, createElement(App)),
     );
     const headerLeftMatch = html.match(
-      /<div class="header-left">([\s\S]*?)<\/div><div class="header-actions">/,
+      /data-testid="header-left">([\s\S]*?)<\/div><div[^>]*data-testid="header-actions">/,
     );
     const headerActionsMatch = html.match(
-      /<div class="header-actions">([\s\S]*?)<\/div><\/header>/,
+      /data-testid="header-actions">([\s\S]*?)<\/div><\/header>/,
     );
 
-    assert.ok(headerLeftMatch, 'expected .header-left markup');
-    assert.ok(headerActionsMatch, 'expected .header-actions markup');
+    assert.ok(headerLeftMatch, 'expected header-left markup');
+    assert.ok(headerActionsMatch, 'expected header-actions markup');
 
     const headerLeft = headerLeftMatch[1];
     const headerActions = headerActionsMatch[1];
 
     // Moved off LHS
-    assert.doesNotMatch(headerLeft, /refresh-pill/);
-    assert.doesNotMatch(headerLeft, /refresh-trigger-btn/);
+    assert.doesNotMatch(headerLeft, /data-testid="refresh-pill"/);
+    assert.doesNotMatch(headerLeft, /data-testid="refresh-trigger-btn"/);
 
     // Merged compact control lives on RHS with 30s default countdown
-    assert.match(headerActions, /class="refresh-pill refresh-active"/);
-    assert.match(headerActions, /class="refresh-trigger-btn"/);
-    assert.match(headerActions, /class="refresh-toggle-btn"/);
+    assert.match(headerActions, /data-testid="refresh-pill"/);
+    assert.match(headerActions, /data-phase="active"/);
+    assert.match(headerActions, /data-testid="refresh-trigger-btn"/);
+    assert.match(headerActions, /data-testid="refresh-toggle-btn"/);
     assert.match(headerActions, />30s<\/span>/);
 
     // No separate standalone Refresh button remains
-    assert.doesNotMatch(headerActions, /<button class="btn"[^>]*>[\s\S]*?Refresh<\/button>/);
+    assert.doesNotMatch(headerActions, /<button[^>]*>[\s\S]*?Refresh<\/button>/);
   });
 });

@@ -11,6 +11,8 @@ import {
 } from 'braid-design-system';
 import { X } from 'lucide-react';
 import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
+import * as baseStyles from '../styles/base.css';
+import * as modalStyles from '../styles/modal.css';
 
 export function NewCardModal({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
@@ -29,22 +31,29 @@ export function NewCardModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         component="form"
         background="surface"
         borderRadius="xlarge"
-        className="modal"
+        className={modalStyles.modal}
+        data-testid="modal"
+        data-modal="new-card"
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
       >
-        <div className="modal-header">
+        <div className={modalStyles.modalHeader}>
           <Heading level="4">New Card</Heading>
-          <button type="button" className="btn" onClick={onClose} aria-label="Close new card modal">
+          <button
+            type="button"
+            className={baseStyles.btn}
+            onClick={onClose}
+            aria-label="Close new card modal"
+          >
             <X size={15} />
           </button>
         </div>
-        <div className="modal-body">
+        <div className={modalStyles.modalBody}>
           <Stack space="medium">
             <TextField
               id="new-card-title"
@@ -76,7 +85,7 @@ export function NewCardModal({ onClose }: { onClose: () => void }) {
             </Dropdown>
           </Stack>
         </div>
-        <div className="modal-footer">
+        <div className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
               <Button type="button" size="small" variant="soft" onClick={onClose}>

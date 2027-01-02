@@ -172,7 +172,7 @@ test('opens and closes the Initial LLM Prompt popup under the progress panel', a
     await page.goto(server.baseUrl);
 
     // 1. Card with initialPrompt shows the button and opens the popup
-    await page.locator('.card-title', { hasText: 'Card with initial prompt' }).click();
+    await page.locator('[data-testid="card-title"]', { hasText: 'Card with initial prompt' }).click();
     const viewPromptBtn = page.getByRole('button', { name: 'View Initial Prompt' });
     await expect(viewPromptBtn).toBeVisible();
 
@@ -180,10 +180,10 @@ test('opens and closes the Initial LLM Prompt popup under the progress panel', a
 
     const promptDialog = page.getByRole('dialog', { name: 'Initial LLM Prompt' });
     await expect(promptDialog).toBeVisible();
-    await expect(promptDialog.locator('.prompt-modal-content')).toContainText(
+    await expect(promptDialog.locator('[data-testid="prompt-modal-content"]')).toContainText(
       'Repository Context:',
     );
-    await expect(promptDialog.locator('.prompt-modal-content')).toContainText(
+    await expect(promptDialog.locator('[data-testid="prompt-modal-content"]')).toContainText(
       'Task Title: card LLM log',
     );
     await expect(promptDialog.getByRole('button', { name: 'Copy' })).toBeVisible();
@@ -197,7 +197,7 @@ test('opens and closes the Initial LLM Prompt popup under the progress panel', a
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
     // 2. Legacy card without initialPrompt does not show the button
-    await page.locator('.card-title', { hasText: 'Legacy card without prompt' }).click();
+    await page.locator('[data-testid="card-title"]', { hasText: 'Legacy card without prompt' }).click();
     await expect(page.getByRole('button', { name: 'View Initial Prompt' })).toHaveCount(0);
   } finally {
     await server.close();

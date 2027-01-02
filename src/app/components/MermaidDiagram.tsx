@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import mermaid from 'mermaid';
+import * as planStyles from '../styles/plan.css';
 
 let mermaidInitialized = false;
 
@@ -51,9 +52,9 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
 
   if (error) {
     return (
-      <div className="md-mermaid-fallback">
-        <div className="md-mermaid-error">Mermaid diagram error: {error}</div>
-        <pre className="md-code-block">
+      <div>
+        <div className={planStyles.mdMermaidError}>Mermaid diagram error: {error}</div>
+        <pre className={planStyles.mdCodeBlock}>
           <code>{code}</code>
         </pre>
       </div>
@@ -61,12 +62,13 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
   }
 
   if (!svg) {
-    return <div className="md-mermaid-loading">Rendering system flow diagram…</div>;
+    return <div className={planStyles.mdMermaidLoading}>Rendering system flow diagram…</div>;
   }
 
   return (
     <div
-      className="md-mermaid-diagram"
+      className={planStyles.mdMermaidDiagram}
+      data-testid="md-mermaid-diagram"
       role="img"
       aria-label="System flow diagram"
       dangerouslySetInnerHTML={{ __html: svg }}

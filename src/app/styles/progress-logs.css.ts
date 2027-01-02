@@ -1,7 +1,7 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 import { borders, fonts, surfaces, text, tones } from './tokens';
 
-globalStyle('.progress-steps', {
+export const progressSteps = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '4px',
@@ -15,7 +15,7 @@ globalStyle('.progress-steps', {
   padding: '7px 9px',
 });
 
-globalStyle('.progress-step', {
+export const progressStep = style({
   display: 'flex',
   alignItems: 'baseline',
   gap: '6px',
@@ -23,25 +23,22 @@ globalStyle('.progress-step', {
   minWidth: 0,
 });
 
-globalStyle('.progress-step .log-text', {
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
+export const progressStepKind = styleVariants({
+  tool_done: {
+    color: text.secondary,
+  },
+  error: {
+    color: text.critical,
+  },
+  warning: {
+    color: text.critical,
+  },
+  result: {
+    color: text.positive,
+  },
 });
 
-globalStyle('.progress-step-tool_done', {
-  color: text.secondary,
-});
-
-globalStyle('.progress-step-error, .progress-step-warning', {
-  color: text.critical,
-});
-
-globalStyle('.progress-step-result', {
-  color: text.positive,
-});
-
-globalStyle('.log-time', {
+export const logTime = style({
   fontFamily: fonts.mono,
   fontSize: '0.7rem',
   color: text.secondary,
@@ -49,17 +46,24 @@ globalStyle('.log-time', {
   flexShrink: 0,
 });
 
-globalStyle('.log-icon', {
+export const logIcon = style({
   flexShrink: 0,
   fontSize: '0.78rem',
 });
 
-globalStyle('.log-text', {
+export const logText = style({
   minWidth: 0,
   wordBreak: 'break-word',
+  selectors: {
+    [`${progressStep} &`]: {
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    },
+  },
 });
 
-globalStyle('.log-repeat-badge', {
+export const logRepeatBadge = style({
   flexShrink: 0,
   fontSize: '0.68rem',
   fontWeight: 600,
@@ -71,7 +75,7 @@ globalStyle('.log-repeat-badge', {
   padding: '0 6px',
 });
 
-globalStyle('.card-mode-tag', {
+export const cardModeTag = style({
   fontSize: '0.64rem',
   fontWeight: 600,
   padding: '1px 5px',
@@ -80,28 +84,35 @@ globalStyle('.card-mode-tag', {
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.card-mode-resolve_conflict, .progress-tag-mode-resolve_conflict', {
-  background: tones.caution.background,
-  borderColor: tones.caution.border,
-  color: tones.caution.color,
-});
-
-globalStyle(
-  '.card-mode-update, .progress-tag-mode-update, .card-mode-continue, .progress-tag-mode-continue',
-  {
+export const runModeVariant = styleVariants({
+  plan: {
+    background: tones.promote.background,
+    color: tones.promote.color,
+  },
+  resolve_conflict: {
+    background: tones.caution.background,
+    borderColor: tones.caution.border,
+    color: tones.caution.color,
+  },
+  update: {
     background: tones.info.background,
     borderColor: tones.info.border,
     color: tones.info.color,
   },
-);
+  continue: {
+    background: tones.info.background,
+    borderColor: tones.info.border,
+    color: tones.info.color,
+  },
+});
 
-globalStyle('.comment-header-meta', {
+export const commentHeaderMeta = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '8px',
 });
 
-globalStyle('.comment-raw-toggle', {
+export const commentRawToggle = style({
   background: 'transparent',
   border: `1px solid ${borders.standard}`,
   borderRadius: '999px',
@@ -109,21 +120,22 @@ globalStyle('.comment-raw-toggle', {
   fontSize: '0.68rem',
   padding: '1px 7px',
   cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      color: text.primary,
+      borderColor: borders.strong,
+    },
+  },
 });
 
-globalStyle('.comment-raw-toggle:hover', {
-  color: text.primary,
-  borderColor: borders.strong,
-});
-
-globalStyle('.agent-log-list', {
+export const agentLogList = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '4px',
   whiteSpace: 'normal',
 });
 
-globalStyle('.agent-log-row', {
+export const agentLogRow = style({
   display: 'flex',
   alignItems: 'baseline',
   gap: '6px',
@@ -132,30 +144,28 @@ globalStyle('.agent-log-row', {
   color: text.primary,
 });
 
-globalStyle('.agent-log-row-tool_done', {
-  color: text.secondary,
-  fontSize: '0.78rem',
+export const agentLogRowKind = styleVariants({
+  tool_done: {
+    color: text.secondary,
+    fontSize: '0.78rem',
+  },
+  thinking: {
+    color: text.secondary,
+    fontStyle: 'italic',
+  },
+  warning: {
+    color: text.caution,
+  },
+  error: {
+    color: text.critical,
+  },
+  result: {
+    color: text.positive,
+    fontWeight: 500,
+  },
 });
 
-globalStyle('.agent-log-row-thinking', {
-  color: text.secondary,
-  fontStyle: 'italic',
-});
-
-globalStyle('.agent-log-row-warning', {
-  color: text.caution,
-});
-
-globalStyle('.agent-log-row-error', {
-  color: text.critical,
-});
-
-globalStyle('.agent-log-row-result', {
-  color: text.positive,
-  fontWeight: 500,
-});
-
-globalStyle('.comment-raw-text', {
+export const commentRawText = style({
   fontFamily: fonts.mono,
   fontSize: '0.76rem',
   color: text.secondary,

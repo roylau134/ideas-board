@@ -5,6 +5,9 @@ import type { RefreshDisplayState } from '../refresh-state';
 import type { LocalModelsState, SyncStatus } from '../../shared/types';
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
+import * as baseStyles from '../styles/base.css';
+import { cx } from '../styles/cx';
+import * as headerStyles from '../styles/header.css';
 
 interface BoardHeaderProps {
   connected: boolean;
@@ -59,25 +62,26 @@ export function BoardHeader({
       background="surface"
       paddingX="medium"
       paddingY="small"
-      className="header"
+      className={headerStyles.header}
+      data-testid="board-header"
     >
-      <div className="header-left">
+      <div className={headerStyles.headerLeft} data-testid="header-left">
         <Heading level="4" component="h1">
           Ideas Board
         </Heading>
-        <span className={`badge ${connected ? '' : 'offline'}`}>
+        <span className={headerStyles.badge} data-testid="connection-badge" data-connected={String(connected)}>
           <Badge tone={connected ? 'positive' : 'critical'} weight="strong">
             {connected ? 'Live' : 'Disconnected'}
           </Badge>
         </span>
         <button
           type="button"
-          className="repo-pill"
+          className={headerStyles.repoPill}
           onClick={onOpenSettings}
           title={repoPath || 'Set local repo path...'}
         >
           <FolderGit2 size={15} />
-          <span className="repo-pill-text">
+          <span className={headerStyles.repoPillText}>
             <Text size="xsmall" tone="secondary">
               {repoPath || 'Set local repo path...'}
             </Text>
@@ -94,11 +98,11 @@ export function BoardHeader({
         />
       </div>
 
-      <div className="header-actions">
+      <div className={headerStyles.headerActions} data-testid="header-actions">
         <Inline space="xsmall" alignY="center">
           <button
             type="button"
-            className={`btn ${pickupDisplay.paused ? 'btn-warning' : ''}`}
+            className={cx(baseStyles.btn, pickupDisplay.paused && baseStyles.btnWarning)}
             onClick={() => onTogglePickup(!pickupDisplay.paused)}
             disabled={togglingPickup}
             title={pickupDisplay.headerButtonTitle}
@@ -117,13 +121,13 @@ export function BoardHeader({
             onToggleAutoRefresh={onToggleAutoRefresh}
           />
           <Button size="small" variant="soft" onClick={onOpenSettings}>
-            <span className="braid-btn-inner">
+            <span className={baseStyles.braidBtnInner}>
               <Settings size={14} />
               Repo Settings
             </span>
           </Button>
           <Button size="small" variant="solid" onClick={onOpenNewCard}>
-            <span className="braid-btn-inner">
+            <span className={baseStyles.braidBtnInner}>
               <Plus size={14} />
               New Card
             </span>

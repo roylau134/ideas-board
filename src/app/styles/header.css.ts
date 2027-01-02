@@ -1,5 +1,6 @@
-import { globalStyle, keyframes } from '@vanilla-extract/css';
+import { globalStyle, keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { borders, surfaces, text, tones } from './tokens';
+import { btn } from './base.css';
 
 const refreshPulseDot = keyframes({
   '0%': { opacity: 1, transform: 'scale(1)' },
@@ -7,7 +8,7 @@ const refreshPulseDot = keyframes({
   '100%': { opacity: 1, transform: 'scale(1)' },
 });
 
-globalStyle('.header', {
+export const header = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -18,7 +19,7 @@ globalStyle('.header', {
   gap: '12px 16px',
 });
 
-globalStyle('.header-left', {
+export const headerLeft = style({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
@@ -26,29 +27,29 @@ globalStyle('.header-left', {
   minWidth: 0,
 });
 
-globalStyle('.header-title', {
+export const headerTitle = style({
   fontSize: '1.1rem',
   fontWeight: 700,
   margin: 0,
 });
 
-globalStyle('.header-actions', {
+export const headerActions = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
 });
 
-globalStyle('.header-actions .btn', {
+globalStyle(`${headerActions} ${btn}`, {
   minHeight: '36px',
   padding: '6px 12px',
 });
 
-globalStyle('.badge, .badge.offline', {
+export const badge = style({
   display: 'inline-flex',
   alignItems: 'center',
 });
 
-globalStyle('.refresh-pill', {
+export const refreshPill = style({
   position: 'relative',
   display: 'inline-flex',
   flexDirection: 'column',
@@ -64,13 +65,38 @@ globalStyle('.refresh-pill', {
   transition: 'border-color 0.2s, background 0.2s',
 });
 
-globalStyle('.refresh-pill-row', {
+export const refreshState = styleVariants({
+  active: {
+    borderColor: borders.positiveLight,
+  },
+  syncing: {
+    borderColor: borders.accentLight,
+    background: tones.accent.background,
+    color: tones.accent.color,
+  },
+  paused: {
+    borderColor: borders.cautionLight,
+    color: tones.caution.color,
+  },
+  error: {
+    borderColor: borders.criticalLight,
+    background: tones.critical.background,
+    color: tones.critical.color,
+  },
+  offline: {
+    borderColor: borders.criticalLight,
+    background: tones.critical.background,
+    color: tones.critical.color,
+  },
+});
+
+export const refreshPillRow = style({
   display: 'inline-flex',
   alignItems: 'stretch',
   flex: 1,
 });
 
-globalStyle('.refresh-trigger-btn', {
+export const refreshTriggerBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '5px',
@@ -81,29 +107,34 @@ globalStyle('.refresh-trigger-btn', {
   color: 'inherit',
   cursor: 'pointer',
   transition: 'background 0.15s',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.hover,
+    },
+    '&:disabled': {
+      opacity: 0.75,
+      cursor: 'wait',
+    },
+  },
 });
 
-globalStyle('.refresh-trigger-btn:hover:not(:disabled)', {
-  background: surfaces.hover,
-});
-
-globalStyle('.refresh-trigger-btn:disabled', {
-  opacity: 0.75,
-  cursor: 'wait',
-});
-
-globalStyle('.refresh-label', {
+export const refreshLabel = style({
   fontWeight: 600,
   fontVariantNumeric: 'tabular-nums',
 });
 
-globalStyle('.refresh-detail', {
+export const refreshDetail = style({
   color: text.secondary,
   fontSize: '0.68rem',
   fontVariantNumeric: 'tabular-nums',
+  selectors: {
+    [`${refreshState.syncing} &`]: {
+      color: tones.accent.color,
+    },
+  },
 });
 
-globalStyle('.refresh-dot', {
+export const refreshDot = style({
   width: '6px',
   height: '6px',
   borderRadius: '999px',
@@ -112,32 +143,7 @@ globalStyle('.refresh-dot', {
   animation: `${refreshPulseDot} 2s ease-out infinite`,
 });
 
-globalStyle('.refresh-active', {
-  borderColor: borders.positiveLight,
-});
-
-globalStyle('.refresh-syncing', {
-  borderColor: borders.accentLight,
-  background: tones.accent.background,
-  color: tones.accent.color,
-});
-
-globalStyle('.refresh-syncing .refresh-detail', {
-  color: tones.accent.color,
-});
-
-globalStyle('.refresh-paused', {
-  borderColor: borders.cautionLight,
-  color: tones.caution.color,
-});
-
-globalStyle('.refresh-error, .refresh-offline', {
-  borderColor: borders.criticalLight,
-  background: tones.critical.background,
-  color: tones.critical.color,
-});
-
-globalStyle('.refresh-toggle-btn', {
+export const refreshToggleBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -150,84 +156,40 @@ globalStyle('.refresh-toggle-btn', {
   color: text.secondary,
   cursor: 'pointer',
   transition: 'background 0.15s, color 0.15s',
+  selectors: {
+    '&:hover': {
+      background: surfaces.hover,
+      color: text.primary,
+    },
+  },
 });
 
-globalStyle('.refresh-toggle-btn:hover', {
-  background: surfaces.hover,
-  color: text.primary,
-});
-
-globalStyle('.refresh-progress-track', {
+export const refreshProgressTrack = style({
   display: 'block',
   width: '100%',
   height: '2px',
   background: surfaces.muted,
 });
 
-globalStyle('.refresh-progress-fill', {
+export const refreshProgressFill = style({
   display: 'block',
   height: '100%',
   background: surfaces.positive,
   transition: 'width 0.22s linear',
-});
-
-globalStyle('.refresh-syncing .refresh-progress-fill', {
-  background: surfaces.formAccent,
-});
-
-globalStyle('.refresh-error .refresh-progress-fill, .refresh-offline .refresh-progress-fill', {
-  background: surfaces.critical,
-});
-
-globalStyle('.refresh-paused .refresh-progress-fill', {
-  background: surfaces.caution,
-});
-
-globalStyle('.sync-banner', {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: '12px',
-  padding: '8px 20px',
-  fontSize: '0.82rem',
-  borderBottom: `1px solid ${borders.standard}`,
-});
-
-globalStyle('.sync-banner-text', {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '8px',
-  minWidth: 0,
-});
-
-globalStyle('.sync-banner-error', {
-  background: tones.critical.background,
-  borderBottomColor: tones.critical.border,
-  color: tones.critical.color,
-});
-
-globalStyle('.sync-banner-success', {
-  background: tones.positive.background,
-  borderBottomColor: tones.positive.border,
-  color: tones.positive.color,
-});
-
-globalStyle('.sync-banner-warning', {
-  background: tones.caution.background,
-  borderBottomColor: tones.caution.border,
-  color: tones.caution.color,
-});
-
-globalStyle(
-  '.sync-banner-wrap.sync-banner-error, .sync-banner-wrap.sync-banner-success, .sync-banner-wrap.sync-banner-warning',
-  {
-    background: 'transparent',
-    borderBottom: 'none',
-    color: 'inherit',
+  selectors: {
+    [`${refreshState.syncing} &`]: {
+      background: surfaces.formAccent,
+    },
+    [`${refreshState.error} &, ${refreshState.offline} &`]: {
+      background: surfaces.critical,
+    },
+    [`${refreshState.paused} &`]: {
+      background: surfaces.caution,
+    },
   },
-);
+});
 
-globalStyle('.repo-pill', {
+export const repoPill = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -240,21 +202,22 @@ globalStyle('.repo-pill', {
   color: text.secondary,
   fontSize: '0.85rem',
   cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      borderColor: borders.accent,
+      color: text.primary,
+    },
+  },
 });
 
-globalStyle('.repo-pill-text', {
+export const repoPillText = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   minWidth: 0,
 });
 
-globalStyle('.repo-pill:hover', {
-  borderColor: borders.accent,
-  color: text.primary,
-});
-
-globalStyle('.model-selector', {
+export const modelSelector = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -265,22 +228,23 @@ globalStyle('.model-selector', {
   border: `1px solid ${borders.standard}`,
   color: text.secondary,
   fontSize: '0.82rem',
+  selectors: {
+    '&:hover, &:focus-within': {
+      borderColor: borders.accent,
+    },
+  },
 });
 
-globalStyle('.model-selector:hover, .model-selector:focus-within', {
-  borderColor: borders.accent,
-});
-
-globalStyle('.model-selector-error', {
+export const modelSelectorError = style({
   borderColor: borders.critical,
 });
 
-globalStyle('.model-selector-icon', {
+export const modelSelectorIcon = style({
   color: text.secondary,
   flexShrink: 0,
 });
 
-globalStyle('.model-select', {
+export const modelSelect = style({
   background: 'transparent',
   border: 'none',
   color: text.primary,
@@ -292,12 +256,12 @@ globalStyle('.model-select', {
   cursor: 'pointer',
 });
 
-globalStyle('.model-select option', {
+globalStyle(`${modelSelect} option`, {
   background: surfaces.surface,
   color: text.primary,
 });
 
-globalStyle('.model-scan-btn', {
+export const modelScanBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -309,14 +273,14 @@ globalStyle('.model-scan-btn', {
   fontSize: '0.75rem',
   cursor: 'pointer',
   whiteSpace: 'nowrap',
-});
-
-globalStyle('.model-scan-btn:hover:not(:disabled)', {
-  borderColor: borders.accent,
-  color: text.primary,
-});
-
-globalStyle('.model-scan-btn:disabled', {
-  opacity: 0.65,
-  cursor: 'wait',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      borderColor: borders.accent,
+      color: text.primary,
+    },
+    '&:disabled': {
+      opacity: 0.65,
+      cursor: 'wait',
+    },
+  },
 });

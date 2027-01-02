@@ -1,39 +1,39 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { borders, fonts, surfaces, text } from './tokens';
 
-globalStyle('.progress-panel-footer', {
+export const progressPanelFooter = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'flex-end',
   gap: '8px',
 });
 
-globalStyle('.progress-prompt-btn', {
+export const progressPromptBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
   fontSize: '0.76rem',
 });
 
-globalStyle('.prompt-modal-backdrop', {
+export const promptModalBackdrop = style({
   zIndex: 60,
 });
 
-globalStyle('.prompt-modal', {
+export const promptModal = style({
   maxWidth: '740px',
 });
 
-globalStyle('.prompt-modal-header-actions', {
+export const promptModalHeaderActions = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '8px',
 });
 
-globalStyle('.prompt-modal-body', {
+export const promptModalBody = style({
   gap: '10px',
 });
 
-globalStyle('.prompt-modal-meta', {
+export const promptModalMeta = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -43,7 +43,7 @@ globalStyle('.prompt-modal-meta', {
   color: text.secondary,
 });
 
-globalStyle('.prompt-modal-meta code', {
+globalStyle(`${promptModalMeta} code`, {
   background: surfaces.subtle,
   border: `1px solid ${borders.standard}`,
   borderRadius: '4px',
@@ -52,7 +52,7 @@ globalStyle('.prompt-modal-meta code', {
   fontSize: '0.76rem',
 });
 
-globalStyle('.prompt-modal-content', {
+export const promptModalContent = style({
   margin: 0,
   padding: '12px 14px',
   background: surfaces.subtle,

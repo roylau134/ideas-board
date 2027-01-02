@@ -1,7 +1,8 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { borders, fonts, surfaces, text, tones } from './tokens';
+import { field } from './modal.css';
 
-globalStyle('.cli-args-box', {
+export const cliArgsBox = style({
   marginTop: '4px',
   padding: '10px 12px',
   borderRadius: '8px',
@@ -12,7 +13,7 @@ globalStyle('.cli-args-box', {
   gap: '8px',
 });
 
-globalStyle('.cli-args-header', {
+export const cliArgsHeader = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -22,18 +23,18 @@ globalStyle('.cli-args-header', {
   color: text.secondary,
 });
 
-globalStyle('.cli-args-refresh-btn', {
+globalStyle(`${cliArgsHeader} code`, {
+  fontFamily: fonts.mono,
+  color: text.primary,
+});
+
+export const cliArgsRefreshBtn = style({
   padding: '2px 8px',
   fontSize: '0.72rem',
   gap: '4px',
 });
 
-globalStyle('.cli-args-header code', {
-  fontFamily: fonts.mono,
-  color: text.primary,
-});
-
-globalStyle('.cli-args-list', {
+export const cliArgsList = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '6px',
@@ -42,7 +43,24 @@ globalStyle('.cli-args-list', {
   paddingRight: '4px',
 });
 
-globalStyle('.field label.cli-arg-item', {
+export const cliArgItem = style({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: '8px',
+  fontSize: '0.8rem',
+  fontWeight: 400,
+  color: text.primary,
+  cursor: 'pointer',
+  padding: '3px 4px',
+  borderRadius: '5px',
+  selectors: {
+    '&:hover': {
+      background: surfaces.hover,
+    },
+  },
+});
+
+globalStyle(`${field} label${cliArgItem}`, {
   display: 'flex',
   alignItems: 'flex-start',
   gap: '8px',
@@ -54,11 +72,7 @@ globalStyle('.field label.cli-arg-item', {
   borderRadius: '5px',
 });
 
-globalStyle('.field label.cli-arg-item:hover', {
-  background: surfaces.hover,
-});
-
-globalStyle(".field label.cli-arg-item input[type='checkbox']", {
+globalStyle(`${cliArgItem} input[type='checkbox']`, {
   width: '14px',
   height: '14px',
   marginTop: '2px',
@@ -67,7 +81,7 @@ globalStyle(".field label.cli-arg-item input[type='checkbox']", {
   cursor: 'pointer',
 });
 
-globalStyle('.cli-arg-text', {
+export const cliArgText = style({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'baseline',
@@ -75,7 +89,7 @@ globalStyle('.cli-arg-text', {
   lineHeight: 1.35,
 });
 
-globalStyle('.cli-arg-flag', {
+export const cliArgFlag = style({
   fontFamily: fonts.mono,
   fontSize: '0.76rem',
   color: tones.info.color,
@@ -85,7 +99,7 @@ globalStyle('.cli-arg-flag', {
   padding: '0 5px',
 });
 
-globalStyle('.cli-arg-desc', {
+export const cliArgDesc = style({
   fontSize: '0.76rem',
   color: text.secondary,
 });

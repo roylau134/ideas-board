@@ -203,12 +203,12 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
 
     // Open Repo Settings modal and verify model dropdown + scan status
     await page.getByRole('button', { name: 'Repo Settings' }).click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
 
     const settingsModelSelect = modal.getByLabel('Settings LLM model');
     await expect(settingsModelSelect).toHaveValue('gemini-4-neon-high');
-    await expect(modal.locator('.model-scan-status-success')).toContainText(
+    await expect(modal.locator('[data-testid="model-scan-status"][data-tone="success"]')).toContainText(
       'Found 3 local models via agy models.',
     );
 
@@ -225,7 +225,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     );
 
     await modal.getByRole('button', { name: 'Scan Models' }).click();
-    await expect(modal.locator('.model-scan-status-success')).toContainText(
+    await expect(modal.locator('[data-testid="model-scan-status"][data-tone="success"]')).toContainText(
       'Found 4 local models via agy models.',
     );
     await expect(settingsModelSelect.locator('option[value="claude-opus-5-5-high"]')).toHaveText(
@@ -241,21 +241,21 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await expect(headerModelSelect).toHaveValue('claude-opus-5-5-high');
 
     // Run a card and verify the mock agy CLI received --model claude-opus-5-5-high
-    const todoCol = page.locator('section.column').filter({
-      has: page.locator('.column-title', { hasText: 'TODO' }),
+    const todoCol = page.locator('section[data-testid="column"]').filter({
+      has: page.locator('[data-testid="column-title"]', { hasText: 'TODO' }),
     });
-    const prReviewCol = page.locator('section.column').filter({
-      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    const prReviewCol = page.locator('section[data-testid="column"]').filter({
+      has: page.locator('[data-testid="column-title"]', { hasText: 'PR Review' }),
     });
 
-    await todoCol.locator('.card', { hasText: 'Run with selected local model' }).click();
-    const cardModal = page.locator('.modal');
+    await todoCol.locator('[data-testid="card"]', { hasText: 'Run with selected local model' }).click();
+    const cardModal = page.locator('[data-testid="modal"]');
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(cardModal.locator('.comments')).toContainText('model: claude-opus-5-5-high');
+    await expect(cardModal.locator('[data-testid="comments-list"]')).toContainText('model: claude-opus-5-5-high');
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Run with selected local model' }),
+      prReviewCol.locator('[data-testid="card"]', { hasText: 'Run with selected local model' }),
     ).toBeVisible();
 
     const invocation = JSON.parse(fs.readFileSync(srv.invocationLogFile, 'utf8')) as {
@@ -273,7 +273,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
   }) => {
     await page.goto(srv.baseUrl);
     await page.getByRole('button', { name: 'Repo Settings' }).click();
-    const modal = page.locator('.modal');
+    const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
 
     // Point agent command to a nonexistent agy binary and click Scan Models
@@ -281,7 +281,7 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await cmdInput.fill('/nonexistent/bin/agy -p');
 
     await modal.getByRole('button', { name: 'Scan Models' }).click();
-    await expect(modal.locator('.model-scan-status-error')).toContainText(
+    await expect(modal.locator('[data-testid="model-scan-status"][data-tone="error"]')).toContainText(
       'was not found on this machine',
     );
   });

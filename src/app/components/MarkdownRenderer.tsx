@@ -1,10 +1,20 @@
 import { Fragment } from 'react';
 import { parseInlineMarkdown, parseMarkdownBlocks } from '../markdown';
+import { cx } from '../styles/cx';
+import * as planStyles from '../styles/plan.css';
 import { MermaidDiagram } from './MermaidDiagram';
+
+const headingClassByLevel = {
+  1: planStyles.mdH1,
+  2: planStyles.mdH2,
+  3: planStyles.mdH3,
+  4: planStyles.mdH4,
+} as const;
 
 interface MarkdownRendererProps {
   content: string;
   className?: string;
+  dataTestId?: string;
 }
 
 function renderInline(text: string) {
@@ -21,13 +31,13 @@ function renderInline(text: string) {
         return <del key={idx}>{token.text}</del>;
       case 'code':
         return (
-          <code key={idx} className="md-inline-code">
+          <code key={idx} className={planStyles.mdInlineCode} data-testid="md-inline-code">
             {token.code}
           </code>
         );
       case 'link':
         return (
-          <a key={idx} href={token.href} target="_blank" rel="noreferrer" className="md-link">
+          <a key={idx} href={token.href} target="_blank" rel="noreferrer" className={planStyles.mdLink}>
             {token.text}
           </a>
         );
@@ -38,40 +48,50 @@ function renderInline(text: string) {
             href={token.src}
             target="_blank"
             rel="noreferrer"
-            className="md-image-link"
+            className={planStyles.mdImageLink}
             title={token.alt || 'Open screenshot in new tab'}
           >
-            <img src={token.src} alt={token.alt || 'Screenshot'} className="md-image" />
+            <img
+              src={token.src}
+              alt={token.alt || 'Screenshot'}
+              className={planStyles.mdImage}
+              data-testid="md-image"
+            />
           </a>
         );
     }
   });
 }
 
-export function MarkdownRenderer({ content, className }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, className, dataTestId }: MarkdownRendererProps) {
   const blocks = parseMarkdownBlocks(content);
 
   return (
-    <div className={className ? `md-body ${className}` : 'md-body'}>
+    <div className={cx(planStyles.mdBody, className)} data-testid={dataTestId}>
       {blocks.map((block, idx) => {
         switch (block.type) {
           case 'heading': {
             const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4';
             return (
-              <Tag key={idx} className={`md-h${block.level}`}>
+              <Tag key={idx} className={headingClassByLevel[block.level]}>
                 {renderInline(block.text)}
               </Tag>
             );
           }
           case 'paragraph':
             return (
-              <p key={idx} className="md-p">
+              <p key={idx} className={planStyles.mdP}>
                 {renderInline(block.text)}
               </p>
             );
           case 'code':
             return (
-              <pre key={idx} className="md-code-block" data-lang={block.lang || undefined}>
+              <pre
+                key={idx}
+                className={planStyles.mdCodeBlock}
+                data-testid="md-code-block"
+                data-lang={block.lang || undefined}
+              >
                 <code>{block.code}</code>
               </pre>
             );
@@ -79,13 +99,13 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
             return <MermaidDiagram key={idx} code={block.code} />;
           case 'list':
             return block.ordered ? (
-              <ol key={idx} className="md-list md-ol">
+              <ol key={idx} className={planStyles.mdList}>
                 {block.items.map((item, itemIdx) => (
                   <li key={itemIdx}>{renderInline(item)}</li>
                 ))}
               </ol>
             ) : (
-              <ul key={idx} className="md-list md-ul">
+              <ul key={idx} className={planStyles.mdList}>
                 {block.items.map((item, itemIdx) => (
                   <li key={itemIdx}>{renderInline(item)}</li>
                 ))}
@@ -93,14 +113,14 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
             );
           case 'blockquote':
             return (
-              <blockquote key={idx} className="md-blockquote">
+              <blockquote key={idx} className={planStyles.mdBlockquote}>
                 {renderInline(block.text)}
               </blockquote>
             );
           case 'table':
             return (
-              <div key={idx} className="md-table-wrap">
-                <table className="md-table">
+              <div key={idx} className={planStyles.mdTableWrap}>
+                <table className={planStyles.mdTable}>
                   <thead>
                     <tr>
                       {block.headers.map((header, hIdx) => (
@@ -121,7 +141,7 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
               </div>
             );
           case 'hr':
-            return <hr key={idx} className="md-hr" />;
+            return <hr key={idx} className={planStyles.mdHr} />;
         }
       })}
     </div>

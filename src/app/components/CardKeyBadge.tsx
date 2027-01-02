@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
 import { buildCardShareUrl } from '../../shared/card-key';
 import type { Card } from '../../shared/types';
+import * as cardStyles from '../styles/card.css';
+import { cx } from '../styles/cx';
 
 interface CardKeyBadgeProps {
   card: Pick<Card, 'id' | 'key'>;
@@ -38,14 +40,21 @@ export function CardKeyBadge({ card, showCopyLink = false }: CardKeyBadgeProps) 
   }
 
   return (
-    <span className="card-key-group">
-      <span className="card-key-badge" title={`Card ID: ${card.key}`}>
+    <span className={cardStyles.cardKeyGroup}>
+      <span
+        className={cardStyles.cardKeyBadge}
+        data-testid="card-key-badge"
+        title={`Card ID: ${card.key}`}
+      >
         {card.key}
       </span>
       {showCopyLink && (
         <button
           type="button"
-          className={`card-copy-link-btn ${copied ? 'card-copy-link-btn-copied' : ''}`}
+          className={cx(
+            cardStyles.cardCopyLinkBtn,
+            copied && cardStyles.cardCopyLinkBtnCopied,
+          )}
           onClick={(e) => void handleCopyLink(e)}
           title={`Copy link to ${card.key}`}
           aria-label={`Copy link to ${card.key}`}

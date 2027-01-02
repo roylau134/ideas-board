@@ -3,6 +3,7 @@ import { Play, RefreshCw } from 'lucide-react';
 import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
 import type { SyncStatus } from '../../shared/types';
+import * as baseStyles from '../styles/base.css';
 
 interface StatusBannersProps {
   pickupDisplay: PickupDisplayState;
@@ -44,11 +45,11 @@ export function StatusBanners({
   }
 
   return (
-    <Box paddingX="medium" paddingTop="xsmall" className="braid-banners">
+    <Box paddingX="medium" paddingTop="xsmall" className={baseStyles.braidBanners}>
       {pickupDisplay.paused && pickupDisplay.bannerText && (
-        <div className="sync-banner-wrap sync-banner-warning" role="status">
+        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-warning" role="status">
           <Alert tone="caution">
-            <div className="sync-banner-row">
+            <div className={baseStyles.syncBannerRow}>
               <Text size="small">
                 <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
               </Text>
@@ -59,7 +60,7 @@ export function StatusBanners({
                   onClick={onResumePickup}
                   loading={togglingPickup}
                 >
-                  <span className="braid-btn-inner">
+                  <span className={baseStyles.braidBtnInner}>
                     <Play size={13} />
                     Resume Pickup
                   </span>
@@ -71,16 +72,16 @@ export function StatusBanners({
       )}
 
       {refreshDisplay.errorSummary && (
-        <div className="sync-banner-wrap sync-banner-error" role="alert">
+        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-error" role="alert">
           <Alert tone="critical">
-            <div className="sync-banner-row">
+            <div className={baseStyles.syncBannerRow}>
               <Text size="small">
                 <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
               </Text>
               <Box flexShrink={0}>
                 <Button size="small" variant="soft" onClick={onRetrySync} loading={isSyncBusy}>
-                  <span className="braid-btn-inner">
-                    <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
+                  <span className={baseStyles.braidBtnInner}>
+                    <RefreshCw size={13} className={isSyncBusy ? baseStyles.spin : undefined} />
                     Retry Sync
                   </span>
                 </Button>
@@ -91,7 +92,7 @@ export function StatusBanners({
       )}
 
       {cardActionError && (
-        <div className="sync-banner-wrap sync-banner-error" role="alert">
+        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-error" role="alert">
           <Alert
             tone="critical"
             closeLabel="Dismiss resolve conflict error"
@@ -105,7 +106,7 @@ export function StatusBanners({
       )}
 
       {recentSyncNotice && (
-        <div className="sync-banner-wrap sync-banner-success" role="status">
+        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-success" role="status">
           <Alert
             tone="positive"
             closeLabel="Dismiss sync notice"

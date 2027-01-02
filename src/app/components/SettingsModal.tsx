@@ -28,6 +28,10 @@ import {
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
+import * as baseStyles from '../styles/base.css';
+import * as cliArgsStyles from '../styles/cli-args.css';
+import { cx } from '../styles/cx';
+import * as modalStyles from '../styles/modal.css';
 
 interface SettingsModalProps {
   config: RepoConfig;
@@ -126,22 +130,29 @@ export function SettingsModal({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         component="form"
         background="surface"
         borderRadius="xlarge"
-        className="modal"
+        className={modalStyles.modal}
+        data-testid="modal"
+        data-modal="settings"
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSave}
       >
-        <div className="modal-header">
+        <div className={modalStyles.modalHeader}>
           <Heading level="4">Repository &amp; Agent Settings</Heading>
-          <button type="button" className="btn" onClick={onClose} aria-label="Close settings modal">
+          <button
+            type="button"
+            className={baseStyles.btn}
+            onClick={onClose}
+            aria-label="Close settings modal"
+          >
             <X size={15} />
           </button>
         </div>
-        <div className="modal-body">
+        <div className={modalStyles.modalBody}>
           <Stack space="medium">
             <TextField
               id="settings-repo-path"
@@ -176,32 +187,37 @@ export function SettingsModal({
               />
               {(loadingCliArgs || cliArgOptions.length > 0) && (
                 <div
-                  className="cli-args-box"
+                  className={cliArgsStyles.cliArgsBox}
+                  data-testid="cli-args-box"
                   role="group"
                   aria-label={`Available ${cliBinaryName} CLI arguments`}
                 >
-                  <div className="cli-args-header">
+                  <div className={cliArgsStyles.cliArgsHeader}>
                     <span>
                       Available <code>{cliBinaryName}</code> CLI Arguments (from{' '}
                       <code>--help</code>)
                     </span>
                     <button
                       type="button"
-                      className="btn cli-args-refresh-btn"
+                      className={cx(baseStyles.btn, cliArgsStyles.cliArgsRefreshBtn)}
                       onClick={() => void handleRefreshCliArgs()}
                       disabled={loadingCliArgs}
                       title={`Refresh ${cliBinaryName} --help arguments`}
                     >
-                      <RefreshCw size={12} className={loadingCliArgs ? 'spin' : ''} />
+                      <RefreshCw size={12} className={loadingCliArgs ? baseStyles.spin : undefined} />
                       {loadingCliArgs ? 'Fetching...' : 'Refresh'}
                     </button>
                   </div>
                   {cliArgOptions.length > 0 && (
-                    <div className="cli-args-list">
+                    <div className={cliArgsStyles.cliArgsList}>
                       {cliArgOptions.map((option) => {
                         const checked = isCliArgEnabled(form.agentCommand, option);
                         return (
-                          <label key={option.flag} className="cli-arg-item">
+                          <label
+                            key={option.flag}
+                            className={cliArgsStyles.cliArgItem}
+                            data-testid="cli-arg-item"
+                          >
                             <input
                               type="checkbox"
                               checked={checked}
@@ -216,9 +232,9 @@ export function SettingsModal({
                                 })
                               }
                             />
-                            <span className="cli-arg-text">
-                              <code className="cli-arg-flag">{option.label}</code>
-                              <span className="cli-arg-desc">{option.description}</span>
+                            <span className={cliArgsStyles.cliArgText}>
+                              <code className={cliArgsStyles.cliArgFlag}>{option.label}</code>
+                              <span className={cliArgsStyles.cliArgDesc}>{option.description}</span>
                             </span>
                           </label>
                         );
@@ -257,15 +273,20 @@ export function SettingsModal({
                     onClick={() => void onScanModels(form.agentCommand)}
                     loading={scanningModels}
                   >
-                    <span className="braid-btn-inner">
-                      <RefreshCw size={14} className={scanningModels ? 'spin' : ''} />
+                    <span className={baseStyles.braidBtnInner}>
+                      <RefreshCw size={14} className={scanningModels ? baseStyles.spin : undefined} />
                       {scanningModels ? 'Scanning...' : 'Scan Models'}
                     </span>
                   </Button>
                 </Column>
               </Columns>
               <div
-                className={`model-scan-status model-scan-status-${scanStatus.tone}`}
+                className={cx(
+                  modalStyles.modelScanStatus,
+                  modalStyles.modelScanStatusVariant[scanStatus.tone],
+                )}
+                data-testid="model-scan-status"
+                data-tone={scanStatus.tone}
                 role="status"
               >
                 <Text size="xsmall" tone="secondary">
@@ -305,7 +326,7 @@ export function SettingsModal({
             />
           </Stack>
         </div>
-        <div className="modal-footer">
+        <div className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
               <Button type="button" size="small" variant="soft" onClick={onClose}>

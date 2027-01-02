@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, FileText, X } from 'lucide-react';
 import type { AgentProgress } from '../../shared/types';
 import { getAgentTaskModeLabel } from '../resolve-conflict';
+import * as baseStyles from '../styles/base.css';
+import { cx } from '../styles/cx';
+import * as modalStyles from '../styles/modal.css';
+import * as progressStyles from '../styles/progress.css';
+import * as promptModalStyles from '../styles/prompt-modal.css';
 
 interface InitialPromptModalProps {
   progress: AgentProgress;
@@ -41,29 +46,32 @@ export function InitialPromptModal({ progress, onClose }: InitialPromptModalProp
 
   return (
     <div
-      className="modal-backdrop prompt-modal-backdrop"
+      className={cx(modalStyles.modalBackdrop, promptModalStyles.promptModalBackdrop)}
       onClick={(e) => {
         e.stopPropagation();
         onClose();
       }}
     >
       <div
-        className="modal prompt-modal"
+        className={cx(modalStyles.modal, promptModalStyles.promptModal)}
+        data-testid="prompt-modal"
         role="dialog"
         aria-modal="true"
         aria-label="Initial LLM Prompt"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <div className="modal-header-title">
+        <div className={modalStyles.modalHeader}>
+          <div className={modalStyles.modalHeaderTitle}>
             <FileText size={16} />
             <strong>Initial LLM Prompt</strong>
-            <span className="progress-tag">{getAgentTaskModeLabel(progress.mode)}</span>
+            <span className={progressStyles.progressTag}>
+              {getAgentTaskModeLabel(progress.mode)}
+            </span>
           </div>
-          <div className="prompt-modal-header-actions">
+          <div className={promptModalStyles.promptModalHeaderActions}>
             <button
               type="button"
-              className="btn btn-sm"
+              className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={() => void handleCopy()}
               disabled={!promptText}
             >
@@ -72,7 +80,7 @@ export function InitialPromptModal({ progress, onClose }: InitialPromptModalProp
             </button>
             <button
               type="button"
-              className="btn"
+              className={baseStyles.btn}
               onClick={onClose}
               aria-label="Close initial prompt modal"
             >
@@ -81,14 +89,16 @@ export function InitialPromptModal({ progress, onClose }: InitialPromptModalProp
           </div>
         </div>
 
-        <div className="modal-body prompt-modal-body">
-          <div className="prompt-modal-meta">
+        <div className={cx(modalStyles.modalBody, promptModalStyles.promptModalBody)}>
+          <div className={promptModalStyles.promptModalMeta}>
             <span>
               Command: <code>{progress.command}</code>
             </span>
             <span>Started: {new Date(progress.startedAt).toLocaleString()}</span>
           </div>
-          <pre className="prompt-modal-content">{promptText}</pre>
+          <pre className={promptModalStyles.promptModalContent} data-testid="prompt-modal-content">
+            {promptText}
+          </pre>
         </div>
       </div>
     </div>

@@ -1,59 +1,70 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 import { borders, fonts, surfaces, text, tones } from './tokens';
 
-globalStyle('.card', {
+export const card = style({
   background: surfaces.surface,
   border: `1px solid ${borders.standard}`,
   borderRadius: '8px',
   padding: '12px',
   cursor: 'pointer',
   transition: 'border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.1s',
+  selectors: {
+    '&:hover': {
+      borderColor: borders.accent,
+    },
+  },
 });
 
-globalStyle('.card:hover', {
-  borderColor: borders.accent,
-});
-
-globalStyle('.card-conflict', {
+export const cardConflict = style({
   borderColor: borders.critical,
   background: tones.critical.background,
   boxShadow: `inset 3px 0 0 ${borders.critical}`,
+  selectors: {
+    '&:hover': {
+      borderColor: borders.critical,
+    },
+  },
 });
 
-globalStyle('.card-conflict:hover', {
-  borderColor: borders.critical,
-});
-
-globalStyle('.card-cancelled', {
+export const cardCancelled = style({
   opacity: 0.78,
   background: surfaces.muted,
   borderColor: borders.standard,
+  selectors: {
+    '&:hover': {
+      opacity: 0.96,
+      borderColor: borders.strong,
+    },
+  },
 });
 
-globalStyle('.card-cancelled:hover', {
-  opacity: 0.96,
-  borderColor: borders.strong,
+export const cardTitle = style({
+  fontWeight: 600,
+  fontSize: '0.9rem',
+  marginBottom: '6px',
+  color: text.primary,
+  selectors: {
+    [`${cardCancelled} &`]: {
+      textDecoration: 'line-through',
+      color: text.secondary,
+    },
+  },
 });
 
-globalStyle('.card-cancelled .card-title', {
-  textDecoration: 'line-through',
-  color: text.secondary,
-});
-
-globalStyle('.card-header-row', {
+export const cardHeaderRow = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   marginBottom: '4px',
 });
 
-globalStyle('.card-key-group', {
+export const cardKeyGroup = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
 });
 
-globalStyle('.card-key-badge', {
+export const cardKeyBadge = style({
   display: 'inline-flex',
   alignItems: 'center',
   padding: '1px 6px',
@@ -68,7 +79,7 @@ globalStyle('.card-key-badge', {
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.card-copy-link-btn', {
+export const cardCopyLinkBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -82,28 +93,22 @@ globalStyle('.card-copy-link-btn', {
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   transition: 'border-color 0.15s, color 0.15s, background 0.15s',
+  selectors: {
+    '&:hover': {
+      borderColor: borders.accent,
+      color: text.primary,
+      background: surfaces.accentSoft,
+    },
+  },
 });
 
-globalStyle('.card-copy-link-btn:hover', {
-  borderColor: borders.accent,
-  color: text.primary,
-  background: surfaces.accentSoft,
-});
-
-globalStyle('.card-copy-link-btn-copied', {
+export const cardCopyLinkBtnCopied = style({
   borderColor: tones.positive.border,
   color: tones.positive.color,
   background: tones.positive.background,
 });
 
-globalStyle('.card-title', {
-  fontWeight: 600,
-  fontSize: '0.9rem',
-  marginBottom: '6px',
-  color: text.primary,
-});
-
-globalStyle('.card-meta', {
+export const cardMeta = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -113,7 +118,7 @@ globalStyle('.card-meta', {
   color: text.secondary,
 });
 
-globalStyle('.card-meta-left', {
+export const cardMetaLeft = style({
   display: 'inline-flex',
   alignItems: 'center',
   flexWrap: 'wrap',
@@ -121,7 +126,7 @@ globalStyle('.card-meta-left', {
   minWidth: 0,
 });
 
-globalStyle('.card-pr-pill', {
+export const cardPrPill = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '3px',
@@ -134,24 +139,26 @@ globalStyle('.card-pr-pill', {
   fontWeight: 600,
   textDecoration: 'none',
   whiteSpace: 'nowrap',
+  selectors: {
+    '&:hover': {
+      background: surfaces.accentSoftHover,
+      textDecoration: 'underline',
+    },
+  },
 });
 
-globalStyle('.card-pr-pill:hover', {
-  background: surfaces.accentSoftHover,
-  textDecoration: 'underline',
-});
-
-globalStyle('.card-pr-pill-conflict', {
+export const cardPrPillConflict = style({
   background: tones.critical.background,
   borderColor: tones.critical.border,
   color: tones.critical.color,
+  selectors: {
+    '&:hover': {
+      background: surfaces.criticalSoftHover,
+    },
+  },
 });
 
-globalStyle('.card-pr-pill-conflict:hover', {
-  background: surfaces.criticalSoftHover,
-});
-
-globalStyle('.card-pr-missing', {
+export const cardPrMissing = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '3px',
@@ -164,7 +171,7 @@ globalStyle('.card-pr-missing', {
   fontWeight: 600,
 });
 
-globalStyle('.card-pr-status', {
+export const cardPrStatus = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '3px',
@@ -175,43 +182,45 @@ globalStyle('.card-pr-status', {
   border: '1px solid transparent',
 });
 
-globalStyle('.card-pr-status-open', {
-  background: tones.info.background,
-  borderColor: tones.info.border,
-  color: tones.info.color,
+export const cardPrStatusVariant = styleVariants({
+  open: {
+    background: tones.info.background,
+    borderColor: tones.info.border,
+    color: tones.info.color,
+  },
+  draft: {
+    background: tones.neutral.background,
+    borderColor: tones.neutral.border,
+    color: tones.neutral.color,
+  },
+  approved: {
+    background: tones.positive.background,
+    borderColor: tones.positive.border,
+    color: tones.positive.color,
+  },
+  merged: {
+    background: tones.positive.background,
+    borderColor: tones.positive.border,
+    color: tones.positive.color,
+  },
+  changes: {
+    background: tones.caution.background,
+    borderColor: tones.caution.border,
+    color: tones.caution.color,
+  },
+  conflict: {
+    background: tones.critical.background,
+    borderColor: borders.critical,
+    color: tones.critical.color,
+  },
+  closed: {
+    background: tones.neutral.background,
+    borderColor: tones.neutral.border,
+    color: tones.neutral.color,
+  },
 });
 
-globalStyle('.card-pr-status-draft', {
-  background: tones.neutral.background,
-  borderColor: tones.neutral.border,
-  color: tones.neutral.color,
-});
-
-globalStyle('.card-pr-status-approved, .card-pr-status-merged', {
-  background: tones.positive.background,
-  borderColor: tones.positive.border,
-  color: tones.positive.color,
-});
-
-globalStyle('.card-pr-status-changes', {
-  background: tones.caution.background,
-  borderColor: tones.caution.border,
-  color: tones.caution.color,
-});
-
-globalStyle('.card-pr-status-conflict', {
-  background: tones.critical.background,
-  borderColor: borders.critical,
-  color: tones.critical.color,
-});
-
-globalStyle('.card-pr-status-closed', {
-  background: tones.neutral.background,
-  borderColor: tones.neutral.border,
-  color: tones.neutral.color,
-});
-
-globalStyle('.status-pill', {
+export const statusPill = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '4px',
@@ -222,34 +231,36 @@ globalStyle('.status-pill', {
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.status-running', {
-  background: tones.info.background,
-  color: tones.info.color,
+export const statusVariant = styleVariants({
+  running: {
+    background: tones.info.background,
+    color: tones.info.color,
+  },
+  resolving: {
+    background: tones.caution.background,
+    border: `1px solid ${tones.caution.border}`,
+    color: tones.caution.color,
+  },
+  queued: {
+    background: tones.caution.background,
+    color: tones.caution.color,
+  },
+  out_of_credit: {
+    background: tones.brandAccent.background,
+    border: `1px solid ${tones.brandAccent.border}`,
+    color: tones.brandAccent.color,
+  },
+  error: {
+    background: tones.critical.background,
+    color: tones.critical.color,
+  },
+  plan_ready: {
+    background: tones.promote.background,
+    color: tones.promote.color,
+  },
 });
 
-globalStyle('.status-resolving', {
-  background: tones.caution.background,
-  border: `1px solid ${tones.caution.border}`,
-  color: tones.caution.color,
-});
-
-globalStyle('.status-queued', {
-  background: tones.caution.background,
-  color: tones.caution.color,
-});
-
-globalStyle('.status-out_of_credit', {
-  background: tones.brandAccent.background,
-  border: `1px solid ${tones.brandAccent.border}`,
-  color: tones.brandAccent.color,
-});
-
-globalStyle('.status-error', {
-  background: tones.critical.background,
-  color: tones.critical.color,
-});
-
-globalStyle('.card-status-group', {
+export const cardStatusGroup = style({
   display: 'inline-flex',
   alignItems: 'center',
   flexWrap: 'wrap',
@@ -257,7 +268,7 @@ globalStyle('.card-status-group', {
   maxWidth: '100%',
 });
 
-globalStyle('.card-resolve-btn', {
+export const cardResolveBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '3px',
@@ -271,28 +282,37 @@ globalStyle('.card-resolve-btn', {
   whiteSpace: 'nowrap',
   cursor: 'pointer',
   transition: 'background 0.15s, border-color 0.15s',
+  selectors: {
+    '&:hover:not(:disabled)': {
+      background: surfaces.critical,
+      borderColor: borders.critical,
+      color: text.inverted,
+    },
+    '&:disabled': {
+      opacity: 0.55,
+      cursor: 'not-allowed',
+    },
+  },
 });
 
-globalStyle('.card-resolve-btn:hover:not(:disabled)', {
-  background: surfaces.critical,
-  borderColor: borders.critical,
-  color: text.inverted,
-});
-
-globalStyle('.card-resolve-btn:disabled', {
-  opacity: 0.55,
-  cursor: 'not-allowed',
-});
-
-globalStyle('.card-resolve-btn-active, .card-resolve-btn-active:disabled', {
+export const cardResolveBtnActive = style({
   opacity: 1,
   background: tones.caution.background,
   borderColor: borders.caution,
   color: tones.caution.color,
   cursor: 'progress',
+  selectors: {
+    '&:disabled': {
+      opacity: 1,
+      background: tones.caution.background,
+      borderColor: borders.caution,
+      color: tones.caution.color,
+      cursor: 'progress',
+    },
+  },
 });
 
-globalStyle('.card-stop-btn', {
+export const cardStopBtn = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '3px',
@@ -305,13 +325,9 @@ globalStyle('.card-stop-btn', {
   fontWeight: 600,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
-});
-
-globalStyle('.card-stop-btn:hover', {
-  background: surfaces.criticalSoftHover,
-});
-
-globalStyle('.status-plan_ready, .card-mode-plan', {
-  background: tones.promote.background,
-  color: tones.promote.color,
+  selectors: {
+    '&:hover': {
+      background: surfaces.criticalSoftHover,
+    },
+  },
 });

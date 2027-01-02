@@ -166,11 +166,11 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
+    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
 
     const columnByTitle = (title: string) =>
-      page.locator('section.column').filter({
-        has: page.locator('.column-title', { hasText: title }),
+      page.locator('section[data-testid="column"]').filter({
+        has: page.locator('[data-testid="column-title"]', { hasText: title }),
       });
 
     const todoCol = columnByTitle('TODO');
@@ -178,30 +178,30 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
     const prReviewCol = columnByTitle('PR Review');
 
     // Start run from modal -> hits quota error
-    await todoCol.locator('.card', { hasText: 'Quota-limited feature' }).click();
-    const modal = page.locator('.modal');
+    await todoCol.locator('[data-testid="card"]', { hasText: 'Quota-limited feature' }).click();
+    const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
 
     // Wait for out_of_credit UI state inside modal
-    await expect(modal.locator('.modal-header .status-pill')).toHaveText('Out of credit', {
+    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Out of credit', {
       timeout: 10_000,
     });
-    await expect(modal.locator('.credit-alert')).toBeVisible();
-    await expect(modal.locator('.credit-alert')).toContainText('Out of credit');
-    await expect(modal.locator('.credit-alert')).toContainText('Resets in 3h34m52s.');
-    await expect(modal.locator('.progress-panel')).toContainText('Out of credit');
+    await expect(modal.locator('[data-testid="credit-alert"]')).toBeVisible();
+    await expect(modal.locator('[data-testid="credit-alert"]')).toContainText('Out of credit');
+    await expect(modal.locator('[data-testid="credit-alert"]')).toContainText('Resets in 3h34m52s.');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('Out of credit');
 
     // Primary button must be Continue (not Retry)
     const continueBtn = modal.getByRole('button', { name: 'Continue' });
     await expect(continueBtn).toBeVisible();
     await expect(continueBtn).toBeEnabled();
-    await expect(continueBtn).toHaveClass(/btn-continue/);
+    await expect(continueBtn).toHaveAttribute("data-variant", "continue");
     await expect(modal.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 
     // Board card in In Progress also shows Out of credit pill
-    const boardCard = inProgressCol.locator('.card', { hasText: 'Quota-limited feature' });
+    const boardCard = inProgressCol.locator('[data-testid="card"]', { hasText: 'Quota-limited feature' });
     await expect(boardCard).toBeVisible();
-    await expect(boardCard.locator('.status-pill')).toHaveText('Out of credit');
+    await expect(boardCard.locator('[data-testid="card-status-pill"]')).toHaveText('Out of credit');
 
     // Switch to working agent and click Continue
     await fetch(`${srv.baseUrl}/api/config`, {
@@ -224,11 +224,11 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
     expect(continueResp.status()).toBe(202);
 
     // Credit alert disappears and card finishes into PR Review
-    await expect(modal.locator('.credit-alert')).toHaveCount(0, { timeout: 10_000 });
-    await expect(prReviewCol.locator('.card', { hasText: 'Quota-limited feature' })).toBeVisible({
+    await expect(modal.locator('[data-testid="credit-alert"]')).toHaveCount(0, { timeout: 10_000 });
+    await expect(prReviewCol.locator('[data-testid="card"]', { hasText: 'Quota-limited feature' })).toBeVisible({
       timeout: 10_000,
     });
-    await expect(modal.locator('.comments')).toContainText('Continuing task');
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Continuing task');
     await expect(modal.getByRole('button', { name: 'Run Agent Now' })).toBeVisible();
 
     const capturedPrompt = fs.readFileSync(promptFile, 'utf8');
@@ -298,25 +298,25 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
       await page.goto(seeded.baseUrl);
 
       // 1) Legacy quota-exhausted error card renders Out of credit + Continue
-      const legacyCard = page.locator('.card', { hasText: 'Legacy Quota Error Card' });
-      await expect(legacyCard.locator('.status-pill')).toHaveText('Out of credit');
+      const legacyCard = page.locator('[data-testid="card"]', { hasText: 'Legacy Quota Error Card' });
+      await expect(legacyCard.locator('[data-testid="card-status-pill"]')).toHaveText('Out of credit');
       await legacyCard.click();
 
-      const modal = page.locator('.modal');
-      await expect(modal.locator('.modal-header .status-pill')).toHaveText('Out of credit');
-      await expect(modal.locator('.credit-alert')).toContainText('Resets in 4h57m30s.');
+      const modal = page.locator('[data-testid="modal"]');
+      await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Out of credit');
+      await expect(modal.locator('[data-testid="credit-alert"]')).toContainText('Resets in 4h57m30s.');
       await expect(modal.getByRole('button', { name: 'Continue' })).toBeVisible();
       await expect(modal.getByRole('button', { name: 'Retry' })).toHaveCount(0);
       await modal.getByRole('button', { name: 'Close card modal' }).click();
 
       // 2) Generic error card renders Error + Retry (not Continue)
-      await page.locator('.card', { hasText: 'Regular Error Card' }).click();
+      await page.locator('[data-testid="card"]', { hasText: 'Regular Error Card' }).click();
       await modal.getByRole('button', { name: 'Run Agent Now' }).click();
 
-      await expect(modal.locator('.modal-header .status-pill')).toHaveText('Error', {
+      await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Error', {
         timeout: 10_000,
       });
-      await expect(modal.locator('.credit-alert')).toHaveCount(0);
+      await expect(modal.locator('[data-testid="credit-alert"]')).toHaveCount(0);
       await expect(modal.getByRole('button', { name: 'Retry' })).toBeVisible();
       await expect(modal.getByRole('button', { name: 'Continue' })).toHaveCount(0);
 

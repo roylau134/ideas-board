@@ -18,6 +18,10 @@ import {
   uploadCardAttachmentApi,
 } from '../api/boardApi';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import * as baseStyles from '../styles/base.css';
+import { cx } from '../styles/cx';
+import * as modalStyles from '../styles/modal.css';
+import * as planStyles from '../styles/plan.css';
 
 interface CardPlanSectionProps {
   card: Card;
@@ -154,18 +158,22 @@ export function CardPlanSection({
 
   return (
     <div
-      className={`field plan-section ${isApproved ? 'plan-section-approved' : 'plan-section-pending'}`}
+      className={cx(
+        modalStyles.field,
+        planStyles.planSection,
+        isApproved && planStyles.planSectionApproved,
+      )}
     >
-      <div className="plan-section-header">
-        <label className="plan-section-title">
+      <div className={planStyles.planSectionHeader}>
+        <label className={planStyles.planSectionTitle}>
           <ClipboardList size={14} aria-hidden="true" />
           Implementation Plan
         </label>
-        <div className="plan-header-right">
+        <div className={planStyles.planHeaderRight}>
           {!isTerminal && !isEditing && (
             <button
               type="button"
-              className="btn btn-sm plan-edit-btn"
+              className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={startEditing}
               disabled={isBusy}
               title="Edit plan Markdown, Mermaid diagrams, or attach screenshots"
@@ -175,7 +183,11 @@ export function CardPlanSection({
             </button>
           )}
           <span
-            className={`plan-status-badge ${isApproved ? 'plan-status-approved' : 'plan-status-awaiting'}`}
+            className={cx(
+              planStyles.planStatusBadge,
+              isApproved ? planStyles.planStatusApproved : planStyles.planStatusAwaiting,
+            )}
+            data-testid="plan-status-badge"
           >
             {isApproved ? 'Approved' : 'Awaiting Approval'}
           </span>
@@ -183,14 +195,18 @@ export function CardPlanSection({
       </div>
 
       {isEditing ? (
-        <div className="plan-editor">
-          <div className="plan-editor-toolbar">
-            <div className="plan-editor-tabs" role="tablist">
+        <div className={planStyles.planEditor}>
+          <div className={planStyles.planEditorToolbar}>
+            <div className={planStyles.planEditorTabs} role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={editorTab === 'write'}
-                className={`btn btn-sm plan-tab-btn ${editorTab === 'write' ? 'active' : ''}`}
+                className={cx(
+                  baseStyles.btn,
+                  baseStyles.btnSm,
+                  editorTab === 'write' && planStyles.planTabBtnActive,
+                )}
                 onClick={() => setEditorTab('write')}
               >
                 <Pencil size={12} />
@@ -200,7 +216,11 @@ export function CardPlanSection({
                 type="button"
                 role="tab"
                 aria-selected={editorTab === 'preview'}
-                className={`btn btn-sm plan-tab-btn ${editorTab === 'preview' ? 'active' : ''}`}
+                className={cx(
+                  baseStyles.btn,
+                  baseStyles.btnSm,
+                  editorTab === 'preview' && planStyles.planTabBtnActive,
+                )}
                 onClick={() => setEditorTab('preview')}
               >
                 <Eye size={12} />
@@ -209,19 +229,24 @@ export function CardPlanSection({
             </div>
             <button
               type="button"
-              className="btn btn-sm"
+              className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingImage || savingPlan}
               title="Attach a screenshot image to the plan"
             >
-              {uploadingImage ? <RefreshCw size={12} className="spin" /> : <ImagePlus size={12} />}
+              {uploadingImage ? (
+                <RefreshCw size={12} className={baseStyles.spin} />
+              ) : (
+                <ImagePlus size={12} />
+              )}
               {uploadingImage ? 'Uploading...' : 'Attach Screenshot'}
             </button>
             <input
               ref={fileInputRef}
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
-              className="plan-file-input"
+              className={planStyles.planFileInput}
+              data-testid="plan-file-input"
               aria-label="Attach screenshot image"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -234,7 +259,7 @@ export function CardPlanSection({
           {editorTab === 'write' ? (
             <textarea
               ref={textareaRef}
-              className="textarea plan-editor-textarea"
+              className={cx(modalStyles.textarea, planStyles.planEditorTextarea)}
               value={draftContent}
               onChange={(e) => setDraftContent(e.target.value)}
               onPaste={(e) => {
@@ -251,24 +276,32 @@ export function CardPlanSection({
               aria-label="Implementation plan markdown"
             />
           ) : draftContent.trim() ? (
-            <MarkdownRenderer content={draftContent} className="plan-content" />
+            <MarkdownRenderer
+              content={draftContent}
+              className={planStyles.planContent}
+              dataTestId="plan-content"
+            />
           ) : (
-            <div className="plan-empty">Nothing to preview yet.</div>
+            <div className={planStyles.planEmpty}>Nothing to preview yet.</div>
           )}
 
-          <div className="plan-actions">
+          <div className={planStyles.planActions}>
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className={cx(baseStyles.btn, baseStyles.btnPrimary, baseStyles.btnSm)}
               onClick={() => void handleSavePlan()}
               disabled={savingPlan || uploadingImage}
             >
-              {savingPlan ? <RefreshCw size={13} className="spin" /> : <Save size={13} />}
+              {savingPlan ? (
+                <RefreshCw size={13} className={baseStyles.spin} />
+              ) : (
+                <Save size={13} />
+              )}
               {savingPlan ? 'Saving...' : 'Save Plan'}
             </button>
             <button
               type="button"
-              className="btn btn-sm"
+              className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={cancelEditing}
               disabled={savingPlan}
             >
@@ -278,25 +311,29 @@ export function CardPlanSection({
           </div>
         </div>
       ) : normalizedPlanContent ? (
-        <MarkdownRenderer content={normalizedPlanContent} className="plan-content" />
+        <MarkdownRenderer
+          content={normalizedPlanContent}
+          className={planStyles.planContent}
+          dataTestId="plan-content"
+        />
       ) : (
-        <div className="plan-empty">
+        <div className={planStyles.planEmpty}>
           No plan drafted yet. Click <strong>Draft Plan</strong> to ask the LLM to propose an
           implementation plan, or click <strong>Edit</strong> to write one yourself.
         </div>
       )}
 
       {!isTerminal && !isApproved && !isEditing && (
-        <div className="plan-actions">
+        <div className={planStyles.planActions}>
           <button
             type="button"
-            className="btn btn-approve"
+            className={cx(baseStyles.btn, planStyles.btnApprove)}
             onClick={() => void handlePlanAction('approve')}
             disabled={isBusy}
             title="Approve this plan and start implementing code changes"
           >
             {approvingPlan ? (
-              <RefreshCw size={14} className="spin" />
+              <RefreshCw size={14} className={baseStyles.spin} />
             ) : (
               <CheckCircle2 size={14} />
             )}
@@ -304,13 +341,13 @@ export function CardPlanSection({
           </button>
           <button
             type="button"
-            className="btn"
+            className={baseStyles.btn}
             onClick={() => void handlePlanAction('draft')}
             disabled={isBusy}
             title="Re-draft the plan (incorporating any new comments above)"
           >
             {draftingPlan ? (
-              <RefreshCw size={14} className="spin" />
+              <RefreshCw size={14} className={baseStyles.spin} />
             ) : (
               <ClipboardList size={14} />
             )}

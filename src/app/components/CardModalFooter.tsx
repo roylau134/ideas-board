@@ -16,6 +16,10 @@ import type {
   ResolveConflictButtonState,
   ResolveConflictFeedbackState,
 } from '../resolve-conflict';
+import * as baseStyles from '../styles/base.css';
+import { cx } from '../styles/cx';
+import * as modalStyles from '../styles/modal.css';
+import * as feedbackStyles from '../styles/modal-feedback.css';
 
 interface CardModalFooterProps {
   column: Card['column'];
@@ -68,7 +72,9 @@ export function CardModalFooter({
         .includes(creditError.resetHint.replace(/\.$/, '').toLowerCase()),
   );
   const primaryButtonClass =
-    primaryAction.variant === 'continue' ? 'btn btn-continue' : 'btn btn-primary';
+    primaryAction.variant === 'continue'
+      ? cx(baseStyles.btn, baseStyles.btnContinue)
+      : cx(baseStyles.btn, baseStyles.btnPrimary);
   const primaryButtonDisabled =
     primaryAction.disabled || resolving || awaitingResolvePickup || startingRun;
   const primaryButtonLabel = startingRun
@@ -82,13 +88,13 @@ export function CardModalFooter({
   return (
     <>
       {showCreditAlert && creditError && (
-        <div className="credit-alert" role="alert">
-          <span className="modal-feedback-icon">
+        <div className={feedbackStyles.creditAlert} data-testid="credit-alert" role="alert">
+          <span className={feedbackStyles.modalFeedbackIcon}>
             <AlertTriangle size={15} />
           </span>
-          <div className="modal-feedback-copy">
-            <strong className="modal-feedback-title">Out of credit</strong>
-            <span className="modal-feedback-detail">
+          <div className={feedbackStyles.modalFeedbackCopy}>
+            <strong className={feedbackStyles.modalFeedbackTitle}>Out of credit</strong>
+            <span className={feedbackStyles.modalFeedbackDetail}>
               {creditError.message}
               {showResetHint ? ` ${creditError.resetHint}` : ''}{' '}
               Click <strong>Continue</strong> once credits are available to resume where the agent
@@ -100,33 +106,38 @@ export function CardModalFooter({
 
       {resolveFeedback && (
         <div
-          className={`modal-feedback-banner modal-feedback-${resolveFeedback.tone}`}
+          className={cx(
+            feedbackStyles.modalFeedbackBanner,
+            feedbackStyles.modalFeedbackTone[resolveFeedback.tone],
+          )}
+          data-testid="modal-feedback-banner"
+          data-tone={resolveFeedback.tone}
           role={resolveFeedback.tone === 'error' ? 'alert' : 'status'}
           aria-live="polite"
         >
-          <span className="modal-feedback-icon">
+          <span className={feedbackStyles.modalFeedbackIcon}>
             {resolveFeedback.spinning ? (
-              <RefreshCw size={15} className="spin" />
+              <RefreshCw size={15} className={baseStyles.spin} />
             ) : resolveFeedback.tone === 'success' ? (
               <CheckCircle2 size={15} />
             ) : (
               <AlertTriangle size={15} />
             )}
           </span>
-          <div className="modal-feedback-copy">
-            <strong className="modal-feedback-title">{resolveFeedback.title}</strong>
-            <span className="modal-feedback-detail">{resolveFeedback.detail}</span>
+          <div className={feedbackStyles.modalFeedbackCopy}>
+            <strong className={feedbackStyles.modalFeedbackTitle}>{resolveFeedback.title}</strong>
+            <span className={feedbackStyles.modalFeedbackDetail}>{resolveFeedback.detail}</span>
           </div>
         </div>
       )}
 
-      <div className="modal-footer">
+      <div className={modalStyles.modalFooter} data-testid="modal-footer">
         <Button type="button" size="small" tone="critical" variant="soft" onClick={onDelete}>
-          <span className="braid-btn-inner">
+          <span className={baseStyles.braidBtnInner}>
             <Trash2 size={14} /> Delete
           </span>
         </Button>
-        <div className="modal-footer-actions">
+        <div className={modalStyles.modalFooterActions}>
           {(agentStatus === 'running' || agentStatus === 'queued') && (
             <Button
               type="button"
@@ -136,9 +147,9 @@ export function CardModalFooter({
               onClick={onStop}
               loading={stoppingAgent}
             >
-              <span className="braid-btn-inner">
+              <span className={baseStyles.braidBtnInner}>
                 {stoppingAgent ? (
-                  <RefreshCw size={13} className="spin" />
+                  <RefreshCw size={13} className={baseStyles.spin} />
                 ) : (
                   <Square size={13} fill="currentColor" />
                 )}
@@ -153,14 +164,21 @@ export function CardModalFooter({
           {resolveButton.visible && (
             <button
               type="button"
-              className={`btn btn-warning ${resolveButton.active ? 'btn-warning-active' : cardHasConflict ? 'btn-conflict' : ''}`}
+              className={cx(
+                baseStyles.btn,
+                baseStyles.btnWarning,
+                resolveButton.active
+                  ? baseStyles.btnWarningActive
+                  : cardHasConflict && baseStyles.btnConflict,
+              )}
+              data-testid="resolve-conflict-btn"
               onClick={onResolveConflict}
               disabled={resolveButton.disabled}
               title={resolveButton.title}
               aria-busy={resolveButton.active}
             >
               {resolveButton.active ? (
-                <RefreshCw size={14} className="spin" />
+                <RefreshCw size={14} className={baseStyles.spin} />
               ) : (
                 <GitMerge size={14} />
               )}
@@ -170,13 +188,13 @@ export function CardModalFooter({
           {canDraftPlan && (
             <button
               type="button"
-              className="btn"
+              className={baseStyles.btn}
               onClick={onDraftPlan}
               disabled={draftingPlan || startingRun || resolving || awaitingResolvePickup}
               title="Ask the LLM to draft an implementation plan for review before making code changes"
             >
               {draftingPlan ? (
-                <RefreshCw size={14} className="spin" />
+                <RefreshCw size={14} className={baseStyles.spin} />
               ) : (
                 <ClipboardList size={14} />
               )}
@@ -186,6 +204,8 @@ export function CardModalFooter({
           <button
             type="button"
             className={primaryButtonClass}
+            data-testid="primary-action-btn"
+            data-variant={primaryAction.variant}
             onClick={onRunPrimaryAction}
             title={
               column === 'cancelled'
@@ -197,7 +217,7 @@ export function CardModalFooter({
             disabled={primaryButtonDisabled}
           >
             {startingRun || (agentStatus === 'running' && !resolvingNow) ? (
-              <RefreshCw size={14} className="spin" />
+              <RefreshCw size={14} className={baseStyles.spin} />
             ) : primaryAction.label === 'Retry' ? (
               <RotateCcw size={14} />
             ) : (

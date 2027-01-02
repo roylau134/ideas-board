@@ -1,7 +1,7 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
 import { borders, tones } from './tokens';
 
-globalStyle('.credit-alert', {
+export const creditAlert = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '10px',
@@ -13,11 +13,11 @@ globalStyle('.credit-alert', {
   flexShrink: 0,
 });
 
-globalStyle('.credit-alert strong', {
+globalStyle(`${creditAlert} strong`, {
   color: tones.brandAccent.color,
 });
 
-globalStyle('.modal-feedback-banner', {
+export const modalFeedbackBanner = style({
   display: 'flex',
   alignItems: 'flex-start',
   gap: '10px',
@@ -27,50 +27,54 @@ globalStyle('.modal-feedback-banner', {
   flexShrink: 0,
 });
 
-globalStyle('.modal-feedback-icon', {
+export const modalFeedbackIcon = style({
   display: 'inline-flex',
   alignItems: 'center',
   paddingTop: '2px',
   flexShrink: 0,
 });
 
-globalStyle('.modal-feedback-copy', {
+export const modalFeedbackCopy = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '2px',
   minWidth: 0,
 });
 
-globalStyle('.modal-feedback-title', {
+export const modalFeedbackTitle = style({
   fontSize: '0.83rem',
 });
 
-globalStyle('.modal-feedback-detail', {
+export const modalFeedbackDetail = style({
   fontSize: '0.78rem',
   opacity: 0.9,
   wordBreak: 'break-word',
 });
 
-globalStyle('.modal-feedback-info', {
-  background: tones.info.background,
-  borderTopColor: tones.info.border,
-  color: tones.info.color,
-});
-
-globalStyle('.modal-feedback-running, .modal-feedback-warning', {
-  background: tones.caution.background,
-  borderTopColor: tones.caution.border,
-  color: tones.caution.color,
-});
-
-globalStyle('.modal-feedback-success', {
-  background: tones.positive.background,
-  borderTopColor: tones.positive.border,
-  color: tones.positive.color,
-});
-
-globalStyle('.modal-feedback-error', {
-  background: tones.critical.background,
-  borderTopColor: tones.critical.border,
-  color: tones.critical.color,
+export const modalFeedbackTone = styleVariants({
+  info: {
+    background: tones.info.background,
+    borderTopColor: tones.info.border,
+    color: tones.info.color,
+  },
+  running: {
+    background: tones.caution.background,
+    borderTopColor: tones.caution.border,
+    color: tones.caution.color,
+  },
+  warning: {
+    background: tones.caution.background,
+    borderTopColor: tones.caution.border,
+    color: tones.caution.color,
+  },
+  success: {
+    background: tones.positive.background,
+    borderTopColor: tones.positive.border,
+    color: tones.positive.color,
+  },
+  error: {
+    background: tones.critical.background,
+    borderTopColor: tones.critical.border,
+    color: tones.critical.color,
+  },
 });

@@ -1,7 +1,8 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
 import { borders, fonts, scrim, surfaces, text, tones } from './tokens';
+import { btnContinue } from './base.css';
 
-globalStyle('.pr-link', {
+export const prLink = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
@@ -9,100 +10,98 @@ globalStyle('.pr-link', {
   fontSize: '0.85rem',
   textDecoration: 'none',
   wordBreak: 'break-all',
+  selectors: {
+    '&:hover': {
+      color: text.linkHover,
+      textDecoration: 'underline',
+    },
+  },
 });
 
-globalStyle('.pr-link:hover', {
-  color: text.linkHover,
-  textDecoration: 'underline',
-});
-
-globalStyle('.pr-link-row', {
+export const prLinkRow = style({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
   gap: '8px',
 });
 
-globalStyle('.pr-input-row, .model-input-row', {
+export const inputRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
 });
 
-globalStyle('.model-modal-scan-btn', {
+export const modelModalScanBtn = style({
   flexShrink: 0,
   whiteSpace: 'nowrap',
 });
 
-globalStyle('.model-scan-status', {
+export const modelScanStatus = style({
   fontSize: '0.78rem',
   padding: '5px 9px',
   borderRadius: '6px',
   border: '1px solid transparent',
 });
 
-globalStyle('.model-scan-status-idle', {
-  color: tones.neutral.color,
-  background: tones.neutral.background,
-  borderColor: tones.neutral.border,
+export const modelScanStatusVariant = styleVariants({
+  idle: {
+    color: tones.neutral.color,
+    background: tones.neutral.background,
+    borderColor: tones.neutral.border,
+  },
+  scanning: {
+    color: tones.info.color,
+    background: tones.info.background,
+    borderColor: tones.info.border,
+  },
+  success: {
+    color: tones.positive.color,
+    background: tones.positive.background,
+    borderColor: tones.positive.border,
+  },
+  warning: {
+    color: tones.caution.color,
+    background: tones.caution.background,
+    borderColor: tones.caution.border,
+  },
+  error: {
+    color: tones.critical.color,
+    background: tones.critical.background,
+    borderColor: tones.critical.border,
+  },
 });
 
-globalStyle('.model-scan-status-scanning', {
-  color: tones.info.color,
-  background: tones.info.background,
-  borderColor: tones.info.border,
-});
-
-globalStyle('.model-scan-status-success', {
-  color: tones.positive.color,
-  background: tones.positive.background,
-  borderColor: tones.positive.border,
-});
-
-globalStyle('.model-scan-status-warning', {
-  color: tones.caution.color,
-  background: tones.caution.background,
-  borderColor: tones.caution.border,
-});
-
-globalStyle('.model-scan-status-error', {
-  color: tones.critical.color,
-  background: tones.critical.background,
-  borderColor: tones.critical.border,
-});
-
-globalStyle('.pr-sync-feedback', {
+export const prSyncFeedback = style({
   fontSize: '0.78rem',
   padding: '6px 10px',
   borderRadius: '6px',
   border: '1px solid transparent',
 });
 
-globalStyle('.pr-sync-feedback-success', {
-  background: tones.positive.background,
-  borderColor: tones.positive.border,
-  color: tones.positive.color,
+export const prSyncFeedbackVariant = styleVariants({
+  success: {
+    background: tones.positive.background,
+    borderColor: tones.positive.border,
+    color: tones.positive.color,
+  },
+  info: {
+    background: tones.info.background,
+    borderColor: tones.info.border,
+    color: tones.info.color,
+  },
+  warning: {
+    background: tones.caution.background,
+    borderColor: tones.caution.border,
+    color: tones.caution.color,
+  },
+  error: {
+    background: tones.critical.background,
+    borderColor: tones.critical.border,
+    color: tones.critical.color,
+  },
 });
 
-globalStyle('.pr-sync-feedback-info', {
-  background: tones.info.background,
-  borderColor: tones.info.border,
-  color: tones.info.color,
-});
-
-globalStyle('.pr-sync-feedback-warning', {
-  background: tones.caution.background,
-  borderColor: tones.caution.border,
-  color: tones.caution.color,
-});
-
-globalStyle('.pr-sync-feedback-error', {
-  background: tones.critical.background,
-  borderColor: tones.critical.border,
-  color: tones.critical.color,
-});
-
-globalStyle('.modal-backdrop', {
+export const modalBackdrop = style({
   position: 'fixed',
   inset: 0,
   background: scrim.modalBackdrop,
@@ -113,7 +112,7 @@ globalStyle('.modal-backdrop', {
   zIndex: 50,
 });
 
-globalStyle('.modal', {
+export const modal = style({
   background: surfaces.surface,
   border: `1px solid ${borders.standard}`,
   borderRadius: '12px',
@@ -125,7 +124,7 @@ globalStyle('.modal', {
   overflow: 'hidden',
 });
 
-globalStyle('.modal-header', {
+export const modalHeader = style({
   padding: '14px 18px',
   borderBottom: `1px solid ${borders.standard}`,
   display: 'flex',
@@ -135,7 +134,7 @@ globalStyle('.modal-header', {
   flexShrink: 0,
 });
 
-globalStyle('.modal-header-title', {
+export const modalHeaderTitle = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
@@ -143,7 +142,7 @@ globalStyle('.modal-header-title', {
   flexWrap: 'wrap',
 });
 
-globalStyle('.modal-body', {
+export const modalBody = style({
   padding: '18px',
   overflowY: 'auto',
   display: 'flex',
@@ -151,29 +150,29 @@ globalStyle('.modal-body', {
   gap: '14px',
 });
 
-globalStyle('.field', {
+export const field = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '6px',
 });
 
-globalStyle('.field label', {
+globalStyle(`${field} label`, {
   fontSize: '0.8rem',
   fontWeight: 600,
   color: text.secondary,
 });
 
-globalStyle('.field-hint', {
+export const fieldHint = style({
   fontSize: '0.75rem',
   color: text.secondary,
 });
 
-globalStyle('.field-hint code', {
+globalStyle(`${fieldHint} code`, {
   fontFamily: fonts.mono,
   color: text.primary,
 });
 
-globalStyle('.field label.checkbox-label', {
+export const checkboxLabel = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '8px',
@@ -183,14 +182,24 @@ globalStyle('.field label.checkbox-label', {
   cursor: 'pointer',
 });
 
-globalStyle(".field label.checkbox-label input[type='checkbox']", {
+globalStyle(`${field} label${checkboxLabel}`, {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '8px',
+  fontSize: '0.85rem',
+  fontWeight: 500,
+  color: text.primary,
+  cursor: 'pointer',
+});
+
+globalStyle(`${checkboxLabel} input[type='checkbox']`, {
   width: '15px',
   height: '15px',
   accentColor: surfaces.formAccent,
   cursor: 'pointer',
 });
 
-globalStyle('.input, .textarea, .select', {
+export const input = style({
   background: surfaces.surface,
   border: `1px solid ${borders.field}`,
   borderRadius: '6px',
@@ -200,13 +209,23 @@ globalStyle('.input, .textarea, .select', {
   width: '100%',
 });
 
-globalStyle('.status-select-row', {
+export const select = input;
+
+export const textarea = style([
+  input,
+  {
+    minHeight: '90px',
+    resize: 'vertical',
+  },
+]);
+
+export const statusSelectRow = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
 });
 
-globalStyle('.cancelled-notice', {
+export const cancelledNotice = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
@@ -218,46 +237,11 @@ globalStyle('.cancelled-notice', {
   padding: '7px 10px',
 });
 
-globalStyle('.textarea', {
-  minHeight: '90px',
-  resize: 'vertical',
-});
-
-globalStyle('.comments', {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '8px',
-  maxHeight: '260px',
-  overflowY: 'auto',
-});
-
-globalStyle('.comment', {
-  background: surfaces.subtle,
-  border: `1px solid ${borders.standard}`,
-  borderRadius: '8px',
-  padding: '10px',
-  fontSize: '0.85rem',
-  whiteSpace: 'pre-wrap',
-});
-
-globalStyle('.comment-agent', {
+export const commentAgent = style({
   borderColor: tones.info.border,
 });
 
-globalStyle('.comment-header', {
-  display: 'flex',
-  justifyContent: 'space-between',
-  fontSize: '0.75rem',
-  color: text.secondary,
-  marginBottom: '4px',
-});
-
-globalStyle('.comment-form', {
-  display: 'flex',
-  gap: '8px',
-});
-
-globalStyle('.comment-continue-bar', {
+export const commentContinueBar = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -269,18 +253,18 @@ globalStyle('.comment-continue-bar', {
   border: `1px solid ${tones.info.border}`,
 });
 
-globalStyle('.comment-continue-label', {
+export const commentContinueLabel = style({
   fontSize: '0.78rem',
   color: tones.info.color,
 });
 
-globalStyle('.comment-continue-actions', {
+export const commentContinueActions = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
 });
 
-globalStyle('.comment-continue-bar .btn-continue', {
+globalStyle(`${commentContinueBar} ${btnContinue}`, {
   background: surfaces.formAccent,
   borderColor: borders.accent,
   color: text.inverted,
@@ -288,12 +272,12 @@ globalStyle('.comment-continue-bar .btn-continue', {
   padding: '4px 9px',
 });
 
-globalStyle('.comment-continue-bar .btn-continue:hover:not(:disabled)', {
+globalStyle(`${commentContinueBar} ${btnContinue}:hover:not(:disabled)`, {
   background: surfaces.formAccentHover,
   borderColor: borders.accent,
 });
 
-globalStyle('.comment-continue-dismiss', {
+export const commentContinueDismiss = style({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -305,15 +289,16 @@ globalStyle('.comment-continue-dismiss', {
   background: 'transparent',
   color: text.secondary,
   cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      borderColor: borders.standard,
+      background: surfaces.hover,
+      color: text.primary,
+    },
+  },
 });
 
-globalStyle('.comment-continue-dismiss:hover', {
-  borderColor: borders.standard,
-  background: surfaces.hover,
-  color: text.primary,
-});
-
-globalStyle('.modal-footer', {
+export const modalFooter = style({
   padding: '12px 18px',
   borderTop: `1px solid ${borders.standard}`,
   display: 'flex',
@@ -324,14 +309,14 @@ globalStyle('.modal-footer', {
   flexShrink: 0,
 });
 
-globalStyle('.modal-footer-actions', {
+export const modalFooterActions = style({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
   gap: '8px',
 });
 
-globalStyle('.action-error', {
+export const actionError = style({
   color: tones.critical.color,
   fontSize: '0.85rem',
   background: tones.critical.background,

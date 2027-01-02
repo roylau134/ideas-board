@@ -24,6 +24,11 @@ import {
   isResolvingConflict,
 } from '../resolve-conflict';
 import { CardKeyBadge } from './CardKeyBadge';
+import * as baseStyles from '../styles/base.css';
+import * as cardStyles from '../styles/card.css';
+import { cx } from '../styles/cx';
+import * as progressStyles from '../styles/progress.css';
+import * as progressLogsStyles from '../styles/progress-logs.css';
 
 interface BoardCardProps {
   card: Card;
@@ -74,50 +79,85 @@ export function BoardCard({
       borderRadius="large"
       boxShadow="borderNeutralLight"
       padding="small"
-      className={`card ${isConflictCard ? 'card-conflict' : ''} ${isCancelledCard ? 'card-cancelled' : ''}`}
+      className={cx(
+        cardStyles.card,
+        isConflictCard && cardStyles.cardConflict,
+        isCancelledCard && cardStyles.cardCancelled,
+      )}
+      data-testid="card"
+      data-card-id={card.id}
+      data-card-key={card.key}
+      data-cancelled={isCancelledCard ? 'true' : undefined}
+      data-conflict={isConflictCard ? 'true' : undefined}
       draggable
       onDragStart={onDragStart}
       onClick={onSelect}
     >
-      <div className="card-header-row">
+      <div className={cardStyles.cardHeaderRow}>
         <CardKeyBadge card={card} />
       </div>
-      <div className="card-title">
+      <div className={cardStyles.cardTitle} data-testid="card-title">
         <Text size="small" weight="medium">
           {card.title}
         </Text>
       </div>
       {runningSummary && card.agentProgress && (
-        <div className={`card-progress card-progress-${runningSummary.health}`}>
-          <div className="card-progress-row">
-            <span className="card-progress-status">
-              <span className={`progress-dot progress-dot-${runningSummary.health}`} />
+        <div
+          className={cx(
+            progressStyles.cardProgress,
+            progressStyles.cardProgressHealth[
+              runningSummary.health as keyof typeof progressStyles.cardProgressHealth
+            ],
+          )}
+        >
+          <div className={progressStyles.cardProgressRow}>
+            <span className={progressStyles.cardProgressStatus}>
+              <span
+                className={cx(
+                  progressStyles.progressDot,
+                  progressStyles.progressDotHealth[
+                    runningSummary.health as keyof typeof progressStyles.progressDotHealth
+                  ],
+                )}
+              />
               <span>{runningSummary.phaseLabel}</span>
               {card.agentProgress.mode !== 'implement' && (
-                <span className={`card-mode-tag card-mode-${card.agentProgress.mode}`}>
+                <span
+                  className={cx(
+                    progressLogsStyles.cardModeTag,
+                    progressLogsStyles.runModeVariant[card.agentProgress.mode],
+                  )}
+                  data-testid="card-mode-tag"
+                >
                   {getAgentTaskModeLabel(card.agentProgress.mode)}
                 </span>
               )}
             </span>
-            <span className="card-progress-timer">
+            <span className={progressStyles.cardProgressTimer}>
               <Clock size={11} />
               {runningSummary.elapsedLabel}
             </span>
           </div>
-          <div className="card-progress-activity" title={card.agentProgress.currentActivity}>
+          <div
+            className={progressStyles.cardProgressActivity}
+            title={card.agentProgress.currentActivity}
+          >
             {card.agentProgress.currentActivity}
           </div>
-          <div className="card-progress-sub">{runningSummary.activityStatusText}</div>
+          <div className={progressStyles.cardProgressSub}>
+            {runningSummary.activityStatusText}
+          </div>
         </div>
       )}
-      <div className="card-meta">
-        <span className="card-meta-left">
+      <div className={cardStyles.cardMeta}>
+        <span className={cardStyles.cardMetaLeft}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <MessageSquare size={12} /> {card.comments.length}
           </span>
           {prNumber !== null && card.prUrl && (
             <a
-              className={`card-pr-pill ${cardHasConflict ? 'card-pr-pill-conflict' : ''}`}
+              className={cx(cardStyles.cardPrPill, cardHasConflict && cardStyles.cardPrPillConflict)}
+              data-testid="card-pr-pill"
               href={card.prUrl}
               target="_blank"
               rel="noreferrer"
@@ -129,7 +169,12 @@ export function BoardCard({
           )}
           {prStatusBadge && card.column !== 'cancelled' && (
             <span
-              className={`card-pr-status card-pr-status-${prStatusBadge.tone}`}
+              className={cx(
+                cardStyles.cardPrStatus,
+                cardStyles.cardPrStatusVariant[prStatusBadge.tone],
+              )}
+              data-testid="card-pr-status"
+              data-tone={prStatusBadge.tone}
               title={prStatusBadge.title}
             >
               {prStatusBadge.tone === 'conflict' && (
@@ -140,24 +185,35 @@ export function BoardCard({
           )}
           {missingPrLink && (
             <span
-              className="card-pr-missing"
+              className={cardStyles.cardPrMissing}
               title="No GitHub PR URL linked — open card to attach a PR URL for merged PR auto-sync"
             >
               <Link2 size={10} /> No PR link
             </span>
           )}
         </span>
-        <span className="card-status-group">
+        <span className={cardStyles.cardStatusGroup}>
           {statusBadge && (
-            <span className={`status-pill status-${statusBadge.variant}`}>
-              {statusBadge.spinning && <RefreshCw size={10} className="spin" />}
+            <span
+              className={cx(
+                cardStyles.statusPill,
+                cardStyles.statusVariant[statusBadge.variant],
+              )}
+              data-testid="card-status-pill"
+              data-variant={statusBadge.variant}
+            >
+              {statusBadge.spinning && <RefreshCw size={10} className={baseStyles.spin} />}
               {statusBadge.label}
             </span>
           )}
           {cardResolveButton.visible && (
             <button
               type="button"
-              className={`card-resolve-btn ${cardResolveButton.active ? 'card-resolve-btn-active' : ''}`}
+              className={cx(
+                cardStyles.cardResolveBtn,
+                cardResolveButton.active && cardStyles.cardResolveBtnActive,
+              )}
+              data-testid="card-resolve-btn"
               disabled={cardResolveButton.disabled}
               title={cardResolveButton.title}
               aria-busy={cardResolveButton.active}
@@ -167,7 +223,7 @@ export function BoardCard({
               }}
             >
               {cardResolveButton.active ? (
-                <RefreshCw size={10} className="spin" aria-hidden="true" />
+                <RefreshCw size={10} className={baseStyles.spin} aria-hidden="true" />
               ) : (
                 <GitMerge size={10} aria-hidden="true" />
               )}
@@ -177,7 +233,7 @@ export function BoardCard({
           {card.agentStatus === 'running' && (
             <button
               type="button"
-              className="card-stop-btn"
+              className={cardStyles.cardStopBtn}
               title="Kill running agent"
               onClick={(e) => {
                 e.stopPropagation();

@@ -183,12 +183,12 @@ EOF
     if (screenshotPath) {
       await cmdInput.fill('agy --dangerously-skip-permissions -p');
       const agyGroup = page.getByRole('group', { name: 'Available agy CLI arguments' });
-      await expect(agyGroup.locator('.cli-arg-item').first()).toBeVisible();
-      await page.locator('.modal').screenshot({ path: screenshotPath });
+      await expect(agyGroup.locator('[data-testid="cli-arg-item"]').first()).toBeVisible();
+      await page.locator('[data-testid="modal"]').screenshot({ path: screenshotPath });
     }
 
     // 7. Unknown nonexistent command hides the checklist
     await cmdInput.fill('nonexistent-cli-for-e2e-test');
-    await expect(page.locator('.cli-args-box')).toBeHidden();
+    await expect(page.locator('[data-testid="cli-args-box"]')).toBeHidden();
   });
 });

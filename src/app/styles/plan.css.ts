@@ -1,57 +1,57 @@
-import { globalStyle } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { borders, fonts, surfaces, text, tones } from './tokens';
 
-globalStyle('.plan-section', {
+export const planSection = style({
   background: surfaces.subtle,
   border: `1px solid ${tones.info.border}`,
   borderRadius: '8px',
   padding: '12px',
 });
 
-globalStyle('.plan-section-approved', {
+export const planSectionApproved = style({
   borderColor: tones.positive.border,
 });
 
-globalStyle('.plan-section-header', {
+export const planSectionHeader = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: '8px',
 });
 
-globalStyle('.plan-header-right', {
+export const planHeaderRight = style({
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
 });
 
-globalStyle('.plan-section-title', {
+export const planSectionTitle = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
   color: text.primary,
 });
 
-globalStyle('.plan-status-badge', {
+export const planStatusBadge = style({
   fontSize: '0.72rem',
   fontWeight: 600,
   padding: '2px 8px',
   borderRadius: '999px',
 });
 
-globalStyle('.plan-status-awaiting', {
+export const planStatusAwaiting = style({
   background: tones.caution.background,
   color: tones.caution.color,
   border: `1px solid ${tones.caution.border}`,
 });
 
-globalStyle('.plan-status-approved', {
+export const planStatusApproved = style({
   background: tones.positive.background,
   color: tones.positive.color,
   border: `1px solid ${tones.positive.border}`,
 });
 
-globalStyle('.plan-content', {
+export const planContent = style({
   background: surfaces.surface,
   border: `1px solid ${borders.standard}`,
   borderRadius: '6px',
@@ -62,12 +62,12 @@ globalStyle('.plan-content', {
   overflowY: 'auto',
 });
 
-globalStyle('.plan-empty', {
+export const planEmpty = style({
   fontSize: '0.82rem',
   color: text.secondary,
 });
 
-globalStyle('.plan-actions', {
+export const planActions = style({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
@@ -75,13 +75,13 @@ globalStyle('.plan-actions', {
   marginTop: '6px',
 });
 
-globalStyle('.plan-editor', {
+export const planEditor = style({
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
 });
 
-globalStyle('.plan-editor-toolbar', {
+export const planEditorToolbar = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -89,18 +89,18 @@ globalStyle('.plan-editor-toolbar', {
   gap: '8px',
 });
 
-globalStyle('.plan-editor-tabs', {
+export const planEditorTabs = style({
   display: 'inline-flex',
   gap: '4px',
 });
 
-globalStyle('.plan-tab-btn.active', {
+export const planTabBtnActive = style({
   background: tones.accent.background,
   borderColor: borders.accent,
   color: tones.accent.color,
 });
 
-globalStyle('.plan-editor-textarea', {
+export const planEditorTextarea = style({
   fontFamily: fonts.mono,
   fontSize: '0.82rem',
   lineHeight: 1.5,
@@ -108,68 +108,75 @@ globalStyle('.plan-editor-textarea', {
   resize: 'vertical',
 });
 
-globalStyle('.plan-file-input', {
+export const planFileInput = style({
   display: 'none',
 });
 
-globalStyle('.btn-approve', {
+export const btnApprove = style({
   background: surfaces.positive,
   borderColor: borders.positive,
   color: text.inverted,
+  selectors: {
+    '&:hover:not(:disabled)': {
+      opacity: 0.92,
+    },
+  },
 });
 
-globalStyle('.btn-approve:hover:not(:disabled)', {
-  opacity: 0.92,
-});
+export const mdBody = style({});
 
-globalStyle('.md-body > *:first-child', {
+globalStyle(`${mdBody} > *:first-child`, {
   marginTop: 0,
 });
 
-globalStyle('.md-body > *:last-child', {
+globalStyle(`${mdBody} > *:last-child`, {
   marginBottom: 0,
 });
 
-globalStyle('.md-h1, .md-h2, .md-h3, .md-h4', {
+const mdHeadingBase = {
   color: text.primary,
   margin: '12px 0 6px',
   fontWeight: 600,
   lineHeight: 1.3,
-});
+} as const;
 
-globalStyle('.md-h1', {
+export const mdH1 = style({
+  ...mdHeadingBase,
   fontSize: '1.15rem',
   borderBottom: `1px solid ${borders.standard}`,
   paddingBottom: '4px',
 });
 
-globalStyle('.md-h2', {
+export const mdH2 = style({
+  ...mdHeadingBase,
   fontSize: '1.02rem',
 });
 
-globalStyle('.md-h3', {
+export const mdH3 = style({
+  ...mdHeadingBase,
   fontSize: '0.93rem',
 });
 
-globalStyle('.md-h4', {
+export const mdH4 = style({
+  ...mdHeadingBase,
   fontSize: '0.86rem',
 });
 
-globalStyle('.md-p', {
+export const mdP = style({
   margin: '6px 0',
   whiteSpace: 'pre-wrap',
 });
 
-globalStyle('.md-list', {
+export const mdList = style({
   margin: '6px 0',
   paddingLeft: '20px',
 });
 
-globalStyle('.md-list li', {
+globalStyle(`${mdList} li`, {
   margin: '3px 0',
 });
 
-globalStyle('.md-inline-code', {
+export const mdInlineCode = style({
   background: surfaces.muted,
   border: `1px solid ${borders.standard}`,
   borderRadius: '4px',
@@ -179,7 +186,7 @@ globalStyle('.md-inline-code', {
   color: text.primary,
 });
 
-globalStyle('.md-code-block', {
+export const mdCodeBlock = style({
   background: surfaces.subtle,
   border: `1px solid ${borders.standard}`,
   borderRadius: '6px',
@@ -192,7 +199,7 @@ globalStyle('.md-code-block', {
   color: text.primary,
 });
 
-globalStyle('.md-blockquote', {
+export const mdBlockquote = style({
   margin: '8px 0',
   padding: '4px 12px',
   borderLeft: `3px solid ${borders.accent}`,
@@ -201,45 +208,45 @@ globalStyle('.md-blockquote', {
   borderRadius: '0 4px 4px 0',
 });
 
-globalStyle('.md-link', {
+export const mdLink = style({
   color: text.link,
   textDecoration: 'underline',
 });
 
-globalStyle('.md-hr', {
+export const mdHr = style({
   border: 'none',
   borderTop: `1px solid ${borders.standard}`,
   margin: '10px 0',
 });
 
-globalStyle('.md-table-wrap', {
+export const mdTableWrap = style({
   overflowX: 'auto',
   margin: '8px 0',
 });
 
-globalStyle('.md-table', {
+export const mdTable = style({
   width: '100%',
   borderCollapse: 'collapse',
   fontSize: '0.8rem',
 });
 
-globalStyle('.md-table th, .md-table td', {
+globalStyle(`${mdTable} th, ${mdTable} td`, {
   border: `1px solid ${borders.standard}`,
   padding: '6px 8px',
   textAlign: 'left',
 });
 
-globalStyle('.md-table th', {
+globalStyle(`${mdTable} th`, {
   background: surfaces.muted,
   fontWeight: 600,
 });
 
-globalStyle('.md-image-link', {
+export const mdImageLink = style({
   display: 'inline-block',
   margin: '6px 0',
 });
 
-globalStyle('.md-image', {
+export const mdImage = style({
   maxWidth: '100%',
   maxHeight: '280px',
   borderRadius: '6px',
@@ -247,7 +254,7 @@ globalStyle('.md-image', {
   display: 'block',
 });
 
-globalStyle('.md-mermaid-diagram', {
+export const mdMermaidDiagram = style({
   background: surfaces.subtle,
   border: `1px solid ${borders.standard}`,
   borderRadius: '6px',
@@ -258,18 +265,18 @@ globalStyle('.md-mermaid-diagram', {
   justifyContent: 'center',
 });
 
-globalStyle('.md-mermaid-diagram svg', {
+globalStyle(`${mdMermaidDiagram} svg`, {
   maxWidth: '100%',
   height: 'auto',
 });
 
-globalStyle('.md-mermaid-loading', {
+export const mdMermaidLoading = style({
   fontSize: '0.78rem',
   color: text.secondary,
   padding: '8px',
 });
 
-globalStyle('.md-mermaid-error', {
+export const mdMermaidError = style({
   fontSize: '0.76rem',
   color: text.critical,
   marginBottom: '4px',

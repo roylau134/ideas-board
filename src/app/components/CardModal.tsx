@@ -15,6 +15,11 @@ import { CardModalFooter } from './CardModalFooter';
 import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import * as baseStyles from '../styles/base.css';
+import * as cardStyles from '../styles/card.css';
+import * as detailStyles from '../styles/card-detail.css';
+import { cx } from '../styles/cx';
+import * as modalStyles from '../styles/modal.css';
 
 interface CardModalProps {
   card: Card;
@@ -30,9 +35,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
   const [prSyncFeedback, setPrSyncFeedback] = useState<CardSyncFeedback | null>(null);
   const [resolving, setResolving] = useState(false);
   const [awaitingResolvePickup, setAwaitingResolvePickup] = useState(false);
-  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(() =>
-    isResolvingConflict(card),
-  );
+  const [resolveTriggeredInSession, setResolveTriggeredInSession] = useState(() => isResolvingConflict(card));
   const [startingRun, setStartingRun] = useState(false);
   const [draftingPlan, setDraftingPlan] = useState(false);
   const [stoppingAgent, setStoppingAgent] = useState(false);
@@ -104,14 +107,8 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
     : null;
 
   const resolvingNow = isResolvingConflict(card);
-  const headerStatusBadge = getCardStatusBadge(card, {
-    resolvingStarting: resolving || awaitingResolvePickup,
-  });
-  const resolveButton = getResolveConflictButtonState({
-    card,
-    isRequesting: resolving,
-    awaitingPickup: awaitingResolvePickup,
-  });
+  const headerStatusBadge = getCardStatusBadge(card, { resolvingStarting: resolving || awaitingResolvePickup });
+  const resolveButton = getResolveConflictButtonState({ card, isRequesting: resolving, awaitingPickup: awaitingResolvePickup });
   const resolveFeedback = getResolveConflictFeedbackState({
     card,
     isRequesting: resolving,
@@ -164,12 +161,8 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
         return;
       }
       const nextCard = data.card ?? card;
-      if (data.card) {
-        onCardUpdated(data.card);
-      }
-      if (data.syncStatus) {
-        onSyncStatusUpdated(data.syncStatus);
-      }
+      if (data.card) onCardUpdated(data.card);
+      if (data.syncStatus) onSyncStatusUpdated(data.syncStatus);
       setPrSyncFeedback(formatCardSyncFeedback(nextCard, data));
     } catch {
       setPrSyncFeedback({ tone: 'error', message: 'Failed to check PR status.' });
@@ -247,37 +240,44 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         background="surface"
         borderRadius="xlarge"
-        className="modal modal-card-detail"
+        className={cx(modalStyles.modal, detailStyles.modalCardDetail)}
+        data-testid="modal"
+        data-modal="card-detail"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <div className="modal-header-title">
+        <div className={modalStyles.modalHeader} data-testid="modal-header">
+          <div className={modalStyles.modalHeaderTitle}>
             <CardKeyBadge card={card} showCopyLink />
             <Heading level="4">{card.title}</Heading>
             {headerStatusBadge && (
-              <span className={`status-pill status-${headerStatusBadge.variant}`}>
-                {headerStatusBadge.spinning && <RefreshCw size={10} className="spin" />}
+              <span
+                className={cx(cardStyles.statusPill, cardStyles.statusVariant[headerStatusBadge.variant])}
+                data-testid="card-status-pill"
+                data-variant={headerStatusBadge.variant}
+              >
+                {headerStatusBadge.spinning && <RefreshCw size={10} className={baseStyles.spin} />}
                 {headerStatusBadge.label}
               </span>
             )}
           </div>
-          <button type="button" className="btn" onClick={onClose} aria-label="Close card modal">
+          <button type="button" className={baseStyles.btn} onClick={onClose} aria-label="Close card modal">
             <X size={15} />
           </button>
         </div>
 
-        <div className="modal-body modal-body-card-detail">
-          <div className="card-detail-layout">
-            <div className="card-detail-main">
-              <div className="field">
+        <div className={cx(modalStyles.modalBody, detailStyles.modalBodyCardDetail)}>
+          <div className={detailStyles.cardDetailLayout}>
+            <div className={detailStyles.cardDetailMain} data-testid="card-detail-main">
+              <div className={modalStyles.field}>
                 <label>Status Column</label>
-                <div className="status-select-row">
+                <div className={modalStyles.statusSelectRow}>
                   <select
-                    className="select"
+                    className={modalStyles.select}
+                    data-testid="status-select"
                     value={card.column}
                     onChange={(e) => void updateField({ column: e.target.value as ColumnId })}
                   >
@@ -290,7 +290,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
                   {!isTerminalColumn(card.column) && (
                     <button
                       type="button"
-                      className="btn btn-muted"
+                      className={cx(baseStyles.btn, baseStyles.btnMuted)}
                       onClick={() => void updateField({ column: 'cancelled' })}
                       title="Mark this card as Cancelled so it will not move forward"
                     >
@@ -300,7 +300,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
                   )}
                 </div>
                 {card.column === 'cancelled' && (
-                  <div className="cancelled-notice" role="status">
+                  <div className={modalStyles.cancelledNotice} data-testid="cancelled-notice" role="status">
                     <Ban size={14} />
                     <span>
                       This card is <strong>Cancelled</strong> and will not move forward. Change its
@@ -322,9 +322,9 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
               />
 
               {card.description && (
-                <div className="field">
+                <div className={modalStyles.field}>
                   <label>Description</label>
-                  <div className="card-detail-description">
+                  <div className={detailStyles.cardDetailDescription}>
                     <MarkdownRenderer content={card.description} />
                   </div>
                 </div>
@@ -346,7 +346,7 @@ export function CardModal({ card, onCardUpdated, onSyncStatusUpdated, onClose }:
               )}
             </div>
 
-            <div className="card-detail-comments">
+            <div className={detailStyles.cardDetailComments} data-testid="card-detail-comments">
               <CardCommentsSection
                 card={card}
                 now={now}

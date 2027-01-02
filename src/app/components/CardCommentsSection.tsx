@@ -12,6 +12,11 @@ import {
   type CommentFilter,
 } from '../comment-format';
 import { formatLogTimestamp } from '../date';
+import * as baseStyles from '../styles/base.css';
+import * as detailStyles from '../styles/card-detail.css';
+import { cx } from '../styles/cx';
+import * as modalStyles from '../styles/modal.css';
+import * as progressLogsStyles from '../styles/progress-logs.css';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardCommentsSectionProps {
@@ -130,12 +135,17 @@ export function CardCommentsSection({
 
   return (
     <>
-      <div className="jira-comments-header">
-        <span className="jira-comments-title">
+      <div className={detailStyles.jiraCommentsHeader}>
+        <span className={detailStyles.jiraCommentsTitle}>
           <MessageSquare size={15} />
           Activity ({counts.all})
         </span>
-        <div className="jira-comments-tabs" role="tablist" aria-label="Filter activity">
+        <div
+          className={detailStyles.jiraCommentsTabs}
+          data-testid="jira-comments-tabs"
+          role="tablist"
+          aria-label="Filter activity"
+        >
           {(
             [
               { id: 'all', label: 'All', count: counts.all },
@@ -148,19 +158,22 @@ export function CardCommentsSection({
               type="button"
               role="tab"
               aria-selected={filter === tab.id}
-              className={`jira-tab-btn ${filter === tab.id ? 'active' : ''}`}
+              className={cx(
+                detailStyles.jiraTabBtn,
+                filter === tab.id && detailStyles.jiraTabBtnActive,
+              )}
               onClick={() => setFilter(tab.id)}
             >
               {tab.label}
-              <span className="jira-tab-count">{tab.count}</span>
+              <span className={detailStyles.jiraTabCount}>{tab.count}</span>
             </button>
           ))}
         </div>
       </div>
 
-      <div className="comments jira-comments-list" ref={commentsRef}>
+      <div className={detailStyles.jiraCommentsList} data-testid="comments-list" ref={commentsRef}>
         {visibleComments.length === 0 ? (
-          <div className="jira-comments-empty">
+          <div className={detailStyles.jiraCommentsEmpty}>
             {counts.all === 0
               ? 'No comments or agent updates yet.'
               : `No ${filter === 'user' ? 'user comments' : 'agent updates'} yet.`}
@@ -173,33 +186,41 @@ export function CardCommentsSection({
             return (
               <article
                 key={c.id}
-                className={`comment jira-comment ${isAgent ? 'comment-agent' : 'comment-user'}`}
+                className={cx(detailStyles.jiraComment, isAgent && modalStyles.commentAgent)}
+                data-testid="jira-comment"
+                data-author={c.author}
               >
                 <div
-                  className={`jira-comment-avatar ${
-                    isAgent ? 'jira-comment-avatar-agent' : 'jira-comment-avatar-user'
-                  }`}
+                  className={cx(
+                    detailStyles.jiraCommentAvatar,
+                    isAgent
+                      ? detailStyles.jiraCommentAvatarAgent
+                      : detailStyles.jiraCommentAvatarUser,
+                  )}
                   aria-hidden="true"
                 >
                   {isAgent ? <Bot size={15} /> : <User size={15} />}
                 </div>
-                <div className="jira-comment-card">
-                  <div className="comment-header jira-comment-header">
-                    <span className="jira-comment-author">
+                <div className={detailStyles.jiraCommentCard}>
+                  <div className={detailStyles.jiraCommentHeader}>
+                    <span className={detailStyles.jiraCommentAuthor}>
                       <strong>{isAgent ? 'Agent' : 'You'}</strong>
                       <span
-                        className={`jira-role-badge ${
-                          isAgent ? 'jira-role-badge-agent' : 'jira-role-badge-user'
-                        }`}
+                        className={cx(
+                          detailStyles.jiraRoleBadge,
+                          isAgent
+                            ? detailStyles.jiraRoleBadgeAgent
+                            : detailStyles.jiraRoleBadgeUser,
+                        )}
                       >
                         {isAgent ? 'AI' : 'Author'}
                       </span>
                     </span>
-                    <span className="comment-header-meta">
+                    <span className={progressLogsStyles.commentHeaderMeta}>
                       {isAgent && (
                         <button
                           type="button"
-                          className="comment-raw-toggle"
+                          className={progressLogsStyles.commentRawToggle}
                           onClick={() => toggleRawLog(c.id)}
                           title={showRaw ? 'Switch to readable view' : 'Show raw output'}
                         >
@@ -212,28 +233,44 @@ export function CardCommentsSection({
                     </span>
                   </div>
 
-                  <div className="jira-comment-content">
+                  <div className={detailStyles.jiraCommentContent}>
                     {isAgent ? (
                       showRaw ? (
-                        <div className="comment-raw-text">{c.text}</div>
+                        <div className={progressLogsStyles.commentRawText} data-testid="comment-raw-text">
+                          {c.text}
+                        </div>
                       ) : (
                         segments?.map((segment, segIdx) =>
                           segment.type === 'log' ? (
-                            <div key={`${c.id}-log-${segIdx}`} className="agent-log-list">
+                            <div
+                              key={`${c.id}-log-${segIdx}`}
+                              className={progressLogsStyles.agentLogList}
+                            >
                               {segment.entries.map((entry, idx) => (
                                 <div
                                   key={`${c.id}-${segIdx}-${idx}`}
-                                  className={`agent-log-row agent-log-row-${entry.kind}`}
+                                  className={cx(
+                                    progressLogsStyles.agentLogRow,
+                                    progressLogsStyles.agentLogRowKind[
+                                      entry.kind as keyof typeof progressLogsStyles.agentLogRowKind
+                                    ],
+                                  )}
+                                  data-testid="agent-log-row"
                                   title={entry.raw}
                                 >
                                   {entry.timestamp && (
-                                    <span className="log-time">{entry.timestamp}</span>
+                                    <span className={progressLogsStyles.logTime}>
+                                      {entry.timestamp}
+                                    </span>
                                   )}
-                                  {entry.icon && <span className="log-icon">{entry.icon}</span>}
-                                  <span className="log-text">{entry.text}</span>
+                                  {entry.icon && (
+                                    <span className={progressLogsStyles.logIcon}>{entry.icon}</span>
+                                  )}
+                                  <span className={progressLogsStyles.logText}>{entry.text}</span>
                                   {entry.count && entry.count > 1 && (
                                     <span
-                                      className="log-repeat-badge"
+                                      className={progressLogsStyles.logRepeatBadge}
+                                      data-testid="log-repeat-badge"
                                       title={`Repeated ${entry.count} times`}
                                     >
                                       ×{entry.count}
@@ -246,13 +283,16 @@ export function CardCommentsSection({
                             <MarkdownRenderer
                               key={`${c.id}-md-${segIdx}`}
                               content={segment.content}
-                              className="comment-markdown"
+                              className={detailStyles.commentMarkdown}
                             />
                           ),
                         )
                       )
                     ) : (
-                      <MarkdownRenderer content={c.text} className="comment-markdown" />
+                      <MarkdownRenderer
+                        content={c.text}
+                        className={detailStyles.commentMarkdown}
+                      />
                     )}
                   </div>
                 </div>
@@ -262,20 +302,22 @@ export function CardCommentsSection({
         )}
       </div>
 
-      <div className="jira-comment-composer">
-        <form onSubmit={addComment} className="comment-form jira-comment-form">
+      <div className={detailStyles.jiraCommentComposer}>
+        <form onSubmit={addComment} className={detailStyles.jiraCommentForm}>
           <textarea
-            className="textarea jira-comment-textarea"
+            className={cx(modalStyles.textarea, detailStyles.jiraCommentTextarea)}
             placeholder="Leave a comment or feedback for the AI..."
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}
             onKeyDown={handleComposerKeyDown}
           />
-          <div className="jira-comment-form-footer">
-            <span className="jira-comment-hint">Markdown supported · ⌘/Ctrl + Enter to send</span>
+          <div className={detailStyles.jiraCommentFormFooter}>
+            <span className={detailStyles.jiraCommentHint}>
+              Markdown supported · ⌘/Ctrl + Enter to send
+            </span>
             <button
               type="submit"
-              className="btn btn-primary"
+              className={cx(baseStyles.btn, baseStyles.btnPrimary)}
               disabled={submittingComment || !commentText.trim()}
             >
               {submittingComment ? 'Sending...' : 'Send'}
@@ -284,12 +326,17 @@ export function CardCommentsSection({
         </form>
 
         {pendingContinueComment && (
-          <div className="comment-continue-bar" role="region" aria-label="Continue with comment">
-            <span className="comment-continue-label">Comment added</span>
-            <div className="comment-continue-actions">
+          <div
+            className={modalStyles.commentContinueBar}
+            data-testid="comment-continue-bar"
+            role="region"
+            aria-label="Continue with comment"
+          >
+            <span className={modalStyles.commentContinueLabel}>Comment added</span>
+            <div className={modalStyles.commentContinueActions}>
               <button
                 type="button"
-                className="btn btn-sm btn-continue"
+                className={cx(baseStyles.btn, baseStyles.btnSm, baseStyles.btnContinue)}
                 onClick={() => void continueWithComment()}
                 disabled={continuing}
                 title="Directly trigger the LLM to continue work with your comment"
@@ -299,7 +346,7 @@ export function CardCommentsSection({
               </button>
               <button
                 type="button"
-                className="comment-continue-dismiss"
+                className={modalStyles.commentContinueDismiss}
                 onClick={() => setRecentUserComment(null)}
                 title="Dismiss"
                 aria-label="Dismiss continue prompt"
