@@ -1,4 +1,5 @@
 import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
+
 import { isTerminalColumn, type Card } from '../../shared/types';
 import { getPrStatusBadge, type CardSyncFeedback } from '../pr-status';
 
@@ -29,7 +30,8 @@ export function CardPrSection({
   return (
     <div className="field">
       <label>
-        Pull Request URL (tracked by auto-refresh for merged → Done &amp; closed → Triage)
+        Pull Request URL (tracked by auto-refresh for merged → Done &amp; closed
+        → Triage)
       </label>
       <form onSubmit={onSavePrUrl} className="pr-input-row">
         <input
@@ -39,7 +41,11 @@ export function CardPrSection({
           onChange={(e) => onChangePrUrlDraft(e.target.value)}
         />
         {prUrlDirty && (
-          <button type="submit" className="btn btn-primary" disabled={savingPrUrl}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={savingPrUrl}
+          >
             {savingPrUrl ? 'Saving...' : 'Save'}
           </button>
         )}
@@ -59,7 +65,12 @@ export function CardPrSection({
       {(card.prUrl || (prStatusBadge && card.column !== 'cancelled')) && (
         <div className="pr-link-row">
           {card.prUrl && (
-            <a className="pr-link" href={card.prUrl} target="_blank" rel="noreferrer">
+            <a
+              className="pr-link"
+              href={card.prUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
               <ExternalLink size={14} />
               {card.prUrl}
             </a>

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -41,8 +42,12 @@ async function waitForServer(baseUrl: string): Promise<void> {
   throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
 }
 
-async function startTestServer(initialState: Record<string, unknown>): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-readable-logs-e2e-'));
+async function startTestServer(
+  initialState: Record<string, unknown>,
+): Promise<TestServer> {
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-readable-logs-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   fs.writeFileSync(dataFile, JSON.stringify(initialState, null, 2), 'utf8');
 
@@ -109,7 +114,8 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
       {
         id: 'card-readable-log',
         title: 'Improve readable agent logs',
-        description: 'Verify non-dev friendly log entries in progress panel and comments.',
+        description:
+          'Verify non-dev friendly log entries in progress panel and comments.',
         column: 'pr_review',
         agentStatus: 'idle',
         prUrl: 'https://github.com/acme/ideas-board/pull/99',
@@ -172,13 +178,17 @@ test('renders human-readable progress steps and agent logs instead of raw step_u
     await expect(progressPanel).toContainText('Live stream');
     await expect(progressPanel).not.toContainText('stream-json');
     await expect(progressPanel).toContainText('Reading file: app/App.tsx');
-    await expect(progressPanel.locator('.progress-step', { hasText: 'Updated progress' })).toHaveCount(1);
+    await expect(
+      progressPanel.locator('.progress-step', { hasText: 'Updated progress' }),
+    ).toHaveCount(1);
     await expect(progressPanel.locator('.log-repeat-badge')).toHaveText('×3');
     await expect(progressPanel).not.toContainText('step_update');
 
     // Agent comment should render readable rows by default and stack consecutive Updated progress lines
     const agentComment = modal.locator('.comment-agent').first();
-    await expect(agentComment.locator('.agent-log-row', { hasText: 'Updated progress' })).toHaveCount(1);
+    await expect(
+      agentComment.locator('.agent-log-row', { hasText: 'Updated progress' }),
+    ).toHaveCount(1);
     await expect(agentComment.locator('.log-repeat-badge')).toHaveText('×4');
     await expect(agentComment).toContainText('Reading file: app/App.tsx');
     await expect(agentComment).toContainText('Running command: npm test');

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import {
   canDraftPlanForCard,
   extractPlanFromOutput,
@@ -29,12 +30,17 @@ describe('normalizePlanContent', () => {
   });
 
   it('falls back to regex unescaping when a JSON-escaped plan has an unescaped quote', () => {
-    const malformed = '\\n## Plan \\u0026 Notes\\n- Say "hello" --\\u003e world\\n';
-    assert.equal(normalizePlanContent(malformed), '## Plan & Notes\n- Say "hello" --> world');
+    const malformed =
+      '\\n## Plan \\u0026 Notes\\n- Say "hello" --\\u003e world\\n';
+    assert.equal(
+      normalizePlanContent(malformed),
+      '## Plan & Notes\n- Say "hello" --> world',
+    );
   });
 
   it('leaves normal multi-line Markdown untouched even when it mentions literal \\n', () => {
-    const markdown = '## Parsing\n- Split lines on `\\n` characters.\n- Keep `\\u0026` in code.';
+    const markdown =
+      '## Parsing\n- Split lines on `\\n` characters.\n- Keep `\\u0026` in code.';
     assert.equal(normalizePlanContent(markdown), markdown);
   });
 });
@@ -68,11 +74,17 @@ describe('extractPlanFromOutput', () => {
 
   it('falls back to cleaned output when markers are absent and strips ANSI codes', () => {
     const raw = '\x1b[32mStep 1: Update types\x1b[0m\r\nStep 2: Add tests';
-    assert.equal(extractPlanFromOutput(raw), 'Step 1: Update types\nStep 2: Add tests');
+    assert.equal(
+      extractPlanFromOutput(raw),
+      'Step 1: Update types\nStep 2: Add tests',
+    );
   });
 
   it('returns fallback text when output is empty', () => {
-    assert.match(extractPlanFromOutput('   \n  '), /without producing plan text/i);
+    assert.match(
+      extractPlanFromOutput('   \n  '),
+      /without producing plan text/i,
+    );
   });
 });
 
@@ -121,16 +133,40 @@ describe('isCardAwaitingPlanApproval', () => {
 
 describe('canDraftPlanForCard', () => {
   it('allows drafting a plan on idle triage, todo, and plan_review cards', () => {
-    assert.equal(canDraftPlanForCard({ column: 'triage', agentStatus: 'idle' }), true);
-    assert.equal(canDraftPlanForCard({ column: 'todo', agentStatus: 'idle' }), true);
-    assert.equal(canDraftPlanForCard({ column: 'plan_review', agentStatus: 'idle' }), true);
+    assert.equal(
+      canDraftPlanForCard({ column: 'triage', agentStatus: 'idle' }),
+      true,
+    );
+    assert.equal(
+      canDraftPlanForCard({ column: 'todo', agentStatus: 'idle' }),
+      true,
+    );
+    assert.equal(
+      canDraftPlanForCard({ column: 'plan_review', agentStatus: 'idle' }),
+      true,
+    );
   });
 
   it('disallows drafting a plan on running, queued, or terminal cards', () => {
-    assert.equal(canDraftPlanForCard({ column: 'todo', agentStatus: 'running' }), false);
-    assert.equal(canDraftPlanForCard({ column: 'todo', agentStatus: 'queued' }), false);
-    assert.equal(canDraftPlanForCard({ column: 'done', agentStatus: 'idle' }), false);
-    assert.equal(canDraftPlanForCard({ column: 'cancelled', agentStatus: 'idle' }), false);
-    assert.equal(canDraftPlanForCard({ column: 'pr_review', agentStatus: 'idle' }), false);
+    assert.equal(
+      canDraftPlanForCard({ column: 'todo', agentStatus: 'running' }),
+      false,
+    );
+    assert.equal(
+      canDraftPlanForCard({ column: 'todo', agentStatus: 'queued' }),
+      false,
+    );
+    assert.equal(
+      canDraftPlanForCard({ column: 'done', agentStatus: 'idle' }),
+      false,
+    );
+    assert.equal(
+      canDraftPlanForCard({ column: 'cancelled', agentStatus: 'idle' }),
+      false,
+    );
+    assert.equal(
+      canDraftPlanForCard({ column: 'pr_review', agentStatus: 'idle' }),
+      false,
+    );
   });
 });

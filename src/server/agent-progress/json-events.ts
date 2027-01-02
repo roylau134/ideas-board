@@ -85,7 +85,11 @@ function parseAssistantEvent(
       const name = typeof b.name === 'string' ? b.name : 'tool';
       const target = summarizeToolTarget(b.input ?? b.parameters ?? b.args);
       toolSummaries.push(target ? `${name}: ${target}` : name);
-    } else if (b.type === 'text' && typeof b.text === 'string' && b.text.trim()) {
+    } else if (
+      b.type === 'text' &&
+      typeof b.text === 'string' &&
+      b.text.trim()
+    ) {
       textParts.push(b.text.trimEnd());
     } else if (
       (b.type === 'thinking' || b.type === 'thought') &&
@@ -96,7 +100,11 @@ function parseAssistantEvent(
     }
   }
 
-  if (thinkingParts.length > 0 && toolSummaries.length === 0 && textParts.length === 0) {
+  if (
+    thinkingParts.length > 0 &&
+    toolSummaries.length === 0 &&
+    textParts.length === 0
+  ) {
     const snippet = truncateSingleLine(thinkingParts.join(' '), 100);
     return {
       phase: 'thinking',
@@ -156,7 +164,8 @@ export function parseJsonEvent(
   }
 
   if (type === 'init' || (type === 'system' && subtype === 'init')) {
-    const model = typeof obj.model === 'string' && obj.model ? obj.model : undefined;
+    const model =
+      typeof obj.model === 'string' && obj.model ? obj.model : undefined;
     const label = model ? `Session started (${model})` : 'Session started';
     return {
       phase: 'starting',
@@ -188,13 +197,17 @@ export function parseJsonEvent(
       (typeof obj.tool_name === 'string' && obj.tool_name) ||
       (typeof obj.name === 'string' && obj.name) ||
       '';
-    const isError = Boolean(obj.is_error || obj.status === 'error' || obj.error);
+    const isError = Boolean(
+      obj.is_error || obj.status === 'error' || obj.error,
+    );
     const statusText = isError
       ? 'failed'
       : typeof obj.status === 'string' && obj.status
         ? obj.status
         : 'done';
-    const label = toolName ? `${toolName} (${statusText})` : `Tool ${statusText}`;
+    const label = toolName
+      ? `${toolName} (${statusText})`
+      : `Tool ${statusText}`;
     const icon = isError ? '⚠️' : '📎';
     return {
       phase: isError ? 'error' : 'thinking',
@@ -218,7 +231,9 @@ export function parseJsonEvent(
       phase: 'thinking',
       activity: snippet ? `Thinking: ${snippet}` : 'LLM is thinking...',
       step: isDelta ? undefined : `[${ts}] 💭 ${snippet || 'Thinking...'}`,
-      logText: isDelta ? undefined : `[${ts}] 💭 ${truncateSingleLine(raw || 'Thinking...', 180)}\n`,
+      logText: isDelta
+        ? undefined
+        : `[${ts}] 💭 ${truncateSingleLine(raw || 'Thinking...', 180)}\n`,
       isDelta,
       isStructured: true,
     };
@@ -232,11 +247,12 @@ export function parseJsonEvent(
     const message = obj.message as Record<string, unknown> | undefined;
     const content = message?.content;
     if (Array.isArray(content)) {
-      const results = content.filter(
-        (b): b is Record<string, unknown> =>
-          Boolean(
-            b && typeof b === 'object' && (b as Record<string, unknown>).type === 'tool_result',
-          ),
+      const results = content.filter((b): b is Record<string, unknown> =>
+        Boolean(
+          b &&
+          typeof b === 'object' &&
+          (b as Record<string, unknown>).type === 'tool_result',
+        ),
       );
       if (results.length > 0) {
         const hasErr = results.some((r) => Boolean(r.is_error));
@@ -324,12 +340,14 @@ export function parseJsonEvent(
   }
 
   if (type === 'result') {
-    const isError = Boolean(obj.is_error || obj.status === 'error' || subtype === 'error');
+    const isError = Boolean(
+      obj.is_error || obj.status === 'error' || subtype === 'error',
+    );
     const statusLabel = isError
       ? 'error'
       : typeof obj.status === 'string'
         ? obj.status
-        : subtype ?? 'success';
+        : (subtype ?? 'success');
     const statsSummary = formatStatsSummary(obj);
     const resultText =
       (typeof obj.result === 'string' && obj.result.trim()) ||
@@ -337,7 +355,9 @@ export function parseJsonEvent(
       (typeof obj.text === 'string' && obj.text.trim()) ||
       '';
     const summaryLine = `[${ts}] 📊 Result: ${statusLabel}${statsSummary}`;
-    const logText = resultText ? `${resultText}\n${summaryLine}\n` : `${summaryLine}\n`;
+    const logText = resultText
+      ? `${resultText}\n${summaryLine}\n`
+      : `${summaryLine}\n`;
     return {
       phase: isError ? 'error' : 'completed',
       activity: `Result: ${statusLabel}${statsSummary}`,
@@ -368,16 +388,11 @@ export function parseJsonEvent(
     };
   }
 
-  const eventLabel = type ?? (typeof obj.event === 'string' ? obj.event : undefined);
-
-  if (isNoisyProtocolEvent(eventLabel, obj)) {
-    return null;
-  }
-
-  const stepUpdate = parseStepUpdateEvent(eventLabel, obj, ts);
-  if (stepUpdate) {
-    return stepUpdate;
-  }
-
-  return parseFallbackJsonEvent(eventLabel, obj, ts);
+  const eventLabel =
+    type ?? (typeof obj.event === 'string' ? obj.event : undefined);
+  if (isNoisyProtocolEvent(eventLabel, obj)) return null;
+  return (
+    parseStepUpdateEvent(eventLabel, obj, ts) ??
+    parseFallbackJsonEvent(eventLabel, obj, ts)
+  );
 }

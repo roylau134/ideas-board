@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
+import type { SyncStatus } from '../shared/types.js';
+
 import {
   extractPrNumber,
   formatCardSyncFeedback,
@@ -9,7 +12,6 @@ import {
   isCardMissingPrLink,
   isPrConflicting,
 } from './pr-status.js';
-import type { SyncStatus } from '../shared/types.js';
 
 function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
   return {
@@ -32,15 +34,30 @@ function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
 
 describe('PR status and sync feedback helpers', () => {
   it('extracts GitHub PR numbers and detects PR Review cards missing a PR link', () => {
-    assert.equal(extractPrNumber('https://github.com/acme/ideas-board/pull/42'), 42);
-    assert.equal(extractPrNumber('https://github.com/acme/ideas-board/pull/8/files?w=1'), 8);
-    assert.equal(extractPrNumber('https://github.com/acme/ideas-board/issues/8'), null);
-    assert.equal(extractPrNumber('https://github.com/acme/ideas-board/pull/0'), null);
+    assert.equal(
+      extractPrNumber('https://github.com/acme/ideas-board/pull/42'),
+      42,
+    );
+    assert.equal(
+      extractPrNumber('https://github.com/acme/ideas-board/pull/8/files?w=1'),
+      8,
+    );
+    assert.equal(
+      extractPrNumber('https://github.com/acme/ideas-board/issues/8'),
+      null,
+    );
+    assert.equal(
+      extractPrNumber('https://github.com/acme/ideas-board/pull/0'),
+      null,
+    );
     assert.equal(extractPrNumber(''), null);
     assert.equal(extractPrNumber(undefined), null);
 
     assert.equal(isCardMissingPrLink({ column: 'pr_review' }), true);
-    assert.equal(isCardMissingPrLink({ column: 'pr_review', prUrl: '   ' }), true);
+    assert.equal(
+      isCardMissingPrLink({ column: 'pr_review', prUrl: '   ' }),
+      true,
+    );
     assert.equal(
       isCardMissingPrLink({
         column: 'pr_review',
@@ -56,13 +73,19 @@ describe('PR status and sync feedback helpers', () => {
   it('builds PR status badges for all lifecycle, conflict, and review states', () => {
     assert.equal(getPrStatusBadge(undefined), null);
     assert.equal(
-      getPrStatusBadge({ number: 1, state: 'merged', checkedAt: '2026-12-28T02:30:00.000Z' })
-        ?.tone,
+      getPrStatusBadge({
+        number: 1,
+        state: 'merged',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.tone,
       'merged',
     );
     assert.equal(
-      getPrStatusBadge({ number: 2, state: 'closed', checkedAt: '2026-12-28T02:30:00.000Z' })
-        ?.tone,
+      getPrStatusBadge({
+        number: 2,
+        state: 'closed',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.tone,
       'closed',
     );
     assert.equal(
@@ -93,11 +116,19 @@ describe('PR status and sync feedback helpers', () => {
       'approved',
     );
     assert.equal(
-      getPrStatusBadge({ number: 6, state: 'draft', checkedAt: '2026-12-28T02:30:00.000Z' })?.tone,
+      getPrStatusBadge({
+        number: 6,
+        state: 'draft',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.tone,
       'draft',
     );
     assert.equal(
-      getPrStatusBadge({ number: 7, state: 'open', checkedAt: '2026-12-28T02:30:00.000Z' })?.tone,
+      getPrStatusBadge({
+        number: 7,
+        state: 'open',
+        checkedAt: '2026-12-28T02:30:00.000Z',
+      })?.tone,
       'open',
     );
   });
@@ -190,17 +221,28 @@ describe('PR status and sync feedback helpers', () => {
 
   it('formats auto-sync notices and single-card sync feedback for merged, closed, open, missing, and error states', () => {
     assert.equal(formatSyncNotice(null), null);
-    assert.equal(formatSyncNotice(makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 0 })), null);
     assert.equal(
-      formatSyncNotice(makeSyncStatus({ lastMergedCount: 2, lastClosedCount: 0 })),
+      formatSyncNotice(
+        makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 0 }),
+      ),
+      null,
+    );
+    assert.equal(
+      formatSyncNotice(
+        makeSyncStatus({ lastMergedCount: 2, lastClosedCount: 0 }),
+      ),
       'Auto-synced: moved 2 merged PRs to Done.',
     );
     assert.equal(
-      formatSyncNotice(makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 1 })),
+      formatSyncNotice(
+        makeSyncStatus({ lastMergedCount: 0, lastClosedCount: 1 }),
+      ),
       'Auto-synced: moved 1 closed PR to Triage.',
     );
     assert.equal(
-      formatSyncNotice(makeSyncStatus({ lastMergedCount: 1, lastClosedCount: 2 })),
+      formatSyncNotice(
+        makeSyncStatus({ lastMergedCount: 1, lastClosedCount: 2 }),
+      ),
       'Auto-synced: moved 1 merged PR to Done and moved 2 closed PRs to Triage.',
     );
 
@@ -217,7 +259,10 @@ describe('PR status and sync feedback helpers', () => {
         { id: 'c2', prUrl: 'https://github.com/acme/repo/pull/11' },
         { closedCardIds: ['c2'] },
       ),
-      { tone: 'warning', message: 'PR #11 was closed without merging — auto-moved to Triage.' },
+      {
+        tone: 'warning',
+        message: 'PR #11 was closed without merging — auto-moved to Triage.',
+      },
     );
 
     assert.deepEqual(
@@ -245,12 +290,10 @@ describe('PR status and sync feedback helpers', () => {
       { tone: 'warning', message: 'PR #13 status: Conflicts.' },
     );
 
-    assert.deepEqual(
-      formatCardSyncFeedback({ id: 'c5' }, {}),
-      {
-        tone: 'warning',
-        message: 'No GitHub PR linked yet — attach a PR URL to enable status checks and auto-move.',
-      },
-    );
+    assert.deepEqual(formatCardSyncFeedback({ id: 'c5' }, {}), {
+      tone: 'warning',
+      message:
+        'No GitHub PR linked yet — attach a PR URL to enable status checks and auto-move.',
+    });
   });
 });

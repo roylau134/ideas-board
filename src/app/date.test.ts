@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import { formatLogTimestamp } from './date.js';
 
 describe('formatLogTimestamp', () => {
@@ -79,7 +80,13 @@ describe('formatLogTimestamp', () => {
   });
 
   it('falls back safely on invalid date input', () => {
-    assert.equal(formatLogTimestamp('not-a-date', new Date(), locale), 'not-a-date');
-    assert.equal(formatLogTimestamp(new Date('invalid'), new Date(), locale), '');
+    assert.equal(
+      formatLogTimestamp('not-a-date', new Date(), locale),
+      'not-a-date',
+    );
+    assert.equal(
+      formatLogTimestamp(new Date('invalid'), new Date(), locale),
+      '',
+    );
   });
 });

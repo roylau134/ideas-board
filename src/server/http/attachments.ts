@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
+
 import { getDataFilePath, store } from '../store.js';
+
 import { readBody, sendJson } from './utils.js';
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -32,7 +34,9 @@ function sanitizeBaseName(filename: string): string {
   return (cleaned || 'screenshot').slice(0, 48);
 }
 
-function parseDataUrl(dataUrl: string): { mimeType: string; buffer: Buffer } | null {
+function parseDataUrl(
+  dataUrl: string,
+): { mimeType: string; buffer: Buffer } | null {
   const match = dataUrl.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (!match) return null;
   const mimeType = match[1].trim().toLowerCase();
@@ -57,7 +61,8 @@ export async function handleAttachmentRoutes(
 
     const body = await readBody(req);
     const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl : '';
-    const rawFilename = typeof body.filename === 'string' ? body.filename : 'screenshot.png';
+    const rawFilename =
+      typeof body.filename === 'string' ? body.filename : 'screenshot.png';
 
     const parsed = parseDataUrl(dataUrl);
     if (!parsed) {
@@ -73,8 +78,13 @@ export async function handleAttachmentRoutes(
       return true;
     }
 
-    if (parsed.buffer.length === 0 || parsed.buffer.length > MAX_ATTACHMENT_BYTES) {
-      sendJson(res, 400, { error: 'Image size must be between 1 byte and 10 MB.' });
+    if (
+      parsed.buffer.length === 0 ||
+      parsed.buffer.length > MAX_ATTACHMENT_BYTES
+    ) {
+      sendJson(res, 400, {
+        error: 'Image size must be between 1 byte and 10 MB.',
+      });
       return true;
     }
 

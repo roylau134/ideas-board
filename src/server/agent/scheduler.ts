@@ -1,8 +1,14 @@
 import { resolveCardRepo } from '../../shared/repos.js';
 import { isTerminalColumn, type RepoConfig } from '../../shared/types.js';
 import { store } from '../store.js';
+
 import { runAgentForCard } from './executor.js';
-import { cancelScheduledCard, pendingTimers, runningCards, waitingQueue } from './state.js';
+import {
+  cancelScheduledCard,
+  pendingTimers,
+  runningCards,
+  waitingQueue,
+} from './state.js';
 
 export function isAutoPickupPaused(): boolean {
   return Boolean(store.getState().config.autoPickupPaused);
@@ -93,8 +99,11 @@ export function scheduleCardIfEligible(
 
   cancelScheduledCard(cardId);
 
-  const shouldPromoteFromTriage = Boolean(options?.promoteFromTriage && card.column === 'triage');
-  const shouldDraftPlanInPlanReview = card.column === 'plan_review' && !card.plan;
+  const shouldPromoteFromTriage = Boolean(
+    options?.promoteFromTriage && card.column === 'triage',
+  );
+  const shouldDraftPlanInPlanReview =
+    card.column === 'plan_review' && !card.plan;
   const isEligible =
     card.column === 'todo' ||
     card.column === 'request_ai_update' ||

@@ -1,0 +1,14 @@
+# common ignores
+dist/
+test-results/
+playwright-report/
+.ideas-board-runs/
+.ideas-board.json
+
+# config & generated
+.eslintcache
+.prettierrc
+coverage/
+eslint.config.js
+tsconfig.json
+pnpm-lock.yaml

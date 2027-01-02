@@ -53,7 +53,11 @@ function stripFlagWithValue(args: string[], names: string[]): string[] {
   return result;
 }
 
-function applyModelArgs(bin: string, baseArgs: string[], agentModel?: string): string[] {
+function applyModelArgs(
+  bin: string,
+  baseArgs: string[],
+  agentModel?: string,
+): string[] {
   const model = agentModel?.trim();
   if (!model) return baseArgs;
 
@@ -72,7 +76,8 @@ function applyModelArgs(bin: string, baseArgs: string[], agentModel?: string): s
       return ['run', model];
     }
     if (baseArgs[0] === 'run') {
-      const hasModelPositional = baseArgs.length > 1 && !baseArgs[1].startsWith('-');
+      const hasModelPositional =
+        baseArgs.length > 1 && !baseArgs[1].startsWith('-');
       const rest = hasModelPositional ? baseArgs.slice(2) : baseArgs.slice(1);
       return ['run', model, ...rest];
     }
@@ -88,7 +93,10 @@ export function buildAgentInvocation(
 ): AgentInvocation {
   const parts = agentCommand.trim().split(/\s+/).filter(Boolean);
   const [cmd = '', ...rawBaseArgs] = parts;
-  const bin = path.basename(cmd).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
+  const bin = path
+    .basename(cmd)
+    .replace(/\.(exe|cmd|bat)$/i, '')
+    .toLowerCase();
   const baseArgs = applyModelArgs(bin, rawBaseArgs, agentModel);
   const existingFormat = findOutputFormat(baseArgs);
 

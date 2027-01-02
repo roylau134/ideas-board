@@ -10,6 +10,7 @@ import {
   Square,
   Trash2,
 } from 'lucide-react';
+
 import type { CardAction } from '../../shared/credit-error';
 import type { Card, CreditErrorInfo } from '../../shared/types';
 import type {
@@ -63,12 +64,14 @@ export function CardModalFooter({
   const showCreditAlert = Boolean(creditError) && !resolveFeedback?.spinning;
   const showResetHint = Boolean(
     creditError?.resetHint &&
-      !creditError.message
-        .toLowerCase()
-        .includes(creditError.resetHint.replace(/\.$/, '').toLowerCase()),
+    !creditError.message
+      .toLowerCase()
+      .includes(creditError.resetHint.replace(/\.$/, '').toLowerCase()),
   );
   const primaryButtonClass =
-    primaryAction.variant === 'continue' ? 'btn btn-continue' : 'btn btn-primary';
+    primaryAction.variant === 'continue'
+      ? 'btn btn-continue'
+      : 'btn btn-primary';
   const primaryButtonDisabled =
     primaryAction.disabled || resolving || awaitingResolvePickup || startingRun;
   const primaryButtonLabel = startingRun
@@ -90,9 +93,9 @@ export function CardModalFooter({
             <strong className="modal-feedback-title">Out of credit</strong>
             <span className="modal-feedback-detail">
               {creditError.message}
-              {showResetHint ? ` ${creditError.resetHint}` : ''}{' '}
-              Click <strong>Continue</strong> once credits are available to resume where the agent
-              stopped.
+              {showResetHint ? ` ${creditError.resetHint}` : ''} Click{' '}
+              <strong>Continue</strong> once credits are available to resume
+              where the agent stopped.
             </span>
           </div>
         </div>
@@ -114,14 +117,24 @@ export function CardModalFooter({
             )}
           </span>
           <div className="modal-feedback-copy">
-            <strong className="modal-feedback-title">{resolveFeedback.title}</strong>
-            <span className="modal-feedback-detail">{resolveFeedback.detail}</span>
+            <strong className="modal-feedback-title">
+              {resolveFeedback.title}
+            </strong>
+            <span className="modal-feedback-detail">
+              {resolveFeedback.detail}
+            </span>
           </div>
         </div>
       )}
 
       <div className="modal-footer">
-        <Button type="button" size="small" tone="critical" variant="soft" onClick={onDelete}>
+        <Button
+          type="button"
+          size="small"
+          tone="critical"
+          variant="soft"
+          onClick={onDelete}
+        >
           <span className="braid-btn-inner">
             <Trash2 size={14} /> Delete
           </span>
@@ -172,7 +185,12 @@ export function CardModalFooter({
               type="button"
               className="btn"
               onClick={onDraftPlan}
-              disabled={draftingPlan || startingRun || resolving || awaitingResolvePickup}
+              disabled={
+                draftingPlan ||
+                startingRun ||
+                resolving ||
+                awaitingResolvePickup
+              }
               title="Ask the LLM to draft an implementation plan for review before making code changes"
             >
               {draftingPlan ? (

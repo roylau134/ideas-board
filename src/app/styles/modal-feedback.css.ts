@@ -1,4 +1,5 @@
 import { globalStyle } from '@vanilla-extract/css';
+
 import { borders, tones } from './tokens';
 
 globalStyle('.credit-alert', {
