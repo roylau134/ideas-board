@@ -1,8 +1,8 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
 import type { ColumnId } from '../../shared/types';
-import { useBoardState } from '../context/BoardStateContext';
-import { useBoardUi } from '../context/BoardUiContext';
+import { useBoard } from '../context/BoardContext';
+import { useCardDrag } from '../context/CardDragContext';
 import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
 import { BoardCard } from './BoardCard';
@@ -24,8 +24,8 @@ export function BoardColumn({ column }: BoardColumnProps) {
     syncing,
     syncStatus,
     syncNow,
-  } = useBoardState();
-  const { dropCardOnColumn } = useBoardUi();
+  } = useBoard();
+  const { dropCardOnColumn } = useCardDrag();
 
   const cards = state.cards.filter((c) => c.column === column.id);
   const requirePlanApproval = Boolean(state.config.requirePlanApproval);

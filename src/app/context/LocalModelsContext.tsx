@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { LocalModelsState } from '../../shared/types';
 import { useLocalModels } from '../hooks/useLocalModels';
-import { useBoardState } from './BoardStateContext';
+import { useBoard } from './BoardContext';
 
 export interface LocalModelsContextValue {
   agentModel?: string;
@@ -16,7 +16,7 @@ export interface LocalModelsContextValue {
 const LocalModelsContext = createContext<LocalModelsContextValue | null>(null);
 
 export function LocalModelsProvider({ children }: { children: ReactNode }) {
-  const { state, applyConfigUpdate, applyLocalModelsUpdate } = useBoardState();
+  const { state, applyConfigUpdate, applyLocalModelsUpdate } = useBoard();
   const {
     scanningModels,
     updatingModel,

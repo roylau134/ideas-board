@@ -2,14 +2,14 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { normalizeMaxConcurrentCards } from '../../shared/types';
 import { useBoardSync } from '../hooks/useBoardSync';
 
-export type BoardStateContextValue = ReturnType<typeof useBoardSync> & {
+export type BoardContextValue = ReturnType<typeof useBoardSync> & {
   runningCount: number;
   maxConcurrentCards: number;
 };
 
-const BoardStateContext = createContext<BoardStateContextValue | null>(null);
+const BoardContext = createContext<BoardContextValue | null>(null);
 
-export function BoardStateProvider({ children }: { children: ReactNode }) {
+export function BoardProvider({ children }: { children: ReactNode }) {
   const boardSync = useBoardSync();
   const runningCount = useMemo(
     () => boardSync.state.cards.filter((c) => c.agentStatus === 'running').length,
@@ -19,7 +19,7 @@ export function BoardStateProvider({ children }: { children: ReactNode }) {
     boardSync.state.config.maxConcurrentCards,
   );
 
-  const value = useMemo<BoardStateContextValue>(
+  const value = useMemo<BoardContextValue>(
     () => ({
       ...boardSync,
       runningCount,
@@ -28,17 +28,13 @@ export function BoardStateProvider({ children }: { children: ReactNode }) {
     [boardSync, runningCount, maxConcurrentCards],
   );
 
-  return (
-    <BoardStateContext.Provider value={value}>
-      {children}
-    </BoardStateContext.Provider>
-  );
+  return <BoardContext.Provider value={value}>{children}</BoardContext.Provider>;
 }
 
-export function useBoardState(): BoardStateContextValue {
-  const ctx = useContext(BoardStateContext);
+export function useBoard(): BoardContextValue {
+  const ctx = useContext(BoardContext);
   if (!ctx) {
-    throw new Error('useBoardState must be used within a BoardStateProvider');
+    throw new Error('useBoard must be used within a BoardProvider');
   }
   return ctx;
 }

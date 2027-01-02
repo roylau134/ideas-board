@@ -26,16 +26,16 @@ import {
   type RepoConfig,
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
-import { useBoardState } from '../context/BoardStateContext';
-import { useBoardUi } from '../context/BoardUiContext';
+import { useBoard } from '../context/BoardContext';
+import { useModals } from '../context/ModalContext';
 import { useLocalModelsContext } from '../context/LocalModelsContext';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 
 export function SettingsModal() {
-  const { state, applyConfigUpdate } = useBoardState();
+  const { state, applyConfigUpdate } = useBoard();
   const { localModels, scanningModels, modelActionError, scanModels } =
     useLocalModelsContext();
-  const { closeSettings: onClose } = useBoardUi();
+  const { closeSettings: onClose } = useModals();
   const config = state.config;
   const [form, setForm] = useState<RepoConfig>({
     ...config,

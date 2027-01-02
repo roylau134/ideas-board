@@ -8,10 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import { findCardByRef, parseCardRefFromLocation } from '../../shared/card-key';
-import type { Card, ColumnId } from '../../shared/types';
-import { useBoardState } from './BoardStateContext';
+import type { Card } from '../../shared/types';
+import { useBoard } from './BoardContext';
 
-export interface BoardUiContextValue {
+export interface ModalContextValue {
   selectedCardRef: string | null;
   selectedCard: Card | null;
   selectCard: (cardId: string) => void;
@@ -22,22 +22,17 @@ export interface BoardUiContextValue {
   showNewCard: boolean;
   openNewCard: () => void;
   closeNewCard: () => void;
-  draggedCardId: string | null;
-  startDragCard: (cardId: string) => void;
-  dropCardOnColumn: (columnId: ColumnId) => void;
-  clearDragCard: () => void;
 }
 
-const BoardUiContext = createContext<BoardUiContextValue | null>(null);
+const ModalContext = createContext<ModalContextValue | null>(null);
 
-export function BoardUiProvider({ children }: { children: ReactNode }) {
-  const { state, moveCard } = useBoardState();
+export function ModalProvider({ children }: { children: ReactNode }) {
+  const { state } = useBoard();
   const [selectedCardRef, setSelectedCardRef] = useState<string | null>(() =>
     typeof window !== 'undefined' ? parseCardRefFromLocation(window.location) : null,
   );
   const [showSettings, setShowSettings] = useState(false);
   const [showNewCard, setShowNewCard] = useState(false);
-  const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
   useEffect(() => {
     const onPopState = () => {
@@ -76,19 +71,8 @@ export function BoardUiProvider({ children }: { children: ReactNode }) {
   const closeSettings = useCallback(() => setShowSettings(false), []);
   const openNewCard = useCallback(() => setShowNewCard(true), []);
   const closeNewCard = useCallback(() => setShowNewCard(false), []);
-  const startDragCard = useCallback((cardId: string) => setDraggedCardId(cardId), []);
-  const clearDragCard = useCallback(() => setDraggedCardId(null), []);
 
-  const dropCardOnColumn = useCallback(
-    (columnId: ColumnId) => {
-      if (!draggedCardId) return;
-      void moveCard(draggedCardId, columnId);
-      setDraggedCardId(null);
-    },
-    [draggedCardId, moveCard],
-  );
-
-  const value = useMemo<BoardUiContextValue>(
+  const value = useMemo<ModalContextValue>(
     () => ({
       selectedCardRef,
       selectedCard,
@@ -100,10 +84,6 @@ export function BoardUiProvider({ children }: { children: ReactNode }) {
       showNewCard,
       openNewCard,
       closeNewCard,
-      draggedCardId,
-      startDragCard,
-      dropCardOnColumn,
-      clearDragCard,
     }),
     [
       selectedCardRef,
@@ -116,22 +96,16 @@ export function BoardUiProvider({ children }: { children: ReactNode }) {
       showNewCard,
       openNewCard,
       closeNewCard,
-      draggedCardId,
-      startDragCard,
-      dropCardOnColumn,
-      clearDragCard,
     ],
   );
 
-  return (
-    <BoardUiContext.Provider value={value}>{children}</BoardUiContext.Provider>
-  );
+  return <ModalContext.Provider value={value}>{children}</ModalContext.Provider>;
 }
 
-export function useBoardUi(): BoardUiContextValue {
-  const ctx = useContext(BoardUiContext);
+export function useModals(): ModalContextValue {
+  const ctx = useContext(ModalContext);
   if (!ctx) {
-    throw new Error('useBoardUi must be used within a BoardUiProvider');
+    throw new Error('useModals must be used within a ModalProvider');
   }
   return ctx;
 }

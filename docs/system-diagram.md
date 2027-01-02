@@ -9,8 +9,8 @@ This document visualizes the `ideas-board` architecture, the modular file layout
 ```mermaid
 flowchart TD
     subgraph UI["Frontend (React + Vite + Braid Design System — src/app/)"]
-        App["src/app/App.tsx (wrapped in BraidProvider / seekJobs theme)\nThin 8-Column Board Shell (BoardShell inside AppProviders)"]
-        Contexts["src/app/context/\nAppProviders.tsx (BoardStateProvider -> LocalModelsProvider -> BoardUiProvider)\nBoardStateContext, LocalModelsContext, BoardUiContext"]
+        App["src/app/App.tsx (wrapped in BraidProvider / seekJobs theme)\nThin 8-Column Board Shell (BoardProvider -> LocalModelsProvider -> ModalProvider -> CardDragProvider)"]
+        Contexts["src/app/context/\nBoardContext, LocalModelsContext, ModalContext, CardDragContext"]
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
         Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards, requirePlanApproval & Local Model Scan), CardModal (incl. Cancel Card),\nCardPlanSection, CardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
@@ -26,7 +26,7 @@ flowchart TD
         App --> Contexts
         Contexts --> Hook
         App --> Components
-        Components -. "useBoardState() / useLocalModelsContext() / useBoardUi()" .-> Contexts
+        Components -. "useBoard() / useLocalModelsContext() / useModals() / useCardDrag()" .-> Contexts
         Hook --> ApiClient
         Hook --> RefreshHelper
         Hook --> PickupHelper
@@ -404,7 +404,7 @@ flowchart TB
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
 | `src/app/comment-action.test.ts` | `src/app/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
 | `src/app/comment-format.test.ts` | `src/app/comment-format.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`) |
-| `src/app/context/context-guards.test.ts` | `src/app/context/{AppProviders,BoardStateContext,LocalModelsContext,BoardUiContext}.tsx` — verifies missing-provider guard errors for `useBoardState`, `useLocalModelsContext`, and `useBoardUi`, plus composed `AppProviders` wiring |
+| `src/app/context/context-guards.test.ts` | `src/app/context/{BoardContext,LocalModelsContext,ModalContext,CardDragContext}.tsx` — verifies missing-provider guard errors for `useBoard`, `useLocalModelsContext`, `useModals`, and `useCardDrag`, plus direct provider nesting |
 | `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels (incl. `continue`), active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |

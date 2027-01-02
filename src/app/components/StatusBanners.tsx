@@ -1,6 +1,6 @@
 import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw } from 'lucide-react';
-import { useBoardState } from '../context/BoardStateContext';
+import { useBoard } from '../context/BoardContext';
 
 export function StatusBanners() {
   const {
@@ -15,7 +15,7 @@ export function StatusBanners() {
     setCardActionError,
     recentSyncNotice,
     setRecentSyncNotice,
-  } = useBoardState();
+  } = useBoard();
 
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 

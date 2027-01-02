@@ -8,8 +8,8 @@ import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type SyncStatus } 
 import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
 import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
 import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
-import { useBoardState } from '../context/BoardStateContext';
-import { useBoardUi } from '../context/BoardUiContext';
+import { useBoard } from '../context/BoardContext';
+import { useModals } from '../context/ModalContext';
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';
 import { CardKeyBadge } from './CardKeyBadge';
@@ -19,8 +19,8 @@ import { CardPrSection } from './CardPrSection';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 export function CardModal({ card }: { card: Card }) {
-  const { applyCardUpdate: onCardUpdated, applySyncStatus: onSyncStatusUpdated } = useBoardState();
-  const { closeCard: onClose } = useBoardUi();
+  const { applyCardUpdate: onCardUpdated, applySyncStatus: onSyncStatusUpdated } = useBoard();
+  const { closeCard: onClose } = useModals();
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [checkingPrStatus, setCheckingPrStatus] = useState(false);

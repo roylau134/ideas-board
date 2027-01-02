@@ -2,21 +2,24 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AppProviders } from './AppProviders.js';
-import { useBoardState } from './BoardStateContext.js';
-import { useBoardUi } from './BoardUiContext.js';
-import { useLocalModelsContext } from './LocalModelsContext.js';
+import { BoardProvider, useBoard } from './BoardContext.js';
+import { CardDragProvider, useCardDrag } from './CardDragContext.js';
+import {
+  LocalModelsProvider,
+  useLocalModelsContext,
+} from './LocalModelsContext.js';
+import { ModalProvider, useModals } from './ModalContext.js';
 
 describe('React context hook guards', () => {
-  it('throws when useBoardState is called outside BoardStateProvider', () => {
+  it('throws when useBoard is called outside BoardProvider', () => {
     function Consumer() {
-      useBoardState();
+      useBoard();
       return null;
     }
 
     assert.throws(
       () => renderToStaticMarkup(createElement(Consumer)),
-      /useBoardState must be used within a BoardStateProvider/,
+      /useBoard must be used within a BoardProvider/,
     );
   });
 
@@ -32,33 +35,58 @@ describe('React context hook guards', () => {
     );
   });
 
-  it('throws when useBoardUi is called outside BoardUiProvider', () => {
+  it('throws when useModals is called outside ModalProvider', () => {
     function Consumer() {
-      useBoardUi();
+      useModals();
       return null;
     }
 
     assert.throws(
       () => renderToStaticMarkup(createElement(Consumer)),
-      /useBoardUi must be used within a BoardUiProvider/,
+      /useModals must be used within a ModalProvider/,
     );
   });
 
-  it('provides all three contexts when wrapped in AppProviders', () => {
+  it('throws when useCardDrag is called outside CardDragProvider', () => {
     function Consumer() {
-      const boardState = useBoardState();
+      useCardDrag();
+      return null;
+    }
+
+    assert.throws(
+      () => renderToStaticMarkup(createElement(Consumer)),
+      /useCardDrag must be used within a CardDragProvider/,
+    );
+  });
+
+  it('provides all four contexts when nested directly', () => {
+    function Consumer() {
+      const board = useBoard();
       const localModels = useLocalModelsContext();
-      const boardUi = useBoardUi();
+      const modals = useModals();
+      const drag = useCardDrag();
       return createElement(
         'div',
         null,
-        `${boardState.state.cards.length}:${localModels.scanningModels}:${boardUi.showSettings}`,
+        `${board.state.cards.length}:${localModels.scanningModels}:${modals.showSettings}:${drag.draggedCardId}`,
       );
     }
 
     const html = renderToStaticMarkup(
-      createElement(AppProviders, null, createElement(Consumer)),
+      createElement(
+        BoardProvider,
+        null,
+        createElement(
+          LocalModelsProvider,
+          null,
+          createElement(
+            ModalProvider,
+            null,
+            createElement(CardDragProvider, null, createElement(Consumer)),
+          ),
+        ),
+      ),
     );
-    assert.equal(html, '<div>0:false:false</div>');
+    assert.equal(html, '<div>0:false:false:null</div>');
   });
 });

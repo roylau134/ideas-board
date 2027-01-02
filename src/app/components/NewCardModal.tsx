@@ -11,10 +11,10 @@ import {
 } from 'braid-design-system';
 import { X } from 'lucide-react';
 import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
-import { useBoardUi } from '../context/BoardUiContext';
+import { useModals } from '../context/ModalContext';
 
 export function NewCardModal() {
-  const { closeNewCard: onClose } = useBoardUi();
+  const { closeNewCard: onClose } = useModals();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);

@@ -23,8 +23,9 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict';
-import { useBoardState } from '../context/BoardStateContext';
-import { useBoardUi } from '../context/BoardUiContext';
+import { useBoard } from '../context/BoardContext';
+import { useCardDrag } from '../context/CardDragContext';
+import { useModals } from '../context/ModalContext';
 import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
@@ -33,8 +34,9 @@ interface BoardCardProps {
 
 export function BoardCard({ card }: BoardCardProps) {
   const { nowMs, resolvingCardIds, resolveConflictFromCard, stopAgent } =
-    useBoardState();
-  const { startDragCard, selectCard } = useBoardUi();
+    useBoard();
+  const { startDragCard } = useCardDrag();
+  const { selectCard } = useModals();
   const resolvingFromCard = Boolean(resolvingCardIds[card.id]);
   const prNumber = extractPrNumber(card.prUrl);
   const missingPrLink = isCardMissingPrLink(card);

@@ -1,7 +1,7 @@
 import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
-import { useBoardState } from '../context/BoardStateContext';
-import { useBoardUi } from '../context/BoardUiContext';
+import { useBoard } from '../context/BoardContext';
+import { useModals } from '../context/ModalContext';
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 
@@ -18,8 +18,8 @@ export function BoardHeader() {
     syncing,
     syncStatus,
     syncNow,
-  } = useBoardState();
-  const { openSettings, openNewCard } = useBoardUi();
+  } = useBoard();
+  const { openSettings, openNewCard } = useModals();
 
   const repoPath = state.config.repoPath;
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);

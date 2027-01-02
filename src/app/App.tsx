@@ -5,11 +5,13 @@ import { CardModal } from './components/CardModal';
 import { NewCardModal } from './components/NewCardModal';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBanners } from './components/StatusBanners';
-import { AppProviders } from './context/AppProviders';
-import { useBoardUi } from './context/BoardUiContext';
+import { BoardProvider } from './context/BoardContext';
+import { CardDragProvider } from './context/CardDragContext';
+import { LocalModelsProvider } from './context/LocalModelsContext';
+import { ModalProvider, useModals } from './context/ModalContext';
 
 function BoardShell() {
-  const { showNewCard, showSettings, selectedCard } = useBoardUi();
+  const { showNewCard, showSettings, selectedCard } = useModals();
 
   return (
     <div className="app">
@@ -31,8 +33,14 @@ function BoardShell() {
 
 export default function App() {
   return (
-    <AppProviders>
-      <BoardShell />
-    </AppProviders>
+    <BoardProvider>
+      <LocalModelsProvider>
+        <ModalProvider>
+          <CardDragProvider>
+            <BoardShell />
+          </CardDragProvider>
+        </ModalProvider>
+      </LocalModelsProvider>
+    </BoardProvider>
   );
 }
