@@ -181,6 +181,9 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     // Override Backend API's color in Repo Settings to "rose" and verify persistence across reload.
     await page.getByRole('button', { name: 'Repo Settings' }).click();
+    await page
+      .getByRole('button', { name: 'Expand repository Backend API' })
+      .click();
     const backendColorGroup = page.getByRole('group', {
       name: 'Color for Backend API',
     });
@@ -201,6 +204,9 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     // Reset Backend API back to Auto and verify deterministic color is restored.
     await page.getByRole('button', { name: 'Repo Settings' }).click();
+    await page
+      .getByRole('button', { name: 'Expand repository Backend API' })
+      .click();
     const reloadedGroup = page.getByRole('group', {
       name: 'Color for Backend API',
     });
