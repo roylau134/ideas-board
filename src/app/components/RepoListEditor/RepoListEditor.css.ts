@@ -136,3 +136,22 @@ export const repoColorCustomInput = style({
   background: 'transparent',
   cursor: 'pointer',
 });
+
+export const repoEditorToggle = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  padding: '2px 4px',
+  margin: '-2px -4px',
+  border: 'none',
+  borderRadius: '6px',
+  background: 'transparent',
+  color: text.primary,
+  cursor: 'pointer',
+  textAlign: 'left',
+  selectors: {
+    '&:hover': {
+      background: surfaces.hover,
+    },
+  },
+});

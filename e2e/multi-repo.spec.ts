@@ -124,10 +124,14 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
 
     // Open Repo Settings and add a second repository.
     await page.getByRole('button', { name: 'Repo Settings' }).click();
-    await expect(page.getByText('Repositories (1)')).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: 'Repositories (1)' }),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: 'Add Repository' }).click();
-    await expect(page.getByText('Repositories (2)')).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: 'Repositories (2)' }),
+    ).toBeVisible();
 
     await page.locator('#settings-repo-name-1').fill('Backend API');
     await page.locator('#settings-repo-path-1').fill(server.repoBetaDir);

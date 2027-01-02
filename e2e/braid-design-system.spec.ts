@@ -219,13 +219,17 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await newCardModal.getByRole('button', { name: 'Cancel' }).click();
     await expect(newCardModal).toHaveCount(0);
 
-    // Open Repo Settings modal and verify Braid TextFields & Checkboxes
+    // Open Repo Settings modal and verify Braid Tabs, TextFields & Checkboxes
     await page.getByRole('button', { name: 'Repo Settings' }).click();
     const settingsModal = page.locator('[data-testid="modal"]');
     await expect(settingsModal).toBeVisible();
     await expect(
+      settingsModal.getByRole('tab', { name: /Repositories/i }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
       settingsModal.getByLabel('Local Cloned Repo Path'),
     ).toBeVisible();
+    await settingsModal.getByRole('tab', { name: 'Workflow & Board' }).click();
     await expect(
       settingsModal.getByLabel('Max Concurrent Running Cards'),
     ).toBeVisible();

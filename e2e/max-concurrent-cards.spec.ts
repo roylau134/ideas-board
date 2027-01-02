@@ -173,6 +173,7 @@ const timer = setInterval(() => {
     // Open Settings modal, verify default value is 2, lower it to 1 and save
     await page.getByRole('button', { name: 'Settings' }).click();
     const settingsModal = page.locator('[data-testid="modal"]');
+    await settingsModal.getByRole('tab', { name: 'Workflow & Board' }).click();
     const maxInput = settingsModal.getByLabel('Max Concurrent Running Cards');
     await expect(maxInput).toHaveValue('2');
     await maxInput.fill('1');
@@ -226,6 +227,7 @@ const timer = setInterval(() => {
 
     // Raise Max Concurrent Running Cards from 1 to 2 -> card 2 drains and starts immediately
     await page.getByRole('button', { name: 'Settings' }).click();
+    await settingsModal.getByRole('tab', { name: 'Workflow & Board' }).click();
     await settingsModal.getByLabel('Max Concurrent Running Cards').fill('2');
     await settingsModal.getByRole('button', { name: 'Save Settings' }).click();
 
