@@ -13,10 +13,10 @@ export interface RecentUserComment {
  * while the card is not cancelled, the agent is not currently running, and no
  * subsequent agent comment has arrived yet.
  */
-export function getPendingCommentContinueAction(
+export const getPendingCommentContinueAction = (
   card: Pick<Card, 'id' | 'column' | 'agentStatus' | 'comments'>,
   recentUserComment: RecentUserComment | null,
-): Comment | null {
+): Comment | null => {
   if (!recentUserComment) return null;
   if (recentUserComment.cardId !== card.id) return null;
   if (recentUserComment.comment.author !== 'user') return null;
@@ -47,4 +47,4 @@ export function getPendingCommentContinueAction(
   }
 
   return recentUserComment.comment;
-}
+};

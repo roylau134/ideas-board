@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 import { braidPlugin } from './no-native-html-elements.js';
 
-function lintJsx(code: string) {
+const lintJsx = (code: string) => {
   const linter = new Linter();
   return linter.verify(
     code,
@@ -29,7 +29,7 @@ function lintJsx(code: string) {
     ],
     'Component.tsx',
   );
-}
+};
 
 describe('braid/no-native-html-elements', () => {
   it('allows Braid components, custom React components, member expressions, fragments, and polymorphic Box', () => {

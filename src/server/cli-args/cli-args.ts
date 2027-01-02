@@ -23,15 +23,15 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 
 const helpCache = new Map<string, CliArgsResponse>();
 
-export function clearCliArgsCache(): void {
+export const clearCliArgsCache = (): void => {
   helpCache.clear();
-}
+};
 
-export function defaultHelpCommandRunner(
+export const defaultHelpCommandRunner = (
   binary: string,
   args: string[],
   timeoutMs: number,
-): Promise<HelpCommandResult> {
+): Promise<HelpCommandResult> => {
   return new Promise((resolve) => {
     execFile(
       binary,
@@ -63,18 +63,18 @@ export function defaultHelpCommandRunner(
       },
     );
   });
-}
+};
 
-function extractRawBinaryToken(agentCommand: string): string {
+const extractRawBinaryToken = (agentCommand: string): string => {
   return agentCommand.trim().split(/\s+/).filter(Boolean)[0] ?? '';
-}
+};
 
-export async function fetchCliArgs(options: {
+export const fetchCliArgs = async (options: {
   agentCommand: string;
   refresh?: boolean;
   runner?: CliArgsCommandRunner;
   timeoutMs?: number;
-}): Promise<CliArgsResponse> {
+}): Promise<CliArgsResponse> => {
   const rawBinary = extractRawBinaryToken(options.agentCommand);
   const binary = extractCliBinaryName(options.agentCommand);
 
@@ -108,4 +108,4 @@ export async function fetchCliArgs(options: {
   }
 
   return response;
-}
+};

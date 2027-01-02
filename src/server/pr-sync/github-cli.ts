@@ -14,9 +14,9 @@ const execFileAsync = promisify(execFile);
 const PR_JSON_FIELDS =
   'number,state,isDraft,url,headRefName,mergeable,mergeStateStatus,reviewDecision,mergedAt';
 
-export async function detectLocalGithubRepo(
+export const detectLocalGithubRepo = async (
   repoPath: string,
-): Promise<string | null> {
+): Promise<string | null> => {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) return null;
   try {
@@ -31,9 +31,9 @@ export async function detectLocalGithubRepo(
   } catch {
     return null;
   }
-}
+};
 
-export function detectLocalGithubRepoSync(repoPath: string): string | null {
+export const detectLocalGithubRepoSync = (repoPath: string): string | null => {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) return null;
   try {
@@ -50,11 +50,11 @@ export function detectLocalGithubRepoSync(repoPath: string): string | null {
   } catch {
     return null;
   }
-}
+};
 
-export async function fetchLocalMergedPrNumbers(
+export const fetchLocalMergedPrNumbers = async (
   repoPath: string,
-): Promise<Set<number>> {
+): Promise<Set<number>> => {
   const trimmed = repoPath.trim();
   if (!trimmed || !fs.existsSync(trimmed)) return new Set();
 
@@ -65,24 +65,30 @@ export async function fetchLocalMergedPrNumbers(
     'master',
     'HEAD',
   ];
-  for (const ref of candidateRefs) {
-    try {
-      const { stdout } = await execFileAsync(
-        'git',
-        ['-C', trimmed, 'log', ref, '-n', '300', '--format=%s%n%b'],
-        { timeout: 4000 },
-      );
-      return extractMergedPrNumbersFromGitLog(stdout);
-    } catch {
-      // Try next candidate ref.
-    }
-  }
-  return new Set();
-}
+  const found = await candidateRefs.reduce<Promise<Set<number> | null>>(
+    async (prevPromise, ref) => {
+      const prev = await prevPromise;
+      if (prev) return prev;
+      try {
+        const { stdout } = await execFileAsync(
+          'git',
+          ['-C', trimmed, 'log', ref, '-n', '300', '--format=%s%n%b'],
+          { timeout: 4000 },
+        );
+        return extractMergedPrNumbersFromGitLog(stdout);
+      } catch {
+        // Try next candidate ref.
+        return null;
+      }
+    },
+    Promise.resolve(null),
+  );
+  return found ?? new Set();
+};
 
-export async function fetchMergedPrNumbers(
+export const fetchMergedPrNumbers = async (
   ownerRepo: string,
-): Promise<Set<number>> {
+): Promise<Set<number>> => {
   const { stdout } = await execFileAsync(
     'gh',
     [
@@ -102,19 +108,19 @@ export async function fetchMergedPrNumbers(
   const items = JSON.parse(stdout) as Array<{ number?: unknown }>;
   const numbers = new Set<number>();
   if (Array.isArray(items)) {
-    for (const item of items) {
+    items.forEach((item) => {
       if (typeof item?.number === 'number' && Number.isInteger(item.number)) {
         numbers.add(item.number);
       }
-    }
+    });
   }
   return numbers;
-}
+};
 
-export async function fetchRepoPrStates(
+export const fetchRepoPrStates = async (
   ownerRepo: string,
   trackedNumbers: number[] = [],
-): Promise<Map<number, RemotePrInfo>> {
+): Promise<Map<number, RemotePrInfo>> => {
   const { stdout } = await execFileAsync(
     'gh',
     [
@@ -134,12 +140,12 @@ export async function fetchRepoPrStates(
   const items = JSON.parse(stdout) as unknown;
   const map = new Map<number, RemotePrInfo>();
   if (Array.isArray(items)) {
-    for (const item of items) {
+    items.forEach((item) => {
       const parsed = parseRemotePrItem(item);
       if (parsed) {
         map.set(parsed.number, parsed);
       }
-    }
+    });
   }
 
   // Fetch tracked PRs directly via `gh pr view` when absent from the latest 100 list
@@ -152,7 +158,8 @@ export async function fetchRepoPrStates(
       (!existing.mergeable || existing.mergeable === 'unknown')
     );
   });
-  for (const num of numbersToInspect) {
+  await numbersToInspect.reduce<Promise<void>>(async (prev, num) => {
+    await prev;
     try {
       const { stdout: viewStdout } = await execFileAsync(
         'gh',
@@ -174,7 +181,7 @@ export async function fetchRepoPrStates(
     } catch {
       // Ignore individual lookup errors for non-existent/inaccessible PR numbers.
     }
-  }
+  }, Promise.resolve());
 
   return map;
-}
+};

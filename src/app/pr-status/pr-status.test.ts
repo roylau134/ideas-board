@@ -13,7 +13,7 @@ import {
   isPrConflicting,
 } from './pr-status.js';
 
-function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
+const makeSyncStatus = (overrides?: Partial<SyncStatus>): SyncStatus => {
   return {
     enabled: true,
     intervalMs: 5000,
@@ -30,7 +30,7 @@ function makeSyncStatus(overrides?: Partial<SyncStatus>): SyncStatus {
     errors: [],
     ...overrides,
   };
-}
+};
 
 describe('PR status and sync feedback helpers', () => {
   it('extracts GitHub PR numbers and detects PR Review cards missing a PR link', () => {

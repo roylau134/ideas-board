@@ -15,10 +15,10 @@ interface UseLocalModelsOptions {
   ) => void;
 }
 
-export function useLocalModels({
+export const useLocalModels = ({
   onConfigUpdated,
   onLocalModelsUpdated,
-}: UseLocalModelsOptions) {
+}: UseLocalModelsOptions) => {
   const [scanningModels, setScanningModels] = useState(false);
   const [updatingModel, setUpdatingModel] = useState(false);
   const [modelActionError, setModelActionError] = useState<string | null>(null);
@@ -78,4 +78,4 @@ export function useLocalModels({
     scanModels,
     selectModel,
   };
-}
+};

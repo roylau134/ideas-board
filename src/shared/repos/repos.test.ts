@@ -11,7 +11,7 @@ import {
   resolveCardRepo,
 } from './repos.js';
 
-function baseConfig(overrides: Partial<RepoConfig> = {}): RepoConfig {
+const baseConfig = (overrides: Partial<RepoConfig> = {}): RepoConfig => {
   return {
     repoPath: '',
     repoPrompt: '',
@@ -22,7 +22,7 @@ function baseConfig(overrides: Partial<RepoConfig> = {}): RepoConfig {
     requirePlanApproval: true,
     ...overrides,
   };
-}
+};
 
 describe('shared/repos', () => {
   it('derives friendly repository names from paths', () => {

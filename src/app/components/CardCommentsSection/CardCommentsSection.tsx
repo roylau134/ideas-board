@@ -28,13 +28,13 @@ interface CardCommentsSectionProps {
   onActionError: (error: string | null) => void;
 }
 
-export function CardCommentsSection({
+export const CardCommentsSection = ({
   card,
   now,
   commentsRef,
   onCardUpdated,
   onActionError,
-}: CardCommentsSectionProps) {
+}: CardCommentsSectionProps) => {
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
   const [recentUserComment, setRecentUserComment] =
@@ -45,9 +45,9 @@ export function CardCommentsSection({
   );
   const [filter, setFilter] = useState<CommentFilter>('all');
 
-  function toggleRawLog(commentId: string) {
+  const toggleRawLog = (commentId: string) => {
     setRawCommentIds((prev) => ({ ...prev, [commentId]: !prev[commentId] }));
-  }
+  };
 
   const pendingContinueComment = getPendingCommentContinueAction(
     card,
@@ -56,7 +56,7 @@ export function CardCommentsSection({
   const counts = getCommentCounts(card.comments);
   const visibleComments = filterComments(card.comments, filter);
 
-  async function submitComment() {
+  const submitComment = async () => {
     const trimmed = commentText.trim();
     if (!trimmed || submittingComment) return;
     onActionError(null);
@@ -87,21 +87,21 @@ export function CardCommentsSection({
     } finally {
       setSubmittingComment(false);
     }
-  }
+  };
 
-  function addComment(e: React.FormEvent) {
+  const addComment = (e: React.FormEvent) => {
     e.preventDefault();
     void submitComment();
-  }
+  };
 
-  function handleComposerKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+  const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
       void submitComment();
     }
-  }
+  };
 
-  async function continueWithComment() {
+  const continueWithComment = async () => {
     if (!pendingContinueComment || continuing) return;
     onActionError(null);
     setContinuing(true);
@@ -131,7 +131,7 @@ export function CardCommentsSection({
     } finally {
       setContinuing(false);
     }
-  }
+  };
 
   return (
     <>
@@ -276,4 +276,4 @@ export function CardCommentsSection({
       </Box>
     </>
   );
-}
+};

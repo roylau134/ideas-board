@@ -98,46 +98,46 @@ const PRESET_BY_ID = new Map<string, RepoColorPreset>(
 
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/;
 
-export function normalizeRepoColor(raw: unknown): string | undefined {
+export const normalizeRepoColor = (raw: unknown): string | undefined => {
   if (typeof raw !== 'string') return undefined;
   const normalized = raw.trim().toLowerCase();
   if (!normalized) return undefined;
   if (PRESET_BY_ID.has(normalized)) return normalized;
   if (HEX_COLOR_RE.test(normalized)) return normalized;
   return undefined;
-}
+};
 
-export function isPresetRepoColor(
+export const isPresetRepoColor = (
   value: string | undefined,
-): value is RepoColorPresetId {
+): value is RepoColorPresetId => {
   return typeof value === 'string' && PRESET_BY_ID.has(value);
-}
+};
 
-export function hashRepoId(repoId: string): number {
+export const hashRepoId = (repoId: string): number => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < repoId.length; i += 1) {
     hash ^= repoId.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
   return hash >>> 0;
-}
+};
 
-function parseHexRgb(hex: string): [number, number, number] {
+const parseHexRgb = (hex: string): [number, number, number] => {
   const r = Number.parseInt(hex.slice(1, 3), 16);
   const g = Number.parseInt(hex.slice(3, 5), 16);
   const b = Number.parseInt(hex.slice(5, 7), 16);
   return [r, g, b];
-}
+};
 
-function toHexRgb(r: number, g: number, b: number): string {
+const toHexRgb = (r: number, g: number, b: number): string => {
   const clamp = (n: number) =>
     Math.max(0, Math.min(255, Math.round(n)))
       .toString(16)
       .padStart(2, '0');
   return `#${clamp(r)}${clamp(g)}${clamp(b)}`;
-}
+};
 
-function mixWithWhite(hex: string, colorWeight: number): string {
+const mixWithWhite = (hex: string, colorWeight: number): string => {
   const [r, g, b] = parseHexRgb(hex);
   const whiteWeight = 1 - colorWeight;
   return toHexRgb(
@@ -145,17 +145,17 @@ function mixWithWhite(hex: string, colorWeight: number): string {
     g * colorWeight + 255 * whiteWeight,
     b * colorWeight + 255 * whiteWeight,
   );
-}
+};
 
-function relativeLuminance(r: number, g: number, b: number): number {
+const relativeLuminance = (r: number, g: number, b: number): number => {
   const toLinear = (channel: number) => {
     const s = channel / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-}
+};
 
-function deriveReadableTextColor(hex: string): string {
+const deriveReadableTextColor = (hex: string): string => {
   let [r, g, b] = parseHexRgb(hex);
   // Darken iteratively until relative luminance is <= 0.16 so text has strong
   // contrast against the soft light tinted badge background.
@@ -165,12 +165,12 @@ function deriveReadableTextColor(hex: string): string {
     b *= 0.8;
   }
   return toHexRgb(r, g, b);
-}
+};
 
-export function getRepoColorTheme(
+export const getRepoColorTheme = (
   color: string | undefined,
   fallbackRepoId = 'default',
-): RepoColorTheme {
+): RepoColorTheme => {
   const normalized = normalizeRepoColor(color);
   if (normalized) {
     const preset = PRESET_BY_ID.get(normalized);
@@ -187,11 +187,11 @@ export function getRepoColorTheme(
   }
   const index = hashRepoId(fallbackRepoId) % REPO_COLOR_PALETTE.length;
   return REPO_COLOR_PALETTE[index];
-}
+};
 
-export function resolveRepoColorMap(
+export const resolveRepoColorMap = (
   repos: ReadonlyArray<Pick<RepoEntry, 'id' | 'color'>>,
-): Map<string, RepoColorTheme> {
+): Map<string, RepoColorTheme> => {
   const result = new Map<string, RepoColorTheme>();
   const usedPresetIds = new Set<string>();
 
@@ -224,4 +224,4 @@ export function resolveRepoColorMap(
   }
 
   return result;
-}
+};

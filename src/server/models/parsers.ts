@@ -9,45 +9,47 @@ const NOISE_LINE_REGEX =
 const SEPARATOR_LINE_REGEX = /^[-=_─━\s]+$/;
 const MODEL_ID_REGEX = /^[a-z0-9][a-z0-9._:/@-]*$/i;
 
-export function stripAnsiAndControl(raw: string): string {
+export const stripAnsiAndControl = (raw: string): string => {
   return raw.replace(ANSI_REGEX, '');
-}
+};
 
-function normalizeOutputLines(stdout: string): string[] {
+const normalizeOutputLines = (stdout: string): string[] => {
   const cleaned = stripAnsiAndControl(stdout).replace(/\r\n/g, '\n');
   const lines: string[] = [];
-  for (const rawLine of cleaned.split('\n')) {
+  cleaned.split('\n').forEach((rawLine) => {
     const segments = rawLine.split('\r');
     const lastNonEmpty =
       [...segments].reverse().find((seg) => seg.trim().length > 0) ?? '';
     const trimmed = lastNonEmpty.trim();
-    if (!trimmed) continue;
-    if (SEPARATOR_LINE_REGEX.test(trimmed)) continue;
+    if (!trimmed) return;
+    if (SEPARATOR_LINE_REGEX.test(trimmed)) return;
     lines.push(trimmed);
-  }
+  });
   return lines;
-}
+};
 
-function deduplicateModels(models: LlmModelOption[]): LlmModelOption[] {
+const deduplicateModels = (models: LlmModelOption[]): LlmModelOption[] => {
   const seen = new Set<string>();
   const result: LlmModelOption[] = [];
-  for (const model of models) {
+  models.forEach((model) => {
     const id = model.id.trim();
-    if (!id || seen.has(id)) continue;
+    if (!id || seen.has(id)) return;
     seen.add(id);
     result.push({
       id,
       label: model.label.trim() || id,
       ...(model.source ? { source: model.source } : {}),
     });
-  }
+  });
   return result;
-}
+};
 
-export function resolveCommandBinary(agentCommand: string): {
+export const resolveCommandBinary = (
+  agentCommand: string,
+): {
   cmd: string;
   bin: string;
-} {
+} => {
   const parts = agentCommand.trim().split(/\s+/).filter(Boolean);
   const cmd = parts[0] ?? '';
   const bin = cmd
@@ -57,14 +59,14 @@ export function resolveCommandBinary(agentCommand: string): {
         .toLowerCase()
     : '';
   return { cmd, bin };
-}
+};
 
-export function parseAgyModelsOutput(stdout: string): LlmModelOption[] {
+export const parseAgyModelsOutput = (stdout: string): LlmModelOption[] => {
   const parsed: LlmModelOption[] = [];
 
-  for (const line of normalizeOutputLines(stdout)) {
-    if (NOISE_LINE_REGEX.test(line)) continue;
-    if (/^(model|id|name)\s+(label|name|description)/i.test(line)) continue;
+  normalizeOutputLines(stdout).forEach((line) => {
+    if (NOISE_LINE_REGEX.test(line)) return;
+    if (/^(model|id|name)\s+(label|name|description)/i.test(line)) return;
 
     let id = '';
     let label = '';
@@ -88,63 +90,64 @@ export function parseAgyModelsOutput(stdout: string): LlmModelOption[] {
       label = line;
     }
 
-    if (!id || !MODEL_ID_REGEX.test(id)) continue;
+    if (!id || !MODEL_ID_REGEX.test(id)) return;
     parsed.push({ id, label, source: 'agy' });
-  }
+  });
 
   return deduplicateModels(parsed);
-}
+};
 
-export function parseOllamaListOutput(stdout: string): LlmModelOption[] {
+export const parseOllamaListOutput = (stdout: string): LlmModelOption[] => {
   const parsed: LlmModelOption[] = [];
 
-  for (const line of normalizeOutputLines(stdout)) {
-    if (NOISE_LINE_REGEX.test(line)) continue;
-    if (/^NAME\s+ID\b/i.test(line)) continue;
+  normalizeOutputLines(stdout).forEach((line) => {
+    if (NOISE_LINE_REGEX.test(line)) return;
+    if (/^NAME\s+ID\b/i.test(line)) return;
 
     const firstToken = line.split(/\s+/)[0] ?? '';
-    if (!firstToken || !MODEL_ID_REGEX.test(firstToken)) continue;
+    if (!firstToken || !MODEL_ID_REGEX.test(firstToken)) return;
     parsed.push({ id: firstToken, label: firstToken, source: 'ollama' });
-  }
+  });
 
   return deduplicateModels(parsed);
-}
+};
 
-export function parseLlmModelsOutput(stdout: string): LlmModelOption[] {
+export const parseLlmModelsOutput = (stdout: string): LlmModelOption[] => {
   const parsed: LlmModelOption[] = [];
 
-  for (const rawLine of stripAnsiAndControl(stdout)
+  stripAnsiAndControl(stdout)
     .replace(/\r\n/g, '\n')
-    .split('\n')) {
-    if (!rawLine.trim() || /^\s/.test(rawLine)) continue;
-    const line = rawLine.trim();
-    if (NOISE_LINE_REGEX.test(line) || /^default:/i.test(line)) continue;
+    .split('\n')
+    .forEach((rawLine) => {
+      if (!rawLine.trim() || /^\s/.test(rawLine)) return;
+      const line = rawLine.trim();
+      if (NOISE_LINE_REGEX.test(line) || /^default:/i.test(line)) return;
 
-    const colonIdx = line.indexOf(':');
-    if (colonIdx <= 0) continue;
+      const colonIdx = line.indexOf(':');
+      if (colonIdx <= 0) return;
 
-    const provider = line.slice(0, colonIdx).trim();
-    const rest = line.slice(colonIdx + 1).trim();
-    const withoutAliases = rest.replace(/\s*\(aliases:.*\)\s*$/i, '').trim();
-    const id = withoutAliases.split(/\s+/)[0] ?? '';
-    if (!id || !MODEL_ID_REGEX.test(id)) continue;
+      const provider = line.slice(0, colonIdx).trim();
+      const rest = line.slice(colonIdx + 1).trim();
+      const withoutAliases = rest.replace(/\s*\(aliases:.*\)\s*$/i, '').trim();
+      const id = withoutAliases.split(/\s+/)[0] ?? '';
+      if (!id || !MODEL_ID_REGEX.test(id)) return;
 
-    const label = provider ? `${id} (${provider})` : id;
-    parsed.push({ id, label, source: 'llm' });
-  }
+      const label = provider ? `${id} (${provider})` : id;
+      parsed.push({ id, label, source: 'llm' });
+    });
 
   return deduplicateModels(parsed);
-}
+};
 
-export function parseGenericModelsOutput(
+export const parseGenericModelsOutput = (
   stdout: string,
   source: string,
-): LlmModelOption[] {
+): LlmModelOption[] => {
   const parsed: LlmModelOption[] = [];
 
-  for (const line of normalizeOutputLines(stdout)) {
-    if (NOISE_LINE_REGEX.test(line)) continue;
-    if (/^(model|id|name)\b/i.test(line) && /\s/.test(line)) continue;
+  normalizeOutputLines(stdout).forEach((line) => {
+    if (NOISE_LINE_REGEX.test(line)) return;
+    if (/^(model|id|name)\b/i.test(line) && /\s/.test(line)) return;
 
     let id = '';
     let label = '';
@@ -167,9 +170,9 @@ export function parseGenericModelsOutput(
       label = line;
     }
 
-    if (!id || !MODEL_ID_REGEX.test(id)) continue;
+    if (!id || !MODEL_ID_REGEX.test(id)) return;
     parsed.push({ id, label, source });
-  }
+  });
 
   return deduplicateModels(parsed);
-}
+};

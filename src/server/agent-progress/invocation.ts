@@ -6,24 +6,24 @@ export interface AgentInvocation {
   streamFormat: 'stream-json' | 'text';
 }
 
-function findOutputFormat(args: string[]): string | undefined {
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
+const findOutputFormat = (args: string[]): string | undefined => {
+  return args.reduce<string | undefined>((found, arg, i) => {
+    if (found !== undefined) return found;
     if (arg === '--output-format' && i + 1 < args.length) {
       return args[i + 1];
     }
     if (arg.startsWith('--output-format=')) {
       return arg.slice('--output-format='.length);
     }
-  }
-  return undefined;
-}
+    return undefined;
+  }, undefined);
+};
 
-function hasFlag(args: string[], names: string[]): boolean {
+const hasFlag = (args: string[], names: string[]): boolean => {
   return args.some((arg) =>
     names.some((name) => arg === name || arg.startsWith(`${name}=`)),
   );
-}
+};
 
 const DOUBLE_DASH_MODEL_BINS = new Set([
   'agy',
@@ -34,30 +34,30 @@ const DOUBLE_DASH_MODEL_BINS = new Set([
   'aider',
 ]);
 
-function stripFlagWithValue(args: string[], names: string[]): string[] {
-  const result: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    const exactMatch = names.includes(arg);
-    if (exactMatch) {
-      if (i + 1 < args.length) {
-        i += 1;
+const stripFlagWithValue = (args: string[], names: string[]): string[] => {
+  return args.reduce<{ result: string[]; skipNext: boolean }>(
+    (acc, arg) => {
+      if (acc.skipNext) {
+        return { result: acc.result, skipNext: false };
       }
-      continue;
-    }
-    if (names.some((name) => arg.startsWith(`${name}=`))) {
-      continue;
-    }
-    result.push(arg);
-  }
-  return result;
-}
+      if (names.includes(arg)) {
+        return { result: acc.result, skipNext: true };
+      }
+      if (names.some((name) => arg.startsWith(`${name}=`))) {
+        return acc;
+      }
+      acc.result.push(arg);
+      return acc;
+    },
+    { result: [], skipNext: false },
+  ).result;
+};
 
-function applyModelArgs(
+const applyModelArgs = (
   bin: string,
   baseArgs: string[],
   agentModel?: string,
-): string[] {
+): string[] => {
   const model = agentModel?.trim();
   if (!model) return baseArgs;
 
@@ -84,13 +84,13 @@ function applyModelArgs(
   }
 
   return baseArgs;
-}
+};
 
-export function buildAgentInvocation(
+export const buildAgentInvocation = (
   agentCommand: string,
   prompt: string,
   agentModel?: string,
-): AgentInvocation {
+): AgentInvocation => {
   const parts = agentCommand.trim().split(/\s+/).filter(Boolean);
   const [cmd = '', ...rawBaseArgs] = parts;
   const bin = path
@@ -140,4 +140,4 @@ export function buildAgentInvocation(
     args: [...baseArgs, prompt],
     streamFormat: existingFormat === 'stream-json' ? 'stream-json' : 'text',
   };
-}
+};

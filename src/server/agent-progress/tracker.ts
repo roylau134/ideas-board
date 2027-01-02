@@ -128,15 +128,15 @@ export class AgentProgressTracker {
       this.detectedAnyPrUrl = explicit;
     } else {
       const bareUrls = extractAllGithubPrUrls(scanWindow);
-      for (let i = bareUrls.length - 1; i >= 0; i--) {
-        const candidate = bareUrls[i];
-        if (
-          !this.ignoredPrUrls.has(candidate.toLowerCase()) &&
-          this.matchesExpectedRepo(candidate)
-        ) {
-          this.detectedAnyPrUrl = candidate;
-          break;
-        }
+      const matchedBareUrl = [...bareUrls]
+        .reverse()
+        .find(
+          (candidate) =>
+            !this.ignoredPrUrls.has(candidate.toLowerCase()) &&
+            this.matchesExpectedRepo(candidate),
+        );
+      if (matchedBareUrl) {
+        this.detectedAnyPrUrl = matchedBareUrl;
       }
     }
     this.scanTail = scanWindow.slice(-PR_SCAN_OVERLAP_CHARS);
@@ -280,9 +280,9 @@ export class AgentProgressTracker {
       this.stderrBuf = remainder;
     }
 
-    for (const line of lines) {
+    lines.forEach((line) => {
       this.handleLine(line, source, now);
-    }
+    });
 
     return { updated: true };
   }

@@ -1,10 +1,10 @@
-import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
+
+import { startIsolatedE2eServer } from './helpers.js';
 
 interface TestServer {
   baseUrl: string;
@@ -14,50 +14,21 @@ interface TestServer {
   close: () => Promise<void>;
 }
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      if (addr && typeof addr !== 'string') {
-        const { port } = addr;
-        srv.close(() => resolve(port));
-      } else {
-        srv.close(() => reject(new Error('Failed to obtain free port')));
-      }
-    });
-    srv.on('error', reject);
-  });
-}
-
-async function waitForServer(baseUrl: string): Promise<void> {
-  const deadline = Date.now() + 8_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/state`);
-      if (res.ok) return;
-    } catch {
-      // retry until ready
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
-}
-
-async function startTestServer(): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'ideas-board-multi-repo-e2e-'),
+const startTestServer = async (): Promise<TestServer> => {
+  const reposRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-multi-repo-dirs-'),
   );
-  const repoAlphaDir = path.join(tempDir, 'frontend-app');
-  const repoBetaDir = path.join(tempDir, 'backend-api');
+  const repoAlphaDir = path.join(reposRoot, 'frontend-app');
+  const repoBetaDir = path.join(reposRoot, 'backend-api');
   fs.mkdirSync(repoAlphaDir, { recursive: true });
   fs.mkdirSync(repoBetaDir, { recursive: true });
 
-  const dataFile = path.join(tempDir, 'state.json');
-  fs.writeFileSync(
-    dataFile,
-    JSON.stringify(
-      {
+  try {
+    const server = await startIsolatedE2eServer({
+      prefix: 'ideas-board-multi-repo-e2e-',
+      initGitRepo: false,
+      mockGh: false,
+      initialState: {
         config: {
           repoPath: repoAlphaDir,
           repoPrompt: 'Frontend conventions',
@@ -70,47 +41,22 @@ async function startTestServer(): Promise<TestServer> {
         cards: [],
         nextCardNumber: 1,
       },
-      null,
-      2,
-    ),
-    'utf8',
-  );
-
-  const port = await getFreePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-
-  const child: ChildProcess = spawn(tsxBin, ['src/server/server.ts'], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      IDEAS_BOARD_DATA_FILE: dataFile,
-      IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
-    },
-    stdio: 'pipe',
-  });
-
-  try {
-    await waitForServer(baseUrl);
+    });
+    return {
+      baseUrl: server.baseUrl,
+      tempDir: server.tempDir,
+      repoAlphaDir,
+      repoBetaDir,
+      async close() {
+        await server.close();
+        fs.rmSync(reposRoot, { recursive: true, force: true });
+      },
+    };
   } catch (err) {
-    if (!child.killed) child.kill('SIGTERM');
-    fs.rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(reposRoot, { recursive: true, force: true });
     throw err;
   }
-
-  return {
-    baseUrl,
-    tempDir,
-    repoAlphaDir,
-    repoBetaDir,
-    async close() {
-      if (!child.killed) child.kill('SIGTERM');
-      await new Promise((r) => setTimeout(r, 150));
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    },
-  };
-}
+};
 
 test('configure multiple repos, create & filter cards by repo, and reassign card repo', async ({
   page,

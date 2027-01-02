@@ -6,7 +6,7 @@ export const DEFAULT_CARD_KEY_PREFIX = 'IDEA';
  * Normalize a JIRA-style project prefix (e.g. "idea" -> "IDEA", "my-app!" -> "MYAPP").
  * Falls back to DEFAULT_CARD_KEY_PREFIX when empty or invalid.
  */
-export function normalizeCardKeyPrefix(value: unknown): string {
+export const normalizeCardKeyPrefix = (value: unknown): string => {
   if (typeof value !== 'string') return DEFAULT_CARD_KEY_PREFIX;
   const cleaned = value
     .trim()
@@ -17,38 +17,38 @@ export function normalizeCardKeyPrefix(value: unknown): string {
     return DEFAULT_CARD_KEY_PREFIX;
   }
   return cleaned;
-}
+};
 
 /**
  * Format a JIRA-style card key from prefix and positive integer number.
  */
-export function formatCardKey(prefix: string, num: number): string {
+export const formatCardKey = (prefix: string, num: number): string => {
   const safePrefix = normalizeCardKeyPrefix(prefix);
   const safeNum = Number.isFinite(num) && num >= 1 ? Math.floor(num) : 1;
   return `${safePrefix}-${safeNum}`;
-}
+};
 
 /**
  * Extract the trailing positive integer from a card key (e.g. "IDEA-42" -> 42).
  * Returns null if the string is not a valid "<PREFIX>-<NUMBER>" key.
  */
-export function parseCardKeyNumber(
+export const parseCardKeyNumber = (
   key: string | undefined | null,
-): number | null {
+): number | null => {
   if (typeof key !== 'string') return null;
   const match = key.trim().match(/^[A-Za-z][A-Za-z0-9]{0,9}-(\d+)$/);
   if (!match) return null;
   const num = Number(match[1]);
   return Number.isSafeInteger(num) && num >= 1 ? num : null;
-}
+};
 
 /**
  * Find a card by internal `id` or case-insensitive JIRA `key` (e.g. "IDEA-1" / "idea-1").
  */
-export function findCardByRef<T extends Pick<Card, 'id' | 'key'>>(
+export const findCardByRef = <T extends Pick<Card, 'id' | 'key'>>(
   cards: readonly T[],
   ref: string | null | undefined,
-): T | undefined {
+): T | undefined => {
   if (!ref) return undefined;
   const trimmed = ref.trim();
   if (!trimmed) return undefined;
@@ -56,15 +56,15 @@ export function findCardByRef<T extends Pick<Card, 'id' | 'key'>>(
   return cards.find(
     (c) => c.id === trimmed || (c.key && c.key.toUpperCase() === upper),
   );
-}
+};
 
 /**
  * Extract a card reference (key or id) from a browser URL's search params or pathname.
  * Supports `/?card=IDEA-1` and `/card/IDEA-1` (or `/cards/IDEA-1`).
  */
-export function parseCardRefFromLocation(
+export const parseCardRefFromLocation = (
   locationLike: Pick<Location, 'pathname' | 'search'>,
-): string | null {
+): string | null => {
   const params = new URLSearchParams(locationLike.search);
   const fromQuery = params.get('card')?.trim();
   if (fromQuery) return fromQuery;
@@ -78,16 +78,16 @@ export function parseCardRefFromLocation(
     }
   }
   return null;
-}
+};
 
 /**
  * Build a shareable deep-link URL for a card using its JIRA key (falling back to id).
  */
-export function buildCardShareUrl(
+export const buildCardShareUrl = (
   card: Pick<Card, 'id' | 'key'>,
   origin: string,
-): string {
+): string => {
   const ref = card.key || card.id;
   const base = origin.replace(/\/+$/, '');
   return `${base}/?card=${encodeURIComponent(ref)}`;
-}
+};

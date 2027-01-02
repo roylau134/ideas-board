@@ -42,13 +42,13 @@ import {
 } from '../state.js';
 import type { AgentRunSpec } from '../types.js';
 
-function getMaxConcurrentCards(): number {
+const getMaxConcurrentCards = (): number => {
   return normalizeMaxConcurrentCards(
     store.getState().config.maxConcurrentCards,
   );
-}
+};
 
-export function drainQueue(): void {
+export const drainQueue = (): void => {
   while (
     waitingQueue.length > 0 &&
     runningCards.size < getMaxConcurrentCards()
@@ -64,14 +64,14 @@ export function drainQueue(): void {
       heartbeatIntervalMs: next.heartbeatIntervalMs,
     });
   }
-}
+};
 
 setOnRunSlotReleased(() => drainQueue());
 
-export function stopAgentForCard(
+export const stopAgentForCard = (
   cardId: string,
   options?: { reason?: string; forceKillAfterMs?: number },
-): boolean {
+): boolean => {
   const hadTimerOrQueue = pendingTimers.has(cardId) || isCardQueued(cardId);
   cancelScheduledCard(cardId);
 
@@ -114,9 +114,9 @@ export function stopAgentForCard(
   }
 
   return false;
-}
+};
 
-export async function runAgentForCard(
+export const runAgentForCard = async (
   cardId: string,
   options?: {
     mode?: AgentTaskMode;
@@ -124,7 +124,7 @@ export async function runAgentForCard(
     triggerCommentId?: string;
     heartbeatIntervalMs?: number;
   },
-): Promise<void> {
+): Promise<void> => {
   if (runningCards.has(cardId)) return;
 
   const card = store.getCard(cardId);
@@ -314,4 +314,4 @@ export async function runAgentForCard(
   if (handle) {
     await handle.done;
   }
-}
+};

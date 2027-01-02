@@ -9,7 +9,7 @@ export interface AgyEventParseResult {
   event: ParsedProgressEvent | null;
 }
 
-function formatAgyStatsSummary(payload: Record<string, unknown>): string {
+const formatAgyStatsSummary = (payload: Record<string, unknown>): string => {
   const usage = (payload.usage ?? payload.stats) as
     Record<string, unknown> | undefined;
   const parts: string[] = [];
@@ -43,12 +43,12 @@ function formatAgyStatsSummary(payload: Record<string, unknown>): string {
   }
 
   return parts.length > 0 ? ` (${parts.join(', ')})` : '';
-}
+};
 
-function parseAgyStepUpdate(
+const parseAgyStepUpdate = (
   su: Record<string, unknown>,
   ts: string,
-): AgyEventParseResult {
+): AgyEventParseResult => {
   const stepType =
     typeof su.step_type === 'string' ? su.step_type.toLowerCase() : '';
   const state = typeof su.state === 'string' ? su.state.toUpperCase() : '';
@@ -155,17 +155,17 @@ function parseAgyStepUpdate(
   // Metadata-only step updates (e.g. agent_response state=DONE without text_delta)
   // should not spam the log with "Updated progress".
   return { handled: true, event: null };
-}
+};
 
 /**
  * Parses `agy --output-format stream-json` NDJSON envelopes that use `"event"`
  * (`init`, `step_update`, `result`, `error`) with nested payloads.
  */
-export function parseAgyEvent(
+export const parseAgyEvent = (
   eventName: string,
   obj: Record<string, unknown>,
   ts: string,
-): AgyEventParseResult {
+): AgyEventParseResult => {
   if (eventName === 'init') {
     const initObj =
       obj.init && typeof obj.init === 'object'
@@ -252,4 +252,4 @@ export function parseAgyEvent(
   }
 
   return { handled: false, event: null };
-}
+};

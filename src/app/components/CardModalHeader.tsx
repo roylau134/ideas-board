@@ -12,11 +12,11 @@ interface CardModalHeaderProps {
   onClose: () => void;
 }
 
-export function CardModalHeader({
+export const CardModalHeader = ({
   card,
   headerStatusBadge,
   onClose,
-}: CardModalHeaderProps) {
+}: CardModalHeaderProps) => {
   return (
     <Box className="modal-header">
       <Box className="modal-header-title">
@@ -45,4 +45,4 @@ export function CardModalHeader({
       </Box>
     </Box>
   );
-}
+};

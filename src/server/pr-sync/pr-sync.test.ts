@@ -17,11 +17,11 @@ const { countPrTracking, extractPrUrl, syncMergedPrs } =
 
 const createdCardIds: string[] = [];
 
-function createTestCard(overrides?: {
+const createTestCard = (overrides?: {
   column?: Card['column'];
   prUrl?: string;
   agentStatus?: Card['agentStatus'];
-}) {
+}) => {
   const card = store.createCard({
     title: 'PR sync test card',
     description: 'desc',
@@ -35,13 +35,13 @@ function createTestCard(overrides?: {
   }
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
-}
+};
 
 describe('PR merge sync engine', () => {
   beforeEach(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       store.deleteCard(id);
-    }
+    });
   });
 
   it('moves merged PR cards to done, backfills prUrl, and batches lookups per repo', async () => {

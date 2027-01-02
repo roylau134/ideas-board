@@ -11,7 +11,7 @@ import { RefreshControl } from '../RefreshControl/RefreshControl';
 import * as baseStyles from '../../styles/base.css';
 import * as headerStyles from './BoardHeader.css';
 
-export function BoardHeader() {
+export const BoardHeader = () => {
   const {
     state,
     connected,
@@ -168,4 +168,4 @@ export function BoardHeader() {
       </Box>
     </Box>
   );
-}
+};

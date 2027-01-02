@@ -14,7 +14,7 @@ import {
   parseRemotePrItem,
 } from './parsers.js';
 
-function makeCard(overrides?: Partial<Card>): Card {
+const makeCard = (overrides?: Partial<Card>): Card => {
   return {
     id: 'card_1',
     title: 'Parser test card',
@@ -26,7 +26,7 @@ function makeCard(overrides?: Partial<Card>): Card {
     updatedAt: '2026-12-28T00:00:00.000Z',
     ...overrides,
   };
-}
+};
 
 describe('PR sync parsers', () => {
   it('uses a 30s default auto-refresh interval', () => {

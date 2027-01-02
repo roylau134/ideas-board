@@ -7,7 +7,7 @@ import * as planStyles from './MermaidDiagram.css';
 
 let mermaidInitialized = false;
 
-function ensureMermaidInitialized() {
+const ensureMermaidInitialized = () => {
   if (mermaidInitialized) return;
   mermaid.initialize({
     startOnLoad: false,
@@ -16,13 +16,13 @@ function ensureMermaidInitialized() {
     fontFamily: 'inherit',
   });
   mermaidInitialized = true;
-}
+};
 
 interface MermaidDiagramProps {
   code: string;
 }
 
-export function MermaidDiagram({ code }: MermaidDiagramProps) {
+export const MermaidDiagram = ({ code }: MermaidDiagramProps) => {
   const reactId = useId();
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +31,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
     let cancelled = false;
     const renderId = `mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now()}`;
 
-    async function render() {
+    const render = async () => {
       try {
         ensureMermaidInitialized();
         const result = await mermaid.render(renderId, code.trim());
@@ -56,7 +56,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
           );
         }
       }
-    }
+    };
 
     void render();
     return () => {
@@ -94,4 +94,4 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
-}
+};

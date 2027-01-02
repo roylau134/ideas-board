@@ -476,9 +476,9 @@ describe('AgentProgressTracker', () => {
       streamFormat: 'text',
       initialLog: 'start\n',
     });
-    for (let i = 1; i <= 15; i++) {
+    Array.from({ length: 15 }, (_, idx) => idx + 1).forEach((i) => {
       tracker.onChunk('stdout', `Step ${i}\n`);
-    }
+    });
     const steps = tracker.getSnapshot().recentSteps;
     assert.equal(steps.length, 10);
     assert.match(steps[0], /Step 6/);

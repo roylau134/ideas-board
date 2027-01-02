@@ -1,106 +1,19 @@
-import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-interface TestServer {
-  baseUrl: string;
-  tempDir: string;
-  close: () => Promise<void>;
-}
-
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      if (addr && typeof addr !== 'string') {
-        const { port } = addr;
-        srv.close(() => resolve(port));
-      } else {
-        srv.close(() => reject(new Error('Failed to obtain free port')));
-      }
-    });
-    srv.on('error', reject);
-  });
-}
-
-async function waitForServer(baseUrl: string): Promise<void> {
-  const deadline = Date.now() + 8_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/state`);
-      if (res.ok) return;
-    } catch {
-      // retry until server is listening
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
-}
-
-async function startTestServer(): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'ideas-board-concurrency-e2e-'),
-  );
-  const dataFile = path.join(tempDir, 'state.json');
-  const port = await getFreePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-
-  const child: ChildProcess = spawn(tsxBin, ['src/server/server.ts'], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      IDEAS_BOARD_DATA_FILE: dataFile,
-      IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
-    },
-    stdio: 'pipe',
-  });
-
-  try {
-    await waitForServer(baseUrl);
-  } catch (err) {
-    if (!child.killed) child.kill('SIGTERM');
-    fs.rmSync(tempDir, { recursive: true, force: true });
-    throw err;
-  }
-
-  return {
-    baseUrl,
-    tempDir,
-    async close() {
-      if (!child.killed) {
-        child.kill('SIGTERM');
-      }
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => {
-          try {
-            child.kill('SIGKILL');
-          } catch {
-            // ignore
-          }
-          resolve();
-        }, 2000);
-        child.once('exit', () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    },
-  };
-}
+import { startIsolatedE2eServer, type IsolatedE2eServer } from './helpers.js';
 
 test.describe('Max Concurrent Running Cards setting & UI queue (Playwright E2E)', () => {
-  let srv: TestServer;
+  let srv: IsolatedE2eServer;
 
   test.beforeEach(async () => {
-    srv = await startTestServer();
+    srv = await startIsolatedE2eServer({
+      prefix: 'ideas-board-concurrency-e2e-',
+      initGitRepo: false,
+      mockGh: false,
+    });
   });
 
   test.afterEach(async () => {

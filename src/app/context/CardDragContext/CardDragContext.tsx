@@ -19,7 +19,7 @@ export interface CardDragContextValue {
 
 const CardDragContext = createContext<CardDragContextValue | null>(null);
 
-export function CardDragProvider({ children }: { children: ReactNode }) {
+export const CardDragProvider = ({ children }: { children: ReactNode }) => {
   const { moveCard } = useBoard();
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
@@ -53,12 +53,12 @@ export function CardDragProvider({ children }: { children: ReactNode }) {
       {children}
     </CardDragContext.Provider>
   );
-}
+};
 
-export function useCardDrag(): CardDragContextValue {
+export const useCardDrag = (): CardDragContextValue => {
   const ctx = useContext(CardDragContext);
   if (!ctx) {
     throw new Error('useCardDrag must be used within a CardDragProvider');
   }
   return ctx;
-}
+};

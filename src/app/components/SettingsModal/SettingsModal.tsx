@@ -46,7 +46,7 @@ import { SettingsWorkflowTab } from '../SettingsWorkflowTab';
 import * as modalStyles from '../../styles/modal.css';
 import * as settingsStyles from './SettingsModal.css';
 
-export function SettingsModal() {
+export const SettingsModal = () => {
   const { state, applyConfigUpdate } = useBoard();
   const { localModels, scanningModels, modelActionError, scanModels } =
     useLocalModelsContext();
@@ -115,7 +115,7 @@ export function SettingsModal() {
     };
   }, [cliRawBinary]);
 
-  async function handleRefreshCliArgs() {
+  const handleRefreshCliArgs = async () => {
     if (!cliRawBinary || loadingCliArgs) return;
     setLoadingCliArgs(true);
     try {
@@ -124,12 +124,12 @@ export function SettingsModal() {
     } finally {
       setLoadingCliArgs(false);
     }
-  }
+  };
 
-  function handleReposChange(
+  const handleReposChange = (
     nextRepos: RepoEntry[],
     nextDefaultRepoId: string,
-  ) {
+  ) => {
     const defaultRepo =
       nextRepos.find((r) => r.id === nextDefaultRepoId) ?? nextRepos[0];
     setForm({
@@ -139,9 +139,9 @@ export function SettingsModal() {
       repoPath: defaultRepo?.path ?? '',
       repoPrompt: defaultRepo?.prompt ?? '',
     });
-  }
+  };
 
-  async function handleSave(e: React.FormEvent) {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const maxConcurrentCards = normalizeMaxConcurrentCards(maxConcurrentInput);
     const normalized = normalizeRepoConfig({ ...form, maxConcurrentCards });
@@ -150,7 +150,7 @@ export function SettingsModal() {
       applyConfigUpdate(result.config);
     }
     onClose();
-  }
+  };
 
   return (
     <Box className={modalStyles.modalBackdrop} onClick={onClose}>
@@ -264,4 +264,4 @@ export function SettingsModal() {
       </Box>
     </Box>
   );
-}
+};

@@ -11,31 +11,35 @@ export const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
-export function sendJson(
+export const sendJson = (
   res: http.ServerResponse,
   status: number,
   data: unknown,
-): void {
+): void => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
-}
+};
 
-export async function readBody(
+export const readBody = async (
   req: http.IncomingMessage,
-): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(chunk as Buffer);
-  }
+): Promise<Record<string, unknown>> => {
+  const chunks = await new Promise<Buffer[]>((resolve, reject) => {
+    const collected: Buffer[] = [];
+    req.on('data', (chunk: Buffer | string) => {
+      collected.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    });
+    req.on('end', () => resolve(collected));
+    req.on('error', reject);
+  });
   const raw = Buffer.concat(chunks).toString('utf8');
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-}
+};
 
-export function serveStaticFrontend(
+export const serveStaticFrontend = (
   distDir: string,
   pathname: string,
   res: http.ServerResponse,
-): boolean {
+): boolean => {
   const filePath = path.join(
     distDir,
     pathname === '/' ? 'index.html' : pathname,
@@ -64,4 +68,4 @@ export function serveStaticFrontend(
   }
 
   return false;
-}
+};

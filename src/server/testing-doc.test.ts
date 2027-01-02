@@ -8,19 +8,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
-function readRepoFile(relPath: string): string {
+const readRepoFile = (relPath: string): string => {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
-}
+};
 
-function collectFiles(
+const collectFiles = (
   dirRelPath: string,
   predicate: (relPath: string) => boolean,
-): string[] {
+): string[] => {
   const results: string[] = [];
   const rootAbs = path.join(REPO_ROOT, dirRelPath);
   if (!fs.existsSync(rootAbs)) return results;
 
-  function walk(currentAbs: string) {
+  const walk = (currentAbs: string) => {
     for (const entry of fs.readdirSync(currentAbs, { withFileTypes: true })) {
       const entryAbs = path.join(currentAbs, entry.name);
       if (entry.isDirectory()) {
@@ -35,13 +35,13 @@ function collectFiles(
         }
       }
     }
-  }
+  };
 
   walk(rootAbs);
   return results.sort();
-}
+};
 
-function extractLocalMarkdownLinks(markdown: string): string[] {
+const extractLocalMarkdownLinks = (markdown: string): string[] => {
   const links: string[] = [];
   const stripped = markdown.replace(/```[\s\S]*?```/g, '');
   const regex = /\[[^\]]+\]\(([^)]+)\)/g;
@@ -63,7 +63,7 @@ function extractLocalMarkdownLinks(markdown: string): string[] {
     }
   }
   return links;
-}
+};
 
 describe('Testing documentation integrity', () => {
   const testingDoc = readRepoFile('docs/testing.md');

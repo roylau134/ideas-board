@@ -13,10 +13,10 @@ import {
 
 describe('ModalContext', () => {
   it('throws when useModals is called outside ModalProvider', () => {
-    function Consumer() {
+    const Consumer = () => {
       useModals();
       return null;
-    }
+    };
 
     assert.throws(
       () => renderToStaticMarkup(<Consumer />),
@@ -39,14 +39,14 @@ describe('ModalContext', () => {
   it('provides initial modal state and callbacks within BoardProvider', () => {
     let captured: ModalContextValue | null = null;
 
-    function Consumer() {
+    const Consumer = () => {
       captured = useModals();
       return (
         <>
           {`${String(captured.selectedCardRef)}:${captured.showSettings}:${captured.showNewCard}`}
         </>
       );
-    }
+    };
 
     const html = renderToStaticMarkup(
       <BoardProvider>
@@ -84,10 +84,10 @@ describe('ModalContext', () => {
     try {
       let capturedRef: string | null = null;
 
-      function Consumer() {
+      const Consumer = () => {
         capturedRef = useModals().selectedCardRef;
         return <>{String(capturedRef)}</>;
-      }
+      };
 
       const html = renderToStaticMarkup(
         <BoardProvider>

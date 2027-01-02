@@ -27,7 +27,7 @@ const {
 
 const createdCardIds: string[] = [];
 
-function createTestCard(column?: ColumnId) {
+const createTestCard = (column?: ColumnId) => {
   const card = store.createCard({
     title: 'Recovery test card',
     description: 'desc',
@@ -35,27 +35,27 @@ function createTestCard(column?: ColumnId) {
   });
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
-}
+};
 
-async function waitFor(
+const waitFor = async (
   predicate: () => boolean,
   timeoutMs = 5000,
   label = 'condition',
-): Promise<void> {
+): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
     await new Promise((r) => setTimeout(r, 20));
   }
   throw new Error(`Timed out waiting for ${label}`);
-}
+};
 
 describe('server hot reload agent recovery', () => {
   beforeEach(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
       store.deleteCard(id);
-    }
+    });
     store.updateConfig({
       repoPath: tempDir,
       repoPrompt: '',
@@ -67,9 +67,9 @@ describe('server hot reload agent recovery', () => {
   });
 
   after(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
-    }
+    });
   });
 
   it('reconciles stale persisted running/queued agent state on startup or stop', () => {
@@ -372,8 +372,8 @@ describe('server hot reload agent recovery', () => {
 });
 
 after(() => {
-  for (const id of createdCardIds.splice(0)) {
+  createdCardIds.splice(0).forEach((id) => {
     stopAgentForCard(id);
-  }
+  });
   fs.rmSync(tempDir, { recursive: true, force: true });
 });

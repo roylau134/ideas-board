@@ -32,9 +32,9 @@ const DATA_FILE =
   process.env.IDEAS_BOARD_DATA_FILE ||
   path.join(process.cwd(), '.ideas-board.json');
 
-export function getDataFilePath(): string {
+export const getDataFilePath = (): string => {
   return DATA_FILE;
-}
+};
 
 const DEFAULT_STATE: BoardState = {
   config: {
@@ -111,13 +111,13 @@ class Store {
   ): { nextCardNumber: number } {
     const usedNumbers = new Set<number>();
     let maxNumber = 0;
-    for (const card of cards) {
+    cards.forEach((card) => {
       const parsed = parseCardKeyNumber(card.key);
       if (parsed !== null) {
         usedNumbers.add(parsed);
         if (parsed > maxNumber) maxNumber = parsed;
       }
-    }
+    });
 
     const missingKeyCards = cards
       .filter((c) => !c.key || parseCardKeyNumber(c.key) === null)
@@ -126,7 +126,7 @@ class Store {
       );
 
     let cursor = 1;
-    for (const card of missingKeyCards) {
+    missingKeyCards.forEach((card) => {
       while (usedNumbers.has(cursor)) {
         cursor += 1;
       }
@@ -134,7 +134,7 @@ class Store {
       usedNumbers.add(cursor);
       if (cursor > maxNumber) maxNumber = cursor;
       cursor += 1;
-    }
+    });
 
     const baseNext =
       typeof storedNextNumber === 'number' &&
@@ -149,9 +149,9 @@ class Store {
     const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(this.state, null, 2), 'utf8');
     fs.renameSync(tmpFile, DATA_FILE);
-    for (const listener of this.listeners) {
+    this.listeners.forEach((listener) => {
       listener(this.state);
-    }
+    });
   }
 
   subscribe(listener: Listener): () => void {

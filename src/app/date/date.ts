@@ -1,16 +1,16 @@
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-function toLocalDayNumber(date: Date): number {
+const toLocalDayNumber = (date: Date): number => {
   return (
     Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY
   );
-}
+};
 
-export function formatLogTimestamp(
+export const formatLogTimestamp = (
   value: string | Date,
   now: Date = new Date(),
   locale?: string,
-): string {
+): string => {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     return typeof value === 'string' ? value : '';
@@ -32,4 +32,4 @@ export function formatLogTimestamp(
       : { month: 'short', day: 'numeric', year: 'numeric' };
 
   return `${date.toLocaleDateString(locale, dateOptions)}, ${timeLabel}`;
-}
+};

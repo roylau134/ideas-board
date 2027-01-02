@@ -20,11 +20,11 @@ import type {
   StopSpec,
 } from '../types.js';
 
-function markCardStaleInterrupted(
+const markCardStaleInterrupted = (
   card: Card,
   nowIso: string,
   reason = 'Interrupted by server restart.',
-): void {
+): void => {
   const patch: Partial<Pick<Card, 'agentStatus' | 'agentProgress'>> = {
     agentStatus: 'idle',
   };
@@ -38,19 +38,19 @@ function markCardStaleInterrupted(
     };
   }
   store.updateCard(card.id, patch);
-}
+};
 
-export function recoverAgentsOnStartup(options?: {
+export const recoverAgentsOnStartup = (options?: {
   heartbeatIntervalMs?: number;
-}): AgentRecoveryResult {
+}): AgentRecoveryResult => {
   const reattached: string[] = [];
   const finalized: string[] = [];
   const reconciled: string[] = [];
   const nowIso = new Date().toISOString();
 
-  for (const card of store.getState().cards) {
+  store.getState().cards.forEach((card) => {
     if (runningCards.has(card.id) || pendingTimers.has(card.id)) {
-      continue;
+      return;
     }
 
     if (card.agentStatus === 'running') {
@@ -104,7 +104,7 @@ export function recoverAgentsOnStartup(options?: {
           } else {
             reattached.push(card.id);
           }
-          continue;
+          return;
         }
 
         // Neither exit.json nor a live process exists — clean up dead runDir and reconcile.
@@ -115,24 +115,24 @@ export function recoverAgentsOnStartup(options?: {
           stopSpec?.reason ?? 'Interrupted by server restart.',
         );
         reconciled.push(card.id);
-        continue;
+        return;
       }
 
       markCardStaleInterrupted(card, nowIso);
       reconciled.push(card.id);
-      continue;
+      return;
     }
 
     if (card.agentStatus === 'queued') {
       markCardStaleInterrupted(card, nowIso);
       reconciled.push(card.id);
     }
-  }
+  });
 
   cleanupOrphanedRunDirs();
   return { reattached, finalized, reconciled };
-}
+};
 
-export function reconcileStaleAgentState(): string[] {
+export const reconcileStaleAgentState = (): string[] => {
   return recoverAgentsOnStartup().reconciled;
-}
+};

@@ -47,20 +47,21 @@ const OUT_OF_CREDIT_PATTERNS: RegExp[] = [
   /usage limit reached/i,
 ];
 
-function stripAnsiCodes(text: string): string {
+const stripAnsiCodes = (text: string): string => {
   return text.replace(ANSI_ESCAPE_RE, '');
-}
+};
 
-function extractResetHint(text: string): string | undefined {
+const extractResetHint = (text: string): string | undefined => {
   const match = text.match(RESET_HINT_REGEX);
   return match ? `${match[0].trim()}.` : undefined;
-}
+};
 
-function parseAgyError(output: string): DetectedCreditError | null {
+const parseAgyError = (output: string): DetectedCreditError | null => {
   const lines = output.split(/\r?\n/);
-  for (const line of lines) {
+  return lines.reduce<DetectedCreditError | null>((found, line) => {
+    if (found) return found;
     const match = line.trim().match(/^AGY_ERROR:\s*(\{.+\})\s*$/);
-    if (!match) continue;
+    if (!match) return null;
     try {
       const parsed = JSON.parse(match[1]) as {
         status?: unknown;
@@ -80,17 +81,18 @@ function parseAgyError(output: string): DetectedCreditError | null {
     } catch {
       // Ignore malformed JSON lines and fall through to pattern checks.
     }
-  }
-  return null;
-}
+    return null;
+  }, null);
+};
 
-function parseJsonStreamCreditError(
+const parseJsonStreamCreditError = (
   output: string,
-): DetectedCreditError | null {
+): DetectedCreditError | null => {
   const lines = output.split(/\r?\n/);
-  for (const line of lines) {
+  return lines.reduce<DetectedCreditError | null>((found, line) => {
+    if (found) return found;
     const trimmed = line.trim();
-    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) continue;
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null;
     try {
       const parsed = JSON.parse(trimmed) as Record<string, unknown>;
       const type = typeof parsed.type === 'string' ? parsed.type : '';
@@ -98,7 +100,7 @@ function parseJsonStreamCreditError(
         type === 'error' ||
         (type === 'result' &&
           Boolean(parsed.is_error || parsed.status === 'error'));
-      if (!isErrorEvent) continue;
+      if (!isErrorEvent) return null;
 
       const nested = parsed.error as
         Record<string, unknown> | string | undefined;
@@ -144,11 +146,13 @@ function parseJsonStreamCreditError(
     } catch {
       // Ignore malformed JSON lines.
     }
-  }
-  return null;
-}
+    return null;
+  }, null);
+};
 
-export function detectOutOfCredit(output: string): DetectedCreditError | null {
+export const detectOutOfCredit = (
+  output: string,
+): DetectedCreditError | null => {
   const cleaned = stripAnsiCodes(output);
   if (!cleaned.trim()) return null;
 
@@ -158,43 +162,50 @@ export function detectOutOfCredit(output: string): DetectedCreditError | null {
   const streamError = parseJsonStreamCreditError(cleaned);
   if (streamError) return streamError;
 
-  for (const pattern of OUT_OF_CREDIT_PATTERNS) {
-    if (pattern.test(cleaned)) {
-      const matchedLine = cleaned
-        .split(/\r?\n/)
-        .find((line) => pattern.test(line))
-        ?.trim();
-      return {
-        message:
-          matchedLine || 'Agent ran out of credit or reached its quota limit.',
-        resetHint: extractResetHint(cleaned),
-      };
-    }
+  const matchedPattern = OUT_OF_CREDIT_PATTERNS.find((pattern) =>
+    pattern.test(cleaned),
+  );
+  if (matchedPattern) {
+    const matchedLine = cleaned
+      .split(/\r?\n/)
+      .find((line) => matchedPattern.test(line))
+      ?.trim();
+    return {
+      message:
+        matchedLine || 'Agent ran out of credit or reached its quota limit.',
+      resetHint: extractResetHint(cleaned),
+    };
   }
 
   return null;
-}
+};
 
-function findLatestAgentRunOutput(card: Pick<Card, 'comments'>): string | null {
-  for (let i = card.comments.length - 1; i >= 0; i -= 1) {
-    const comment = card.comments[i];
-    if (comment.author === 'user') continue;
+const findLatestAgentRunOutput = (
+  card: Pick<Card, 'comments'>,
+): string | null => {
+  const relevantComment = [...card.comments].reverse().find((comment) => {
+    if (comment.author === 'user') return false;
     const text = comment.text.trim();
-    if (text.startsWith('⚠️ Agent exited with')) continue;
+    if (text.startsWith('⚠️ Agent exited with')) return false;
     if (text.startsWith('❌') || text.startsWith('🛑') || text.startsWith('✅'))
-      return null;
-    if (comment.author === 'system') continue;
+      return true;
+    return comment.author !== 'system';
+  });
+  if (!relevantComment) return null;
 
-    const firstNewline = comment.text.indexOf('\n');
-    if (firstNewline === -1) return null;
-    return comment.text.slice(firstNewline + 1);
+  const text = relevantComment.text.trim();
+  if (text.startsWith('❌') || text.startsWith('🛑') || text.startsWith('✅')) {
+    return null;
   }
-  return null;
-}
 
-export function getCardCreditError(
+  const firstNewline = relevantComment.text.indexOf('\n');
+  if (firstNewline === -1) return null;
+  return relevantComment.text.slice(firstNewline + 1);
+};
+
+export const getCardCreditError = (
   card: Pick<Card, 'agentStatus' | 'creditError' | 'comments' | 'updatedAt'>,
-): CreditErrorInfo | null {
+): CreditErrorInfo | null => {
   if (card.agentStatus === 'out_of_credit') {
     if (card.creditError) return card.creditError;
     return {
@@ -216,20 +227,20 @@ export function getCardCreditError(
   }
 
   return null;
-}
+};
 
-export function isCardOutOfCredit(
+export const isCardOutOfCredit = (
   card: Pick<Card, 'agentStatus' | 'creditError' | 'comments' | 'updatedAt'>,
-): boolean {
+): boolean => {
   return getCardCreditError(card) !== null;
-}
+};
 
-export function getCardAction(
+export const getCardAction = (
   card: Pick<
     Card,
     'column' | 'agentStatus' | 'creditError' | 'comments' | 'updatedAt' | 'plan'
   >,
-): CardAction {
+): CardAction => {
   if (card.column === 'cancelled') {
     return {
       mode: 'run',
@@ -290,4 +301,4 @@ export function getCardAction(
     variant: 'primary',
     disabled: false,
   };
-}
+};
