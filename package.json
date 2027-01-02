@@ -11,7 +11,7 @@
     "server:dev": "tsx watch src/server/server.ts",
     "start": "pnpm run build && pnpm run server",
     "start:local": "node scripts/dev.mjs",
-    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\"",
     "test:e2e": "pnpm run build && playwright test",
     "test:all": "pnpm test && pnpm run test:e2e"
   },
