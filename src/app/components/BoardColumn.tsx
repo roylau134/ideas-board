@@ -7,7 +7,7 @@ import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
 import { BoardCard } from './BoardCard';
 import * as baseStyles from '../styles/base.css';
-import * as boardStyles from '../styles/board.css';
+import * as boardStyles from './BoardColumn.css';
 import { cx } from '../styles/cx';
 
 interface BoardColumnProps {

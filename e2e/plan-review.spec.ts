@@ -285,51 +285,51 @@ const timer = setInterval(() => {
 
     await page.goto(baseUrl);
 
-    const planReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'Plan Review' }),
+    const planReviewCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', { hasText: 'Plan Review' }),
     });
-    const inProgressCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'In Progress' }),
+    const inProgressCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', { hasText: 'In Progress' }),
     });
-    const prReviewCol = page.locator('section.column', {
-      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    const prReviewCol = page.locator('section[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', { hasText: 'PR Review' }),
     });
 
     // Both cards start in Plan Review
-    await expect(planReviewCol.locator('.card', { hasText: 'Approve immediate card' })).toBeVisible();
-    await expect(planReviewCol.locator('.card', { hasText: 'Approve queued card' })).toBeVisible();
+    await expect(planReviewCol.locator('[data-testid="card"]', { hasText: 'Approve immediate card' })).toBeVisible();
+    await expect(planReviewCol.locator('[data-testid="card"]', { hasText: 'Approve queued card' })).toBeVisible();
 
     // Approve first card -> immediately moves to In Progress (Running)
-    await planReviewCol.locator('.card', { hasText: 'Approve immediate card' }).click();
+    await planReviewCol.locator('[data-testid="card"]', { hasText: 'Approve immediate card' }).click();
     await page.getByRole('button', { name: /Approve & Implement/i }).click();
-    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', { timeout: 10_000 });
+    await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText('Approved', { timeout: 10_000 });
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      planReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+      planReviewCol.locator('[data-testid="card"]', { hasText: 'Approve immediate card' }),
     ).toHaveCount(0);
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Approve immediate card' }),
+      inProgressCol.locator('[data-testid="card"]', { hasText: 'Approve immediate card' }),
     ).toBeVisible({ timeout: 10_000 });
 
     // Approve second card while first is still running -> immediately moves to In Progress (Queued)
-    await planReviewCol.locator('.card', { hasText: 'Approve queued card' }).click();
+    await planReviewCol.locator('[data-testid="card"]', { hasText: 'Approve queued card' }).click();
     await page.getByRole('button', { name: /Approve & Implement/i }).click();
-    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', { timeout: 10_000 });
+    await expect(page.locator('[data-testid="plan-status-badge"]')).toHaveText('Approved', { timeout: 10_000 });
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
-    await expect(planReviewCol.locator('.card', { hasText: 'Approve queued card' })).toHaveCount(0);
+    await expect(planReviewCol.locator('[data-testid="card"]', { hasText: 'Approve queued card' })).toHaveCount(0);
     await expect(
-      inProgressCol.locator('.card', { hasText: 'Approve queued card' }),
+      inProgressCol.locator('[data-testid="card"]', { hasText: 'Approve queued card' }),
     ).toBeVisible({ timeout: 10_000 });
 
     // Release stub agent -> both cards finish and move to PR Review
     fs.writeFileSync(releaseFile, 'go', 'utf8');
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+      prReviewCol.locator('[data-testid="card"]', { hasText: 'Approve immediate card' }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      prReviewCol.locator('.card', { hasText: 'Approve queued card' }),
+      prReviewCol.locator('[data-testid="card"]', { hasText: 'Approve queued card' }),
     ).toBeVisible({ timeout: 15_000 });
   });
 });

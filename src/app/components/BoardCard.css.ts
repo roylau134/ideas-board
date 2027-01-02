@@ -1,5 +1,5 @@
 import { style, styleVariants } from '@vanilla-extract/css';
-import { borders, fonts, surfaces, text, tones } from './tokens';
+import { borders, surfaces, text, tones } from '../styles/tokens';
 
 export const card = style({
   background: surfaces.surface,
@@ -74,56 +74,6 @@ export const cardRepoBadge = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-});
-
-export const cardKeyGroup = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-});
-
-export const cardKeyBadge = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: '1px 6px',
-  borderRadius: '4px',
-  background: tones.neutral.background,
-  border: `1px solid ${tones.neutral.border}`,
-  color: text.primary,
-  fontFamily: fonts.mono,
-  fontSize: '0.7rem',
-  fontWeight: 700,
-  letterSpacing: '0.02em',
-  whiteSpace: 'nowrap',
-});
-
-export const cardCopyLinkBtn = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '4px',
-  padding: '2px 7px',
-  borderRadius: '4px',
-  border: `1px solid ${borders.standard}`,
-  background: surfaces.subtle,
-  color: text.secondary,
-  fontSize: '0.72rem',
-  fontWeight: 600,
-  cursor: 'pointer',
-  whiteSpace: 'nowrap',
-  transition: 'border-color 0.15s, color 0.15s, background 0.15s',
-  selectors: {
-    '&:hover': {
-      borderColor: borders.accent,
-      color: text.primary,
-      background: surfaces.accentSoft,
-    },
-  },
-});
-
-export const cardCopyLinkBtnCopied = style({
-  borderColor: tones.positive.border,
-  color: tones.positive.color,
-  background: tones.positive.background,
 });
 
 export const cardMeta = style({
@@ -348,4 +298,83 @@ export const cardStopBtn = style({
       background: surfaces.criticalSoftHover,
     },
   },
+});
+
+export const cardProgress = style({
+  marginBottom: '8px',
+  padding: '7px 8px',
+  borderRadius: '6px',
+  background: surfaces.subtle,
+  border: `1px solid ${tones.info.border}`,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '3px',
+});
+
+export const cardProgressHealth = styleVariants({
+  active: {},
+  quiet: {
+    borderColor: tones.caution.border,
+  },
+  possibly_stuck: {
+    borderColor: borders.critical,
+    background: tones.critical.background,
+  },
+});
+
+export const cardProgressRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  gap: '4px 6px',
+  fontSize: '0.7rem',
+  fontWeight: 600,
+});
+
+export const cardProgressStatus = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: '4px 5px',
+  color: text.primary,
+  minWidth: 0,
+});
+
+export const cardProgressTimer = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '3px',
+  color: text.secondary,
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+});
+
+export const cardProgressActivity = style({
+  fontSize: '0.74rem',
+  color: text.primary,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+});
+
+export const cardProgressSub = style({
+  fontSize: '0.68rem',
+  color: text.secondary,
+  selectors: {
+    [`${cardProgressHealth.possibly_stuck} &`]: {
+      color: text.critical,
+      fontWeight: 600,
+    },
+  },
+});
+
+export const cardModeTag = style({
+  fontSize: '0.64rem',
+  fontWeight: 600,
+  padding: '1px 5px',
+  borderRadius: '999px',
+  border: `1px solid ${borders.standard}`,
+  whiteSpace: 'nowrap',
 });

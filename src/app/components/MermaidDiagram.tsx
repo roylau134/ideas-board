@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import mermaid from 'mermaid';
-import * as planStyles from '../styles/plan.css';
+import * as markdownStyles from './MarkdownRenderer.css';
+import * as planStyles from './MermaidDiagram.css';
 
 let mermaidInitialized = false;
 
@@ -54,7 +55,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
     return (
       <div>
         <div className={planStyles.mdMermaidError}>Mermaid diagram error: {error}</div>
-        <pre className={planStyles.mdCodeBlock}>
+        <pre className={markdownStyles.mdCodeBlock}>
           <code>{code}</code>
         </pre>
       </div>

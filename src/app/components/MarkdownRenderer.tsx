@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { parseInlineMarkdown, parseMarkdownBlocks } from '../markdown';
 import { cx } from '../styles/cx';
-import * as planStyles from '../styles/plan.css';
+import * as planStyles from './MarkdownRenderer.css';
 import { MermaidDiagram } from './MermaidDiagram';
 
 const headingClassByLevel = {

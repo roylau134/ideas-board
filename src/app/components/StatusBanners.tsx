@@ -4,6 +4,7 @@ import type { PickupDisplayState } from '../pickup-state';
 import type { RefreshDisplayState } from '../refresh-state';
 import type { SyncStatus } from '../../shared/types';
 import * as baseStyles from '../styles/base.css';
+import * as styles from './StatusBanners.css';
 
 interface StatusBannersProps {
   pickupDisplay: PickupDisplayState;
@@ -45,11 +46,11 @@ export function StatusBanners({
   }
 
   return (
-    <Box paddingX="medium" paddingTop="xsmall" className={baseStyles.braidBanners}>
+    <Box paddingX="medium" paddingTop="xsmall" className={styles.braidBanners}>
       {pickupDisplay.paused && pickupDisplay.bannerText && (
-        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-warning" role="status">
+        <div className={styles.syncBannerWrap} data-testid="sync-banner-warning" role="status">
           <Alert tone="caution">
-            <div className={baseStyles.syncBannerRow}>
+            <div className={styles.syncBannerRow}>
               <Text size="small">
                 <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
               </Text>
@@ -72,9 +73,9 @@ export function StatusBanners({
       )}
 
       {refreshDisplay.errorSummary && (
-        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-error" role="alert">
+        <div className={styles.syncBannerWrap} data-testid="sync-banner-error" role="alert">
           <Alert tone="critical">
-            <div className={baseStyles.syncBannerRow}>
+            <div className={styles.syncBannerRow}>
               <Text size="small">
                 <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
               </Text>
@@ -92,7 +93,7 @@ export function StatusBanners({
       )}
 
       {cardActionError && (
-        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-error" role="alert">
+        <div className={styles.syncBannerWrap} data-testid="sync-banner-error" role="alert">
           <Alert
             tone="critical"
             closeLabel="Dismiss resolve conflict error"
@@ -106,7 +107,7 @@ export function StatusBanners({
       )}
 
       {recentSyncNotice && (
-        <div className={baseStyles.syncBannerWrap} data-testid="sync-banner-success" role="status">
+        <div className={styles.syncBannerWrap} data-testid="sync-banner-success" role="status">
           <Alert
             tone="positive"
             closeLabel="Dismiss sync notice"

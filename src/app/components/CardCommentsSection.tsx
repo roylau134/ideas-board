@@ -13,10 +13,10 @@ import {
 } from '../comment-format';
 import { formatLogTimestamp } from '../date';
 import * as baseStyles from '../styles/base.css';
-import * as detailStyles from '../styles/card-detail.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
-import * as progressLogsStyles from '../styles/progress-logs.css';
+import * as progressLogsStyles from './AgentProgressPanel.css';
+import * as detailStyles from './CardCommentsSection.css';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface CardCommentsSectionProps {
@@ -186,7 +186,7 @@ export function CardCommentsSection({
             return (
               <article
                 key={c.id}
-                className={cx(detailStyles.jiraComment, isAgent && modalStyles.commentAgent)}
+                className={cx(detailStyles.jiraComment, isAgent && detailStyles.commentAgent)}
                 data-testid="jira-comment"
                 data-author={c.author}
               >
@@ -216,11 +216,11 @@ export function CardCommentsSection({
                         {isAgent ? 'AI' : 'Author'}
                       </span>
                     </span>
-                    <span className={progressLogsStyles.commentHeaderMeta}>
+                    <span className={detailStyles.commentHeaderMeta}>
                       {isAgent && (
                         <button
                           type="button"
-                          className={progressLogsStyles.commentRawToggle}
+                          className={detailStyles.commentRawToggle}
                           onClick={() => toggleRawLog(c.id)}
                           title={showRaw ? 'Switch to readable view' : 'Show raw output'}
                         >
@@ -236,7 +236,7 @@ export function CardCommentsSection({
                   <div className={detailStyles.jiraCommentContent}>
                     {isAgent ? (
                       showRaw ? (
-                        <div className={progressLogsStyles.commentRawText} data-testid="comment-raw-text">
+                        <div className={detailStyles.commentRawText} data-testid="comment-raw-text">
                           {c.text}
                         </div>
                       ) : (
@@ -244,15 +244,15 @@ export function CardCommentsSection({
                           segment.type === 'log' ? (
                             <div
                               key={`${c.id}-log-${segIdx}`}
-                              className={progressLogsStyles.agentLogList}
+                              className={detailStyles.agentLogList}
                             >
                               {segment.entries.map((entry, idx) => (
                                 <div
                                   key={`${c.id}-${segIdx}-${idx}`}
                                   className={cx(
-                                    progressLogsStyles.agentLogRow,
-                                    progressLogsStyles.agentLogRowKind[
-                                      entry.kind as keyof typeof progressLogsStyles.agentLogRowKind
+                                    detailStyles.agentLogRow,
+                                    detailStyles.agentLogRowKind[
+                                      entry.kind as keyof typeof detailStyles.agentLogRowKind
                                     ],
                                   )}
                                   data-testid="agent-log-row"
@@ -327,13 +327,13 @@ export function CardCommentsSection({
 
         {pendingContinueComment && (
           <div
-            className={modalStyles.commentContinueBar}
+            className={detailStyles.commentContinueBar}
             data-testid="comment-continue-bar"
             role="region"
             aria-label="Continue with comment"
           >
-            <span className={modalStyles.commentContinueLabel}>Comment added</span>
-            <div className={modalStyles.commentContinueActions}>
+            <span className={detailStyles.commentContinueLabel}>Comment added</span>
+            <div className={detailStyles.commentContinueActions}>
               <button
                 type="button"
                 className={cx(baseStyles.btn, baseStyles.btnSm, baseStyles.btnContinue)}
@@ -346,7 +346,7 @@ export function CardCommentsSection({
               </button>
               <button
                 type="button"
-                className={modalStyles.commentContinueDismiss}
+                className={detailStyles.commentContinueDismiss}
                 onClick={() => setRecentUserComment(null)}
                 title="Dismiss"
                 aria-label="Dismiss continue prompt"

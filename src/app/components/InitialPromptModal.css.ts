@@ -1,19 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
-import { borders, fonts, surfaces, text } from './tokens';
-
-export const progressPanelFooter = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: '8px',
-});
-
-export const progressPromptBtn = style({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  fontSize: '0.76rem',
-});
+import { borders, fonts, surfaces, text } from '../styles/tokens';
 
 export const promptModalBackdrop = style({
   zIndex: 60,

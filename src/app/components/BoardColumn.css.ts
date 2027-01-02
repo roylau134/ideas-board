@@ -1,15 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { borders, surfaces, text, tones } from './tokens';
-
-export const board = style({
-  display: 'grid',
-  gridAutoFlow: 'column',
-  gridAutoColumns: 'minmax(220px, 1fr)',
-  gap: '14px',
-  padding: '16px 20px',
-  overflowX: 'auto',
-  flex: 1,
-});
+import { borders, surfaces, text, tones } from '../styles/tokens';
 
 export const column = style({
   display: 'flex',

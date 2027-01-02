@@ -1,6 +1,6 @@
-import { globalStyle, style } from '@vanilla-extract/css';
-import { borders, fonts, surfaces, text, tones } from './tokens';
-import { field } from './modal.css';
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { borders, fonts, surfaces, text, tones } from '../styles/tokens';
+import { field } from '../styles/modal.css';
 
 export const cliArgsBox = style({
   marginTop: '4px',
@@ -102,4 +102,39 @@ export const cliArgFlag = style({
 export const cliArgDesc = style({
   fontSize: '0.76rem',
   color: text.secondary,
+});
+
+export const modelScanStatus = style({
+  fontSize: '0.78rem',
+  padding: '5px 9px',
+  borderRadius: '6px',
+  border: '1px solid transparent',
+});
+
+export const modelScanStatusVariant = styleVariants({
+  idle: {
+    color: tones.neutral.color,
+    background: tones.neutral.background,
+    borderColor: tones.neutral.border,
+  },
+  scanning: {
+    color: tones.info.color,
+    background: tones.info.background,
+    borderColor: tones.info.border,
+  },
+  success: {
+    color: tones.positive.color,
+    background: tones.positive.background,
+    borderColor: tones.positive.border,
+  },
+  warning: {
+    color: tones.caution.color,
+    background: tones.caution.background,
+    borderColor: tones.caution.border,
+  },
+  error: {
+    color: tones.critical.color,
+    background: tones.critical.background,
+    borderColor: tones.critical.border,
+  },
 });

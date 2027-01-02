@@ -10,6 +10,9 @@ import {
 import { FolderGit2, Plus, Star, Trash2 } from 'lucide-react';
 import { createRepoId, deriveRepoName } from '../../shared/repos';
 import type { RepoEntry } from '../../shared/types';
+import * as baseStyles from '../styles/base.css';
+import * as modalStyles from '../styles/modal.css';
+import * as styles from './RepoListEditor.css';
 
 interface RepoListEditorProps {
   repos: RepoEntry[];
@@ -41,13 +44,13 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
   }
 
   return (
-    <div className="repo-editor-list">
-      <div className="repo-editor-header">
+    <div className={styles.repoEditorList}>
+      <div className={styles.repoEditorHeader}>
         <Text size="small" weight="strong">
           Repositories ({repos.length})
         </Text>
         <Button type="button" size="small" variant="soft" onClick={handleAddRepo}>
-          <span className="braid-btn-inner">
+          <span className={baseStyles.braidBtnInner}>
             <Plus size={14} />
             Add Repository
           </span>
@@ -59,8 +62,8 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
           const isDefault = repo.id === defaultRepoId;
           const displayLabel = repo.name.trim() || deriveRepoName(repo.path, `Repo ${index + 1}`);
           return (
-            <div key={repo.id} className="repo-editor-item" data-repo-id={repo.id}>
-              <div className="repo-editor-item-header">
+            <div key={repo.id} className={styles.repoEditorItem} data-repo-id={repo.id}>
+              <div className={styles.repoEditorItemHeader}>
                 <Inline space="xsmall" alignY="center">
                   <FolderGit2 size={14} />
                   <Text size="small" weight="medium">
@@ -72,7 +75,7 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
                   {!isDefault && (
                     <button
                       type="button"
-                      className="btn"
+                      className={baseStyles.btn}
                       onClick={() => onChange(repos, repo.id)}
                       title="Set as default repository"
                     >
@@ -83,7 +86,7 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
                   {repos.length > 1 && (
                     <button
                       type="button"
-                      className="btn"
+                      className={baseStyles.btn}
                       onClick={() => handleRemoveRepo(repo.id)}
                       aria-label={`Remove repository ${displayLabel}`}
                       title="Remove repository"
@@ -137,11 +140,11 @@ interface CardRepoFieldProps {
 export function CardRepoField({ repos, value, disabled, onChange }: CardRepoFieldProps) {
   if (repos.length <= 1) return null;
   return (
-    <div className="field">
+    <div className={modalStyles.field}>
       <label htmlFor="card-detail-repo">Repository</label>
       <select
         id="card-detail-repo"
-        className="select"
+        className={modalStyles.select}
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}

@@ -26,10 +26,9 @@ import {
 } from '../resolve-conflict';
 import { CardKeyBadge } from './CardKeyBadge';
 import * as baseStyles from '../styles/base.css';
-import * as cardStyles from '../styles/card.css';
 import { cx } from '../styles/cx';
-import * as progressStyles from '../styles/progress.css';
-import * as progressLogsStyles from '../styles/progress-logs.css';
+import * as cardStyles from './BoardCard.css';
+import * as progressStyles from './AgentProgressPanel.css';
 
 interface BoardCardProps {
   card: Card;
@@ -99,7 +98,7 @@ export function BoardCard({
       <div className={cardStyles.cardHeaderRow}>
         <CardKeyBadge card={card} />
         {repoName && (
-          <span className="card-repo-badge" title={`Repository: ${repoName}`}>
+          <span className={cardStyles.cardRepoBadge} data-testid="card-repo-badge" title={`Repository: ${repoName}`}>
             <FolderGit2 size={10} aria-hidden="true" />
             {repoName}
           </span>
@@ -113,14 +112,14 @@ export function BoardCard({
       {runningSummary && card.agentProgress && (
         <div
           className={cx(
-            progressStyles.cardProgress,
-            progressStyles.cardProgressHealth[
-              runningSummary.health as keyof typeof progressStyles.cardProgressHealth
+            cardStyles.cardProgress,
+            cardStyles.cardProgressHealth[
+              runningSummary.health as keyof typeof cardStyles.cardProgressHealth
             ],
           )}
         >
-          <div className={progressStyles.cardProgressRow}>
-            <span className={progressStyles.cardProgressStatus}>
+          <div className={cardStyles.cardProgressRow}>
+            <span className={cardStyles.cardProgressStatus}>
               <span
                 className={cx(
                   progressStyles.progressDot,
@@ -133,8 +132,8 @@ export function BoardCard({
               {card.agentProgress.mode !== 'implement' && (
                 <span
                   className={cx(
-                    progressLogsStyles.cardModeTag,
-                    progressLogsStyles.runModeVariant[card.agentProgress.mode],
+                    cardStyles.cardModeTag,
+                    progressStyles.runModeVariant[card.agentProgress.mode],
                   )}
                   data-testid="card-mode-tag"
                 >
@@ -142,18 +141,18 @@ export function BoardCard({
                 </span>
               )}
             </span>
-            <span className={progressStyles.cardProgressTimer}>
+            <span className={cardStyles.cardProgressTimer}>
               <Clock size={11} />
               {runningSummary.elapsedLabel}
             </span>
           </div>
           <div
-            className={progressStyles.cardProgressActivity}
+            className={cardStyles.cardProgressActivity}
             title={card.agentProgress.currentActivity}
           >
             {card.agentProgress.currentActivity}
           </div>
-          <div className={progressStyles.cardProgressSub}>
+          <div className={cardStyles.cardProgressSub}>
             {runningSummary.activityStatusText}
           </div>
         </div>

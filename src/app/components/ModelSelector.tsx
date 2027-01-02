@@ -3,7 +3,7 @@ import type { LocalModelsState } from '../../shared/types';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
-import * as headerStyles from '../styles/header.css';
+import * as headerStyles from './ModelSelector.css';
 
 interface ModelSelectorProps {
   selectedModel?: string;

@@ -2,7 +2,7 @@ import { AlertTriangle, Pause, Play, RefreshCw } from 'lucide-react';
 import type { RefreshDisplayState } from '../refresh-state.js';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
-import * as headerStyles from '../styles/header.css';
+import * as headerStyles from './RefreshControl.css';
 
 export interface RefreshControlProps {
   display: RefreshDisplayState;

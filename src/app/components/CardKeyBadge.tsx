@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
 import { buildCardShareUrl } from '../../shared/card-key';
 import type { Card } from '../../shared/types';
-import * as cardStyles from '../styles/card.css';
+import * as cardStyles from './CardKeyBadge.css';
 import { cx } from '../styles/cx';
 
 interface CardKeyBadgeProps {

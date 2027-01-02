@@ -10,8 +10,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { StatusBanners } from './components/StatusBanners';
 import { useBoardSync } from './hooks/useBoardSync';
 import { useLocalModels } from './hooks/useLocalModels';
-import * as baseStyles from './styles/base.css';
-import * as boardStyles from './styles/board.css';
+import * as appStyles from './App.css';
 
 export default function App() {
   const {
@@ -99,7 +98,7 @@ export default function App() {
   const maxConcurrentCards = normalizeMaxConcurrentCards(state.config.maxConcurrentCards);
 
   return (
-    <div className={baseStyles.app}>
+    <div className={appStyles.app}>
       <BoardHeader
         connected={connected}
         repoPath={state.config.repoPath}
@@ -140,7 +139,7 @@ export default function App() {
         onDismissSyncNotice={() => setRecentSyncNotice(null)}
       />
 
-      <main className={boardStyles.board} data-testid="board">
+      <main className={appStyles.board} data-testid="board">
         {COLUMNS.map((col) => (
           <BoardColumn
             key={col.id}

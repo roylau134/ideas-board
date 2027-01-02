@@ -19,7 +19,7 @@ import type {
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
-import * as feedbackStyles from '../styles/modal-feedback.css';
+import * as feedbackStyles from './CardModalFooter.css';
 
 interface CardModalFooterProps {
   column: Card['column'];

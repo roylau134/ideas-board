@@ -13,7 +13,7 @@ flowchart TD
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
         Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards, requirePlanApproval & Local Model Scan), CardModal (incl. Cancel Card),\nCardPlanSection, CardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
-        Styles["src/app/styles/index.ts -> src/app/styles/*.css.ts + tokens.ts\nvanilla-extract stylesheets powered by Braid vars (base, header, board, card, card-detail, modal, modal-feedback, plan, progress, progress-logs, prompt-modal)"]
+        Styles["Colocated *.css.ts (App.css.ts & components/*.css.ts) + shared src/app/styles/{base,modal}.css.ts, tokens.ts, cx.ts\nScoped vanilla-extract style() / styleVariants() powered by Braid vars"]
         RefreshHelper["src/app/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]
         PickupHelper["src/app/pickup-state.ts\ncountPickupCards() / computePickupDisplayState()"]

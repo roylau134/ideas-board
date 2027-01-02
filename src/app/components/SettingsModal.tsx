@@ -30,9 +30,9 @@ import {
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 import * as baseStyles from '../styles/base.css';
-import * as cliArgsStyles from '../styles/cli-args.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
+import * as cliArgsStyles from './SettingsModal.css';
 import { RepoListEditor } from './RepoListEditor';
 
 interface SettingsModalProps {
@@ -289,8 +289,8 @@ export function SettingsModal({
               </Columns>
               <div
                 className={cx(
-                  modalStyles.modelScanStatus,
-                  modalStyles.modelScanStatusVariant[scanStatus.tone],
+                  cliArgsStyles.modelScanStatus,
+                  cliArgsStyles.modelScanStatusVariant[scanStatus.tone],
                 )}
                 data-testid="model-scan-status"
                 data-tone={scanStatus.tone}

@@ -1,5 +1,5 @@
 import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
-import { borders, tones } from './tokens';
+import { borders, tones } from '../styles/tokens';
 
 export const creditAlert = style({
   display: 'flex',

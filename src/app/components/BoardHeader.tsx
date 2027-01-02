@@ -7,7 +7,7 @@ import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
-import * as headerStyles from '../styles/header.css';
+import * as headerStyles from './BoardHeader.css';
 
 interface BoardHeaderProps {
   connected: boolean;
@@ -101,6 +101,7 @@ export function BoardHeader({
           <button
             type="button"
             className={headerStyles.repoPill}
+            data-testid="repo-pill"
             onClick={onOpenSettings}
             title={repoPath || 'Set local repo path...'}
           >

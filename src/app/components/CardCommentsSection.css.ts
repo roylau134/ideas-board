@@ -1,84 +1,6 @@
-import { style } from '@vanilla-extract/css';
-import { borders, surfaces, text, tones } from './tokens';
-import { commentAgent } from './modal.css';
-
-export const modalCardDetail = style({
-  maxWidth: 'min(1160px, 95vw)',
-  height: 'min(88vh, 860px)',
-  '@media': {
-    '(max-width: 860px)': {
-      height: 'auto',
-      maxHeight: '92vh',
-    },
-  },
-});
-
-export const modalBodyCardDetail = style({
-  padding: 0,
-  overflow: 'hidden',
-  flex: 1,
-  minHeight: 0,
-  display: 'block',
-  '@media': {
-    '(max-width: 860px)': {
-      overflowY: 'auto',
-    },
-  },
-});
-
-export const cardDetailLayout = style({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.05fr)',
-  height: '100%',
-  minHeight: 0,
-  '@media': {
-    '(max-width: 860px)': {
-      gridTemplateColumns: '1fr',
-      height: 'auto',
-    },
-  },
-});
-
-export const cardDetailMain = style({
-  padding: '18px',
-  overflowY: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '14px',
-  borderRight: `1px solid ${borders.standard}`,
-  minHeight: 0,
-  '@media': {
-    '(max-width: 860px)': {
-      borderRight: 'none',
-      borderBottom: `1px solid ${borders.standard}`,
-      overflowY: 'visible',
-    },
-  },
-});
-
-export const cardDetailDescription = style({
-  background: surfaces.subtle,
-  border: `1px solid ${borders.standard}`,
-  borderRadius: '8px',
-  padding: '10px 12px',
-  fontSize: '0.85rem',
-  lineHeight: 1.55,
-});
-
-export const cardDetailComments = style({
-  padding: '16px 18px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '12px',
-  minHeight: 0,
-  overflow: 'hidden',
-  background: surfaces.subtle,
-  '@media': {
-    '(max-width: 860px)': {
-      overflow: 'visible',
-    },
-  },
-});
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { borders, fonts, surfaces, text, tones } from '../styles/tokens';
+import { btnContinue } from '../styles/base.css';
 
 export const jiraCommentsHeader = style({
   display: 'flex',
@@ -177,6 +99,10 @@ export const jiraComment = style({
   whiteSpace: 'normal',
 });
 
+export const commentAgent = style({
+  borderColor: tones.info.border,
+});
+
 export const jiraCommentAvatar = style({
   width: '30px',
   height: '30px',
@@ -268,6 +194,59 @@ export const commentMarkdown = style({
   lineHeight: 1.55,
 });
 
+export const commentHeaderMeta = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '8px',
+});
+
+export const commentRawToggle = style({
+  background: 'transparent',
+  border: `1px solid ${borders.standard}`,
+  borderRadius: '999px',
+  color: text.secondary,
+  fontSize: '0.68rem',
+  padding: '1px 7px',
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      color: text.primary,
+      borderColor: borders.strong,
+    },
+  },
+});
+
+export const agentLogList = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4px',
+  whiteSpace: 'normal',
+});
+
+export const agentLogRow = style({
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: '6px',
+  fontSize: '0.82rem',
+  lineHeight: 1.4,
+  color: text.primary,
+});
+
+export const agentLogRowKind = styleVariants({
+  tool_done: { color: text.secondary, fontSize: '0.78rem' },
+  thinking: { color: text.secondary, fontStyle: 'italic' },
+  warning: { color: text.caution },
+  error: { color: text.critical },
+  result: { color: text.positive, fontWeight: 500 },
+});
+
+export const commentRawText = style({
+  fontFamily: fonts.mono,
+  fontSize: '0.76rem',
+  color: text.secondary,
+  whiteSpace: 'pre-wrap',
+});
+
 export const jiraCommentComposer = style({
   flexShrink: 0,
   display: 'flex',
@@ -301,4 +280,61 @@ export const jiraCommentFormFooter = style({
 export const jiraCommentHint = style({
   fontSize: '0.72rem',
   color: text.secondary,
+});
+
+export const commentContinueBar = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  gap: '8px',
+  padding: '7px 10px',
+  borderRadius: '8px',
+  background: tones.info.background,
+  border: `1px solid ${tones.info.border}`,
+});
+
+export const commentContinueLabel = style({
+  fontSize: '0.78rem',
+  color: tones.info.color,
+});
+
+export const commentContinueActions = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+});
+
+globalStyle(`${commentContinueBar} ${btnContinue}`, {
+  background: surfaces.formAccent,
+  borderColor: borders.accent,
+  color: text.inverted,
+  fontSize: '0.76rem',
+  padding: '4px 9px',
+});
+
+globalStyle(`${commentContinueBar} ${btnContinue}:hover:not(:disabled)`, {
+  background: surfaces.formAccentHover,
+  borderColor: borders.accent,
+});
+
+export const commentContinueDismiss = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '24px',
+  height: '24px',
+  padding: 0,
+  borderRadius: '5px',
+  border: '1px solid transparent',
+  background: 'transparent',
+  color: text.secondary,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover': {
+      borderColor: borders.standard,
+      background: surfaces.hover,
+      color: text.primary,
+    },
+  },
 });

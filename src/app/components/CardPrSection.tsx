@@ -2,9 +2,10 @@ import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 import { isTerminalColumn, type Card } from '../../shared/types';
 import { getPrStatusBadge, type CardSyncFeedback } from '../pr-status';
 import * as baseStyles from '../styles/base.css';
-import * as cardStyles from '../styles/card.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
+import * as cardStyles from './BoardCard.css';
+import * as prStyles from './CardPrSection.css';
 
 interface CardPrSectionProps {
   card: Card;
@@ -65,10 +66,10 @@ export function CardPrSection({
         )}
       </form>
       {(card.prUrl || (prStatusBadge && card.column !== 'cancelled')) && (
-        <div className={modalStyles.prLinkRow}>
+        <div className={prStyles.prLinkRow}>
           {card.prUrl && (
             <a
-              className={modalStyles.prLink}
+              className={prStyles.prLink}
               data-testid="pr-link"
               href={card.prUrl}
               target="_blank"
@@ -99,8 +100,8 @@ export function CardPrSection({
       {prSyncFeedback && (
         <div
           className={cx(
-            modalStyles.prSyncFeedback,
-            modalStyles.prSyncFeedbackVariant[prSyncFeedback.tone],
+            prStyles.prSyncFeedback,
+            prStyles.prSyncFeedbackVariant[prSyncFeedback.tone],
           )}
           data-testid="pr-sync-feedback"
           data-tone={prSyncFeedback.tone}

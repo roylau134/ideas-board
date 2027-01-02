@@ -16,10 +16,10 @@ import { CardPlanSection } from './CardPlanSection';
 import { CardPrSection } from './CardPrSection';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import * as baseStyles from '../styles/base.css';
-import * as cardStyles from '../styles/card.css';
-import * as detailStyles from '../styles/card-detail.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
+import * as cardStyles from './BoardCard.css';
+import * as detailStyles from './CardModal.css';
 import { CardRepoField } from './RepoListEditor';
 
 interface CardModalProps {
@@ -272,7 +272,7 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
             <div className={detailStyles.cardDetailMain} data-testid="card-detail-main">
               <div className={modalStyles.field}>
                 <label>Status Column</label>
-                <div className={modalStyles.statusSelectRow}>
+                <div className={detailStyles.statusSelectRow}>
                   <select
                     className={modalStyles.select}
                     data-testid="status-select"
@@ -298,7 +298,7 @@ export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncSta
                   )}
                 </div>
                 {card.column === 'cancelled' && (
-                  <div className={modalStyles.cancelledNotice} data-testid="cancelled-notice" role="status">
+                  <div className={detailStyles.cancelledNotice} data-testid="cancelled-notice" role="status">
                     <Ban size={14} />
                     <span>
                       This card is <strong>Cancelled</strong> and will not move forward. Change its

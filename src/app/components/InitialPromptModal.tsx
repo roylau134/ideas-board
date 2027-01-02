@@ -5,8 +5,8 @@ import { getAgentTaskModeLabel } from '../resolve-conflict';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
-import * as progressStyles from '../styles/progress.css';
-import * as promptModalStyles from '../styles/prompt-modal.css';
+import * as progressStyles from './AgentProgressPanel.css';
+import * as promptModalStyles from './InitialPromptModal.css';
 
 interface InitialPromptModalProps {
   progress: AgentProgress;

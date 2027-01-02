@@ -11,9 +11,7 @@ import {
 import { getAgentTaskModeLabel } from '../resolve-conflict';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
-import * as progressStyles from '../styles/progress.css';
-import * as progressLogsStyles from '../styles/progress-logs.css';
-import * as promptModalStyles from '../styles/prompt-modal.css';
+import * as progressStyles from './AgentProgressPanel.css';
 import { InitialPromptModal } from './InitialPromptModal';
 
 interface AgentProgressPanelProps {
@@ -88,7 +86,7 @@ export function AgentProgressPanel({
             <span
               className={cx(
                 progressStyles.progressTag,
-                progressLogsStyles.runModeVariant[progress.mode],
+                progressStyles.runModeVariant[progress.mode],
               )}
             >
               {getAgentTaskModeLabel(progress.mode)}
@@ -137,7 +135,7 @@ export function AgentProgressPanel({
       </div>
 
       {progress.recentSteps.length > 0 && (
-        <div className={progressLogsStyles.progressSteps} ref={stepsRef}>
+        <div className={progressStyles.progressSteps} ref={stepsRef}>
           {collapseConsecutiveLogEntries(
             progress.recentSteps
               .map((step) => formatReadableLogLine(step))
@@ -146,22 +144,22 @@ export function AgentProgressPanel({
             <div
               key={`${idx}-${entry.raw}`}
               className={cx(
-                progressLogsStyles.progressStep,
-                progressLogsStyles.progressStepKind[
-                  entry.kind as keyof typeof progressLogsStyles.progressStepKind
+                progressStyles.progressStep,
+                progressStyles.progressStepKind[
+                  entry.kind as keyof typeof progressStyles.progressStepKind
                 ],
               )}
               data-testid="progress-step"
               title={entry.raw}
             >
               {entry.timestamp && (
-                <span className={progressLogsStyles.logTime}>{entry.timestamp}</span>
+                <span className={progressStyles.logTime}>{entry.timestamp}</span>
               )}
-              {entry.icon && <span className={progressLogsStyles.logIcon}>{entry.icon}</span>}
-              <span className={progressLogsStyles.logText}>{entry.text}</span>
+              {entry.icon && <span className={progressStyles.logIcon}>{entry.icon}</span>}
+              <span className={progressStyles.logText}>{entry.text}</span>
               {entry.count && entry.count > 1 && (
                 <span
-                  className={progressLogsStyles.logRepeatBadge}
+                  className={progressStyles.logRepeatBadge}
                   data-testid="log-repeat-badge"
                   title={`Repeated ${entry.count} times`}
                 >
@@ -174,10 +172,10 @@ export function AgentProgressPanel({
       )}
 
       {hasInitialPrompt && (
-        <div className={promptModalStyles.progressPanelFooter}>
+        <div className={progressStyles.progressPanelFooter}>
           <button
             type="button"
-            className={cx(baseStyles.btn, baseStyles.btnSm, promptModalStyles.progressPromptBtn)}
+            className={cx(baseStyles.btn, baseStyles.btnSm, progressStyles.progressPromptBtn)}
             onClick={() => setShowPromptModal(true)}
           >
             <FileText size={13} />

@@ -21,7 +21,7 @@ import { MarkdownRenderer } from './MarkdownRenderer';
 import * as baseStyles from '../styles/base.css';
 import { cx } from '../styles/cx';
 import * as modalStyles from '../styles/modal.css';
-import * as planStyles from '../styles/plan.css';
+import * as planStyles from './CardPlanSection.css';
 
 interface CardPlanSectionProps {
   card: Card;
