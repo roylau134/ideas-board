@@ -1,3 +1,4 @@
+import { Box } from 'braid-design-system';
 import mermaid from 'mermaid';
 import { useEffect, useId, useState } from 'react';
 
@@ -65,27 +66,27 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
 
   if (error) {
     return (
-      <div>
-        <div className={planStyles.mdMermaidError}>
+      <Box>
+        <Box className={planStyles.mdMermaidError}>
           Mermaid diagram error: {error}
-        </div>
-        <pre className={markdownStyles.mdCodeBlock}>
-          <code>{code}</code>
-        </pre>
-      </div>
+        </Box>
+        <Box component="pre" className={markdownStyles.mdCodeBlock}>
+          <Box component="code">{code}</Box>
+        </Box>
+      </Box>
     );
   }
 
   if (!svg) {
     return (
-      <div className={planStyles.mdMermaidLoading}>
+      <Box className={planStyles.mdMermaidLoading}>
         Rendering system flow diagram…
-      </div>
+      </Box>
     );
   }
 
   return (
-    <div
+    <Box
       className={planStyles.mdMermaidDiagram}
       data-testid="md-mermaid-diagram"
       role="img"

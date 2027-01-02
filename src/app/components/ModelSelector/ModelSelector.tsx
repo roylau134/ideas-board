@@ -1,3 +1,4 @@
+import { Box } from 'braid-design-system';
 import { Cpu, RefreshCw } from 'lucide-react';
 
 import { useLocalModelsContext } from '../../context/LocalModelsContext/LocalModelsContext';
@@ -30,7 +31,7 @@ export function ModelSelector() {
   const hasError = scanStatus.tone === 'error';
 
   return (
-    <div
+    <Box
       className={cx(
         headerStyles.modelSelector,
         hasError && headerStyles.modelSelectorError,
@@ -43,27 +44,32 @@ export function ModelSelector() {
         className={headerStyles.modelSelectorIcon}
         aria-hidden="true"
       />
-      <select
+      <Box
+        component="select"
         className={headerStyles.modelSelect}
         aria-label="Available LLM model"
         value={agentModel ?? ''}
         disabled={updatingModel}
-        onChange={(e) => void selectModel(e.target.value)}
+        onChange={(e) =>
+          void selectModel((e.currentTarget as HTMLSelectElement).value)
+        }
       >
-        <option value="" className={headerStyles.modelOption}>
+        <Box component="option" value="" className={headerStyles.modelOption}>
           Default model
-        </option>
+        </Box>
         {options.map((opt) => (
-          <option
+          <Box
+            component="option"
             key={opt.id}
             value={opt.id}
             className={headerStyles.modelOption}
           >
             {opt.label}
-          </option>
+          </Box>
         ))}
-      </select>
-      <button
+      </Box>
+      <Box
+        component="button"
         type="button"
         className={headerStyles.modelScanBtn}
         onClick={() => void scanModels()}
@@ -75,8 +81,8 @@ export function ModelSelector() {
           size={12}
           className={scanningModels ? baseStyles.spin : undefined}
         />
-        <span>{scanningModels ? 'Scanning...' : 'Scan'}</span>
-      </button>
-    </div>
+        <Box component="span">{scanningModels ? 'Scanning...' : 'Scan'}</Box>
+      </Box>
+    </Box>
   );
 }

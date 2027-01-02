@@ -62,10 +62,10 @@ All test and build commands live in [package.json](../package.json):
 
 | Command | Trophy Layer(s) | What It Runs |
 | --- | --- | --- |
-| `pnpm lint` | **Base** | `eslint .` — ESLint flat config (`eslint.config.js`) across `src/**/*.{ts,tsx}` and `e2e/**/*.ts` (TypeScript, import order, React hooks & refresh) |
-| `pnpm run format:check` | **Base** | `prettier --check "src/**/*.{ts,tsx}" "e2e/**/*.ts"` — verifies Prettier formatting against `.prettierrc` (`pnpm run format` to auto-format) |
+| `pnpm lint` | **Base** | `eslint .` — ESLint flat config (`eslint.config.js`) across `src/**/*.{ts,tsx}`, `e2e/**/*.ts`, and `eslint-rules/**/*.{js,ts}` (TypeScript, import order, React hooks & refresh, and `braid/no-native-html-elements`) |
+| `pnpm run format:check` | **Base** | `prettier --check "src/**/*.{ts,tsx}" "e2e/**/*.ts" "eslint-rules/**/*.{js,ts}"` — verifies Prettier formatting against `.prettierrc` (`pnpm run format` to auto-format) |
 | `pnpm run build` | **Base** | `tsc -b && vite build` — strict TypeScript checks across `src/` (including colocated `*.test.ts`) + production frontend bundle into `dist/` |
-| `pnpm test` | **Stem + Body** (+ embedded UI check) | `tsx --test "src/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, and doc-integrity suites under `src/` |
+| `pnpm test` | **Stem + Body** (+ embedded UI check) | `tsx --test "src/**/*.test.ts" "src/**/*.test.tsx" "eslint-rules/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, ESLint rule, and doc-integrity suites |
 | `pnpm run test:e2e` | **Base + Top** | `pnpm run build && playwright test` — builds `dist/` and runs all real-browser Playwright specs under `e2e/` |
 | `pnpm run test:all` | **All 4 Layers** | `pnpm test && pnpm run test:e2e` — full pre-PR verification across every layer |
 
@@ -106,6 +106,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - Production Vite bundle check (`pnpm run build`).
 
 ### Layer 2 — Stem (Focused Colocated Unit Tests)
+- `eslint-rules/no-native-html-elements.test.ts` — Custom ESLint rule (`braid/no-native-html-elements`) enforcing Braid Design System primitives and rejecting native HTML JSX elements across `src/app/**/*.tsx`.
 - `src/app/comment-action/comment-action.test.ts` — Post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply).
 - `src/app/comment-format/comment-format.test.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`).
 - `src/app/context/BoardContext/BoardContext.test.tsx` — `BoardProvider` / `useBoard` guard error, default board state, derived counts, repo filter, and mutation callbacks.

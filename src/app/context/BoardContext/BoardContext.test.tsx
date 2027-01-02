@@ -28,9 +28,9 @@ describe('BoardContext', () => {
     function Consumer() {
       captured = useBoard();
       return (
-        <div>
+        <>
           {`${captured.state.cards.length}:${captured.runningCount}:${captured.maxConcurrentCards}:${captured.selectedRepoFilter}:${captured.visibleCards.length}`}
-        </div>
+        </>
       );
     }
 
@@ -40,7 +40,7 @@ describe('BoardContext', () => {
       </BoardProvider>,
     );
 
-    assert.equal(html, '<div>0:0:2:all:0</div>');
+    assert.equal(html, '0:0:2:all:0');
     assert.ok(captured !== null);
     const ctx: BoardContextValue = captured;
     assert.equal(ctx.connected, false);

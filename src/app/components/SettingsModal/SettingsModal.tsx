@@ -20,8 +20,6 @@ import {
 } from '../../../shared/card-key/card-key';
 import {
   extractCliBinaryName,
-  isCliArgEnabled,
-  toggleCliArg,
   type CliArgOption,
 } from '../../../shared/cli-args/cli-args';
 import {
@@ -43,6 +41,8 @@ import {
 } from '../../model-state/model-state';
 import { cx } from '../../styles/cx';
 import { RepoListEditor } from '../RepoListEditor/RepoListEditor';
+
+import { CliArgsPanel } from './CliArgsPanel';
 
 import * as baseStyles from '../../styles/base.css';
 import * as modalStyles from '../../styles/modal.css';
@@ -153,7 +153,7 @@ export function SettingsModal() {
   }
 
   return (
-    <div className={modalStyles.modalBackdrop} onClick={onClose}>
+    <Box className={modalStyles.modalBackdrop} onClick={onClose}>
       <Box
         component="form"
         background="surface"
@@ -164,18 +164,19 @@ export function SettingsModal() {
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSave}
       >
-        <div className={modalStyles.modalHeader}>
+        <Box className={modalStyles.modalHeader}>
           <Heading level="4">Repository &amp; Agent Settings</Heading>
-          <button
+          <Box
+            component="button"
             type="button"
             className={baseStyles.btn}
             onClick={onClose}
             aria-label="Close settings modal"
           >
             <X size={15} />
-          </button>
-        </div>
-        <div className={modalStyles.modalBody}>
+          </Box>
+        </Box>
+        <Box className={modalStyles.modalBody}>
           <Stack space="medium">
             <RepoListEditor
               repos={repos}
@@ -202,82 +203,16 @@ export function SettingsModal() {
                   setForm({ ...form, agentCommand: e.currentTarget.value })
                 }
               />
-              {(loadingCliArgs || cliArgOptions.length > 0) && (
-                <div
-                  className={cliArgsStyles.cliArgsBox}
-                  data-testid="cli-args-box"
-                  role="group"
-                  aria-label={`Available ${cliBinaryName} CLI arguments`}
-                >
-                  <div className={cliArgsStyles.cliArgsHeader}>
-                    <span>
-                      Available{' '}
-                      <code className={cliArgsStyles.cliArgsCode}>
-                        {cliBinaryName}
-                      </code>{' '}
-                      CLI Arguments (from{' '}
-                      <code className={cliArgsStyles.cliArgsCode}>--help</code>)
-                    </span>
-                    <button
-                      type="button"
-                      className={cx(
-                        baseStyles.btn,
-                        cliArgsStyles.cliArgsRefreshBtn,
-                      )}
-                      onClick={() => void handleRefreshCliArgs()}
-                      disabled={loadingCliArgs}
-                      title={`Refresh ${cliBinaryName} --help arguments`}
-                    >
-                      <RefreshCw
-                        size={12}
-                        className={loadingCliArgs ? baseStyles.spin : undefined}
-                      />
-                      {loadingCliArgs ? 'Fetching...' : 'Refresh'}
-                    </button>
-                  </div>
-                  {cliArgOptions.length > 0 && (
-                    <div className={cliArgsStyles.cliArgsList}>
-                      {cliArgOptions.map((option) => {
-                        const checked = isCliArgEnabled(
-                          form.agentCommand,
-                          option,
-                        );
-                        return (
-                          <label
-                            key={option.flag}
-                            className={cliArgsStyles.cliArgItem}
-                            data-testid="cli-arg-item"
-                          >
-                            <input
-                              type="checkbox"
-                              className={cliArgsStyles.cliArgCheckbox}
-                              checked={checked}
-                              onChange={(e) =>
-                                setForm({
-                                  ...form,
-                                  agentCommand: toggleCliArg(
-                                    form.agentCommand,
-                                    option,
-                                    e.target.checked,
-                                  ),
-                                })
-                              }
-                            />
-                            <span className={cliArgsStyles.cliArgText}>
-                              <code className={cliArgsStyles.cliArgFlag}>
-                                {option.label}
-                              </code>
-                              <span className={cliArgsStyles.cliArgDesc}>
-                                {option.description}
-                              </span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
+              <CliArgsPanel
+                cliBinaryName={cliBinaryName}
+                agentCommand={form.agentCommand}
+                cliArgOptions={cliArgOptions}
+                loadingCliArgs={loadingCliArgs}
+                onRefresh={() => void handleRefreshCliArgs()}
+                onChangeCommand={(agentCommand) =>
+                  setForm({ ...form, agentCommand })
+                }
+              />
             </Stack>
             <Stack space="xsmall">
               <Columns space="small" alignY="bottom">
@@ -292,13 +227,13 @@ export function SettingsModal() {
                     }
                   >
                     {[
-                      <option key="__default" value="">
+                      <Box component="option" key="__default" value="">
                         Default (CLI default)
-                      </option>,
+                      </Box>,
                       ...modelOptions.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
+                        <Box component="option" key={opt.id} value={opt.id}>
                           {opt.label}
-                        </option>
+                        </Box>
                       )),
                     ]}
                   </Dropdown>
@@ -310,17 +245,17 @@ export function SettingsModal() {
                     onClick={() => void scanModels(form.agentCommand)}
                     loading={scanningModels}
                   >
-                    <span className={baseStyles.braidBtnInner}>
+                    <Box component="span" className={baseStyles.braidBtnInner}>
                       <RefreshCw
                         size={14}
                         className={scanningModels ? baseStyles.spin : undefined}
                       />
                       {scanningModels ? 'Scanning...' : 'Scan Models'}
-                    </span>
+                    </Box>
                   </Button>
                 </Column>
               </Columns>
-              <div
+              <Box
                 className={cx(
                   cliArgsStyles.modelScanStatus,
                   cliArgsStyles.modelScanStatusVariant[scanStatus.tone],
@@ -332,7 +267,7 @@ export function SettingsModal() {
                 <Text size="xsmall" tone="secondary">
                   {scanStatus.text}
                 </Text>
-              </div>
+              </Box>
             </Stack>
             <TextField
               id="settings-auto-pick-delay"
@@ -373,8 +308,8 @@ export function SettingsModal() {
               }
             />
           </Stack>
-        </div>
-        <div className={modalStyles.modalFooter}>
+        </Box>
+        <Box className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
               <Button
@@ -390,8 +325,8 @@ export function SettingsModal() {
               </Button>
             </Inline>
           </Box>
-        </div>
+        </Box>
       </Box>
-    </div>
+    </Box>
   );
 }

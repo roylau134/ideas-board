@@ -1,3 +1,4 @@
+import { Box, Strong } from 'braid-design-system';
 import { Check, Copy, FileText, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -50,7 +51,7 @@ export function InitialPromptModal({
   }
 
   return (
-    <div
+    <Box
       className={cx(
         modalStyles.modalBackdrop,
         promptModalStyles.promptModalBackdrop,
@@ -60,7 +61,7 @@ export function InitialPromptModal({
         onClose();
       }}
     >
-      <div
+      <Box
         className={cx(modalStyles.modal, promptModalStyles.promptModal)}
         data-testid="prompt-modal"
         role="dialog"
@@ -68,16 +69,17 @@ export function InitialPromptModal({
         aria-label="Initial LLM Prompt"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={modalStyles.modalHeader}>
-          <div className={modalStyles.modalHeaderTitle}>
+        <Box className={modalStyles.modalHeader}>
+          <Box className={modalStyles.modalHeaderTitle}>
             <FileText size={16} />
-            <strong>Initial LLM Prompt</strong>
-            <span className={progressStyles.progressTag}>
+            <Strong>Initial LLM Prompt</Strong>
+            <Box component="span" className={progressStyles.progressTag}>
               {getAgentTaskModeLabel(progress.mode)}
-            </span>
-          </div>
-          <div className={promptModalStyles.promptModalHeaderActions}>
-            <button
+            </Box>
+          </Box>
+          <Box className={promptModalStyles.promptModalHeaderActions}>
+            <Box
+              component="button"
               type="button"
               className={cx(baseStyles.btn, baseStyles.btnSm)}
               onClick={() => void handleCopy()}
@@ -85,43 +87,48 @@ export function InitialPromptModal({
             >
               {copied ? <Check size={13} /> : <Copy size={13} />}
               {copied ? 'Copied' : 'Copy'}
-            </button>
-            <button
+            </Box>
+            <Box
+              component="button"
               type="button"
               className={baseStyles.btn}
               onClick={onClose}
               aria-label="Close initial prompt modal"
             >
               <X size={15} />
-            </button>
-          </div>
-        </div>
+            </Box>
+          </Box>
+        </Box>
 
-        <div
+        <Box
           className={cx(
             modalStyles.modalBody,
             promptModalStyles.promptModalBody,
           )}
         >
-          <div className={promptModalStyles.promptModalMeta}>
-            <span>
+          <Box className={promptModalStyles.promptModalMeta}>
+            <Box component="span">
               Command:{' '}
-              <code className={promptModalStyles.promptModalCode}>
+              <Box
+                component="code"
+                className={promptModalStyles.promptModalCode}
+              >
                 {progress.command}
-              </code>
-            </span>
-            <span>
+              </Box>
+            </Box>
+            <Box component="span">
               Started: {new Date(progress.startedAt).toLocaleString()}
-            </span>
-          </div>
-          <pre
+            </Box>
+          </Box>
+          <Box
+            component="pre"
             className={promptModalStyles.promptModalContent}
             data-testid="prompt-modal-content"
           >
             {promptText}
-          </pre>
-        </div>
-      </div>
-    </div>
+          </Box>
+        </Box>
+      </Box>
+    </Box>
   );
 }

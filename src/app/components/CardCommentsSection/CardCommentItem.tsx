@@ -1,3 +1,4 @@
+import { Box, Strong } from 'braid-design-system';
 import { Bot, Server, User } from 'lucide-react';
 
 import type { Comment } from '../../../shared/types';
@@ -27,7 +28,8 @@ export function CardCommentItem({
   const segments = isAgent && !showRaw ? segmentAgentComment(c.text) : null;
 
   return (
-    <article
+    <Box
+      component="article"
       className={cx(
         detailStyles.jiraComment,
         isAgent && detailStyles.commentAgent,
@@ -36,7 +38,7 @@ export function CardCommentItem({
       data-testid="jira-comment"
       data-author={c.author}
     >
-      <div
+      <Box
         className={cx(
           detailStyles.jiraCommentAvatar,
           isAgent
@@ -54,12 +56,13 @@ export function CardCommentItem({
         ) : (
           <User size={15} />
         )}
-      </div>
-      <div className={detailStyles.jiraCommentCard}>
-        <div className={detailStyles.jiraCommentHeader}>
-          <span className={detailStyles.jiraCommentAuthor}>
-            <strong>{isAgent ? 'Agent' : isSystem ? 'Server' : 'You'}</strong>
-            <span
+      </Box>
+      <Box className={detailStyles.jiraCommentCard}>
+        <Box className={detailStyles.jiraCommentHeader}>
+          <Box component="span" className={detailStyles.jiraCommentAuthor}>
+            <Strong>{isAgent ? 'Agent' : isSystem ? 'Server' : 'You'}</Strong>
+            <Box
+              component="span"
               className={cx(
                 detailStyles.jiraRoleBadge,
                 isAgent
@@ -72,46 +75,48 @@ export function CardCommentItem({
               data-author={c.author}
             >
               {isAgent ? 'AI' : isSystem ? 'System' : 'Author'}
-            </span>
-          </span>
-          <span className={detailStyles.commentHeaderMeta}>
+            </Box>
+          </Box>
+          <Box component="span" className={detailStyles.commentHeaderMeta}>
             {isAgent && (
-              <button
+              <Box
+                component="button"
                 type="button"
                 className={detailStyles.commentRawToggle}
                 onClick={() => onToggleRaw(c.id)}
                 title={showRaw ? 'Switch to readable view' : 'Show raw output'}
               >
                 {showRaw ? 'Readable' : 'Raw'}
-              </button>
+              </Box>
             )}
-            <time
+            <Box
+              component="time"
               dateTime={c.createdAt}
               title={new Date(c.createdAt).toLocaleString()}
             >
               {formatLogTimestamp(c.createdAt, now)}
-            </time>
-          </span>
-        </div>
+            </Box>
+          </Box>
+        </Box>
 
-        <div className={detailStyles.jiraCommentContent}>
+        <Box className={detailStyles.jiraCommentContent}>
           {isAgent ? (
             showRaw ? (
-              <div
+              <Box
                 className={detailStyles.commentRawText}
                 data-testid="comment-raw-text"
               >
                 {c.text}
-              </div>
+              </Box>
             ) : (
               segments?.map((segment, segIdx) =>
                 segment.type === 'log' ? (
-                  <div
+                  <Box
                     key={`${c.id}-log-${segIdx}`}
                     className={detailStyles.agentLogList}
                   >
                     {segment.entries.map((entry, idx) => (
-                      <div
+                      <Box
                         key={`${c.id}-${segIdx}-${idx}`}
                         className={cx(
                           detailStyles.agentLogRow,
@@ -125,7 +130,8 @@ export function CardCommentItem({
                         data-source={entry.source}
                         title={entry.raw}
                       >
-                        <span
+                        <Box
+                          component="span"
                           className={cx(
                             progressLogsStyles.logSourceBadge,
                             progressLogsStyles.logSourceBadgeVariant[
@@ -136,32 +142,42 @@ export function CardCommentItem({
                           data-source={entry.source}
                         >
                           {entry.source === 'server' ? 'Server' : 'LLM'}
-                        </span>
+                        </Box>
                         {entry.timestamp && (
-                          <span className={progressLogsStyles.logTime}>
+                          <Box
+                            component="span"
+                            className={progressLogsStyles.logTime}
+                          >
                             {entry.timestamp}
-                          </span>
+                          </Box>
                         )}
                         {entry.icon && (
-                          <span className={progressLogsStyles.logIcon}>
+                          <Box
+                            component="span"
+                            className={progressLogsStyles.logIcon}
+                          >
                             {entry.icon}
-                          </span>
+                          </Box>
                         )}
-                        <span className={progressLogsStyles.logText}>
+                        <Box
+                          component="span"
+                          className={progressLogsStyles.logText}
+                        >
                           {entry.text}
-                        </span>
+                        </Box>
                         {entry.count && entry.count > 1 && (
-                          <span
+                          <Box
+                            component="span"
                             className={progressLogsStyles.logRepeatBadge}
                             data-testid="log-repeat-badge"
                             title={`Repeated ${entry.count} times`}
                           >
                             ×{entry.count}
-                          </span>
+                          </Box>
                         )}
-                      </div>
+                      </Box>
                     ))}
-                  </div>
+                  </Box>
                 ) : (
                   <MarkdownRenderer
                     key={`${c.id}-md-${segIdx}`}
@@ -177,8 +193,8 @@ export function CardCommentItem({
               className={detailStyles.commentMarkdown}
             />
           )}
-        </div>
-      </div>
-    </article>
+        </Box>
+      </Box>
+    </Box>
   );
 }
