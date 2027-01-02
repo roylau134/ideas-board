@@ -1,6 +1,7 @@
 import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
 
+import { resolveRepoColorMap } from '../../../shared/repo-color/repo-color';
 import { useBoard } from '../../context/BoardContext/BoardContext';
 import { useModals } from '../../context/ModalContext/ModalContext';
 import { cx } from '../../styles/cx';
@@ -31,6 +32,10 @@ export function BoardHeader() {
 
   const repoPath = state.config.repoPath;
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
+  const activeRepoColor =
+    repos.length > 1 && selectedRepoFilter !== 'all'
+      ? resolveRepoColorMap(repos).get(selectedRepoFilter)
+      : undefined;
 
   return (
     <Box
@@ -60,6 +65,15 @@ export function BoardHeader() {
             className={headerStyles.repoFilter}
             title="Filter board by repository"
           >
+            {activeRepoColor && (
+              <Box
+                component="span"
+                className={headerStyles.repoFilterColorDot}
+                data-repo-color={activeRepoColor.id}
+                style={{ backgroundColor: activeRepoColor.accent }}
+                aria-hidden="true"
+              />
+            )}
             <FolderGit2 size={15} className={headerStyles.repoFilterIcon} />
             <Box
               component="select"

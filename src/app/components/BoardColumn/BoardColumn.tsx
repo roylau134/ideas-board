@@ -1,6 +1,7 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
 
+import { resolveRepoColorMap } from '../../../shared/repo-color/repo-color';
 import { resolveCardRepo } from '../../../shared/repos/repos';
 import type { ColumnId } from '../../../shared/types';
 import { useBoard } from '../../context/BoardContext/BoardContext';
@@ -37,6 +38,7 @@ export function BoardColumn({ column }: BoardColumnProps) {
 
   const cards = visibleCards.filter((c) => c.column === column.id);
   const showRepoBadge = repos.length > 1;
+  const repoColorMap = showRepoBadge ? resolveRepoColorMap(repos) : null;
   const requirePlanApproval = Boolean(state.config.requirePlanApproval);
   const untrackedCount =
     column.id === 'pr_review'
@@ -186,17 +188,19 @@ export function BoardColumn({ column }: BoardColumnProps) {
             {planReviewDisplay.emptyHint}
           </Box>
         )}
-        {cards.map((card) => (
-          <BoardCard
-            key={card.id}
-            card={card}
-            repoName={
-              showRepoBadge
-                ? resolveCardRepo(card, state.config).name
-                : undefined
-            }
-          />
-        ))}
+        {cards.map((card) => {
+          const cardRepo = showRepoBadge
+            ? resolveCardRepo(card, state.config)
+            : null;
+          return (
+            <BoardCard
+              key={card.id}
+              card={card}
+              repoName={cardRepo?.name}
+              repoColor={cardRepo ? repoColorMap?.get(cardRepo.id) : undefined}
+            />
+          );
+        })}
       </Box>
     </Box>
   );

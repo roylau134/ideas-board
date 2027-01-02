@@ -118,3 +118,11 @@ export const repoFilterOption = style({
   background: surfaces.surface,
   color: text.primary,
 });
+
+export const repoFilterColorDot = style({
+  width: '8px',
+  height: '8px',
+  borderRadius: '999px',
+  flexShrink: 0,
+  border: '1px solid rgba(0, 0, 0, 0.14)',
+});

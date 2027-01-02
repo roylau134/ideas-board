@@ -43,7 +43,6 @@ import { RepoListEditor } from '../RepoListEditor/RepoListEditor';
 import { SettingsAgentTab } from '../SettingsAgentTab';
 import { SettingsWorkflowTab } from '../SettingsWorkflowTab';
 
-import * as baseStyles from '../../styles/base.css';
 import * as modalStyles from '../../styles/modal.css';
 import * as settingsStyles from './SettingsModal.css';
 
@@ -167,15 +166,15 @@ export function SettingsModal() {
       >
         <Box className={modalStyles.modalHeader}>
           <Heading level="4">Repository &amp; Agent Settings</Heading>
-          <Box
-            component="button"
+          <Button
             type="button"
-            className={baseStyles.btn}
+            size="small"
+            variant="transparent"
             onClick={onClose}
             aria-label="Close settings modal"
           >
             <X size={15} />
-          </Box>
+          </Button>
         </Box>
         <TabsProvider
           id="settings-tabs"
