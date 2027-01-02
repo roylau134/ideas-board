@@ -14,6 +14,7 @@ import {
   countPrTracking,
   extractBranchNames,
   extractPrUrl,
+  matchesOwnerRepo,
   parseGithubPrUrl,
 } from './parsers.js';
 import type { ParsedGithubPr, RemotePrInfo, SyncOptions, SyncResult } from './types.js';
@@ -92,6 +93,13 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     const cardOwnerRepo = repoOwnerById.get(cardRepo.id) ?? defaultRepo;
     const url = extractPrUrl(card, cardOwnerRepo);
     if (!url) {
+      if (card.prUrl && cardOwnerRepo) {
+        const existingPr = parseGithubPrUrl(card.prUrl);
+        if (existingPr && !matchesOwnerRepo(existingPr, cardOwnerRepo)) {
+          targetStore.updateCard(card.id, { prUrl: '' });
+          result.updatedPrUrlCardIds.push(card.id);
+        }
+      }
       if (card.column === 'pr_review' || card.column === 'request_ai_update') {
         const branches = extractBranchNames(card);
         if (branches.length > 0 && cardOwnerRepo) {
@@ -275,7 +283,10 @@ export async function runSyncMergedPrs(options?: SyncOptions): Promise<SyncResul
     }
   }
 
-  const afterCounts = countPrTracking(targetStore.getState().cards, defaultRepo);
+  const afterCounts = countPrTracking(targetStore.getState().cards, (card) => {
+    const cardRepo = resolveCardRepo(card, config);
+    return repoOwnerById.get(cardRepo.id) ?? defaultRepo;
+  });
   result.trackedPrCards = afterCounts.trackedPrCards;
   result.untrackedPrReviewCards = afterCounts.untrackedPrReviewCards;
 
