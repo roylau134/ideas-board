@@ -459,35 +459,55 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
 
     const events: BoardState[] = [];
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
-    await new Promise<void>((resolve, reject) => {
-      ws.once('open', () => resolve());
-      ws.once('error', reject);
+
+    let sawInProgress = false;
+    let resolveInitialState!: () => void;
+    const initialStateReceived = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('Timed out waiting for initial WebSocket state'));
+      }, 6000);
+      resolveInitialState = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
     });
 
+    let resolveFinished!: () => void;
     const finished = new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => {
         reject(
           new Error('Timed out waiting for conflict resolution to finish'),
         );
       }, 6000);
-      let sawInProgress = false;
-
-      ws.on('message', (raw) => {
-        const msg = JSON.parse(raw.toString()) as {
-          type: string;
-          data: BoardState;
-        };
-        if (msg.type !== 'state') return;
-        events.push(msg.data);
-        const updated = msg.data.cards.find((c) => c.id === card.id);
-        if (updated?.column === 'in_progress') {
-          sawInProgress = true;
-        } else if (sawInProgress && updated?.column === 'pr_review') {
-          clearTimeout(timeout);
-          resolve();
-        }
-      });
+      resolveFinished = () => {
+        clearTimeout(timeout);
+        resolve();
+      };
     });
+
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString()) as {
+        type: string;
+        data: BoardState;
+      };
+      if (msg.type !== 'state') return;
+      events.push(msg.data);
+      const updated = msg.data.cards.find((c) => c.id === card.id);
+      if (events.length === 1) {
+        resolveInitialState();
+      }
+      if (updated?.column === 'in_progress') {
+        sawInProgress = true;
+      } else if (sawInProgress && updated?.column === 'pr_review') {
+        resolveFinished();
+      }
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('error', reject);
+    });
+    await initialStateReceived;
 
     const firstRes = await fetch(
       `${baseUrl}/api/cards/${card.id}/resolve-conflict`,
