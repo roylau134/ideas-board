@@ -9,18 +9,18 @@ import { cx } from './cx.js';
 const stylesDir = path.dirname(fileURLToPath(import.meta.url));
 const appDir = path.resolve(stylesDir, '..');
 
-function collectCssTsFiles(dir: string): string[] {
+const collectCssTsFiles = (dir: string): string[] => {
   const results: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...collectCssTsFiles(fullPath));
     } else if (entry.isFile() && entry.name.endsWith('.css.ts')) {
       results.push(fullPath);
     }
-  }
+  });
   return results;
-}
+};
 
 describe('cx helper', () => {
   it('joins truthy class names and ignores falsy values', () => {
@@ -42,18 +42,18 @@ describe('Vanilla Extract scoped styles guard', () => {
     const rawClassSelectorPattern = /(^|[\s,>+~(])\.[a-zA-Z_-]/;
     const violations: string[] = [];
 
-    for (const filePath of files) {
+    files.forEach((filePath) => {
       const source = fs.readFileSync(filePath, 'utf8');
       const relPath = path.relative(appDir, filePath);
       const isBaseResetFile = relPath === path.join('styles', 'base.css.ts');
 
-      for (const match of source.matchAll(globalStyleCallPattern)) {
+      Array.from(source.matchAll(globalStyleCallPattern)).forEach((match) => {
         const selector = match[2];
         if (!isBaseResetFile) {
           violations.push(
             `${relPath}: globalStyle(${match[1]}${selector}${match[1]}) is only allowed in styles/base.css.ts`,
           );
-          continue;
+          return;
         }
         const withoutInterpolations = selector.replace(/\$\{[^}]+\}/g, '');
         if (rawClassSelectorPattern.test(withoutInterpolations)) {
@@ -61,8 +61,8 @@ describe('Vanilla Extract scoped styles guard', () => {
             `${relPath}: raw class selector in globalStyle(${match[1]}${selector}${match[1]})`,
           );
         }
-      }
-    }
+      });
+    });
 
     assert.deepEqual(
       violations,

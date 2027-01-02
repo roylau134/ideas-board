@@ -16,10 +16,10 @@ interface InitialPromptModalProps {
   onClose: () => void;
 }
 
-export function InitialPromptModal({
+export const InitialPromptModal = ({
   progress,
   onClose,
-}: InitialPromptModalProps) {
+}: InitialPromptModalProps) => {
   const [copied, setCopied] = useState(false);
   const promptText = progress.initialPrompt ?? '';
 
@@ -40,7 +40,7 @@ export function InitialPromptModal({
     return () => window.clearTimeout(id);
   }, [copied]);
 
-  async function handleCopy() {
+  const handleCopy = async () => {
     if (!promptText) return;
     try {
       await navigator.clipboard.writeText(promptText);
@@ -48,7 +48,7 @@ export function InitialPromptModal({
     } catch {
       setCopied(false);
     }
-  }
+  };
 
   return (
     <Box
@@ -131,4 +131,4 @@ export function InitialPromptModal({
       </Box>
     </Box>
   );
-}
+};

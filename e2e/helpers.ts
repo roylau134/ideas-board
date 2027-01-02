@@ -1,12 +1,12 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import {
   getFreePort,
+  startTestServer,
   stopChildGracefully,
-  waitForServer,
 } from '../src/server/test-helpers.js';
 
 export interface MockGithubPr {
@@ -23,12 +23,14 @@ export interface MockGithubPr {
 
 export interface IsolatedE2eServer {
   baseUrl: string;
+  port: number;
   tempDir: string;
   repoDir: string;
   dataFile: string;
   ghStateFile: string;
   setMockPrs: (prs: MockGithubPr[]) => void;
   writeStubAgent: (scriptBody: string, filename?: string) => string;
+  restart: (overrideEnv?: NodeJS.ProcessEnv) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -39,10 +41,10 @@ export interface IsolatedE2eServer {
  *   with Markdown + Mermaid content
  * - When implementing, emits `stream-json` progress and outputs `PR_URL: <prUrl>`
  */
-export function buildDefaultStubAgentScript(options?: {
+export const buildDefaultStubAgentScript = (options?: {
   prUrl?: string;
   delayMs?: number;
-}): string {
+}): string => {
   const prUrl = options?.prUrl ?? 'https://github.com/acme/demo/pull/42';
   const delayMs = options?.delayMs ?? 250;
   return `const args = process.argv.slice(2);
@@ -92,9 +94,12 @@ setTimeout(() => {
   process.exit(0);
 }, ${delayMs});
 `;
-}
+};
 
-function createMockGhExecutable(mockBinDir: string, ghStateFile: string): void {
+const createMockGhExecutable = (
+  mockBinDir: string,
+  ghStateFile: string,
+): void => {
   const ghPath = path.join(mockBinDir, 'gh');
   const script = `#!${process.execPath}
 import fs from 'node:fs';
@@ -129,22 +134,27 @@ console.error('Unsupported mock gh command:', args.join(' '));
 process.exit(1);
 `;
   fs.writeFileSync(ghPath, script, { encoding: 'utf8', mode: 0o755 });
-}
+};
 
-function initTempGitRepo(
+const initTempGitRepo = (
   repoDir: string,
   remoteUrl = 'https://github.com/acme/demo.git',
-): void {
+): void => {
   fs.mkdirSync(repoDir, { recursive: true });
   execFileSync('git', ['init', '-q'], { cwd: repoDir });
   execFileSync('git', ['remote', 'add', 'origin', remoteUrl], { cwd: repoDir });
-}
+};
 
-export async function startIsolatedE2eServer(options?: {
+export const startIsolatedE2eServer = async (options?: {
   prefix?: string;
   initialState?: Record<string, unknown>;
   remoteUrl?: string;
-}): Promise<IsolatedE2eServer> {
+  initGitRepo?: boolean;
+  mockGh?: boolean;
+  syncIntervalMs?: number;
+  extraEnv?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
+}): Promise<IsolatedE2eServer> => {
   const tempDir = fs.mkdtempSync(
     path.join(os.tmpdir(), options?.prefix ?? 'ideas-board-e2e-'),
   );
@@ -153,10 +163,17 @@ export async function startIsolatedE2eServer(options?: {
   const dataFile = path.join(tempDir, 'state.json');
   const ghStateFile = path.join(tempDir, 'gh-prs.json');
 
-  fs.mkdirSync(mockBinDir, { recursive: true });
-  initTempGitRepo(repoDir, options?.remoteUrl);
-  fs.writeFileSync(ghStateFile, '[]', 'utf8');
-  createMockGhExecutable(mockBinDir, ghStateFile);
+  const initGitRepo = options?.initGitRepo ?? true;
+  const mockGh = options?.mockGh ?? true;
+
+  if (initGitRepo) {
+    initTempGitRepo(repoDir, options?.remoteUrl);
+  }
+  if (mockGh) {
+    fs.mkdirSync(mockBinDir, { recursive: true });
+    fs.writeFileSync(ghStateFile, '[]', 'utf8');
+    createMockGhExecutable(mockBinDir, ghStateFile);
+  }
 
   if (options?.initialState) {
     fs.writeFileSync(
@@ -168,30 +185,41 @@ export async function startIsolatedE2eServer(options?: {
 
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
 
-  const child: ChildProcess = spawn(tsxBin, ['src/server/server.ts'], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      IDEAS_BOARD_DATA_FILE: dataFile,
-      IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
-      PATH: `${mockBinDir}${path.delimiter}${process.env.PATH ?? ''}`,
-    },
-    stdio: 'pipe',
-  });
+  const buildEnv = (overrideEnv?: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
+    const merged: NodeJS.ProcessEnv = {
+      ...options?.extraEnv,
+      ...overrideEnv,
+    };
+    const pathParts: string[] = [];
+    if (merged.PATH) pathParts.push(merged.PATH);
+    if (mockGh) pathParts.push(mockBinDir);
+    if (process.env.PATH && !merged.PATH?.includes(process.env.PATH)) {
+      pathParts.push(process.env.PATH);
+    }
+    if (pathParts.length > 0) {
+      merged.PATH = pathParts.join(path.delimiter);
+    }
+    return merged;
+  };
 
+  let child: ChildProcess;
   try {
-    await waitForServer(baseUrl);
+    child = await startTestServer({
+      port,
+      dataFile,
+      syncIntervalMs: options?.syncIntervalMs ?? 0,
+      env: buildEnv(),
+      timeoutMs: options?.timeoutMs,
+    });
   } catch (err) {
-    await stopChildGracefully(child);
     fs.rmSync(tempDir, { recursive: true, force: true });
     throw err;
   }
 
   return {
     baseUrl,
+    port,
     tempDir,
     repoDir,
     dataFile,
@@ -218,9 +246,19 @@ export async function startIsolatedE2eServer(options?: {
       fs.writeFileSync(scriptPath, scriptBody, 'utf8');
       return `${process.execPath} ${scriptPath}`;
     },
+    async restart(overrideEnv?: NodeJS.ProcessEnv) {
+      await stopChildGracefully(child);
+      child = await startTestServer({
+        port,
+        dataFile,
+        syncIntervalMs: options?.syncIntervalMs ?? 0,
+        env: buildEnv(overrideEnv),
+        timeoutMs: options?.timeoutMs,
+      });
+    },
     async close() {
       await stopChildGracefully(child);
       fs.rmSync(tempDir, { recursive: true, force: true });
     },
   };
-}
+};

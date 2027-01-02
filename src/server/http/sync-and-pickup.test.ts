@@ -12,6 +12,7 @@ import {
   getFreePort,
   startTestServer,
   stopChildGracefully,
+  waitForCondition,
 } from '../test-helpers.js';
 
 describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resume', () => {
@@ -235,7 +236,21 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
     );
     assert.equal(manualRunRes.status, 202);
 
-    await new Promise((r) => setTimeout(r, 1300));
+    await waitForCondition(
+      async () => {
+        const res = await fetch(`${baseUrl}/api/state`);
+        const state = (await res.json()) as BoardState;
+        const card = state.cards.find((c) => c.id === manualCard.id);
+        return (
+          card?.agentStatus === 'idle' && (card.comments?.length ?? 0) >= 2
+        );
+      },
+      {
+        timeoutMs: 5000,
+        intervalMs: 40,
+        description: 'manual card run to finish while auto-pickup is paused',
+      },
+    );
     const midState = (await (
       await fetch(`${baseUrl}/api/state`)
     ).json()) as BoardState;

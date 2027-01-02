@@ -1,49 +1,24 @@
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import type { Page } from '@playwright/test';
 
+import {
+  getFreePort,
+  startTestServer,
+  stopChildGracefully,
+} from '../../server/test-helpers.js';
+
 interface MinimalBrowser {
   newPage(): Promise<Page>;
   close(): Promise<void>;
 }
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      if (addr && typeof addr !== 'string') {
-        const { port } = addr;
-        srv.close(() => resolve(port));
-      } else {
-        srv.close(() => reject(new Error('Failed to obtain free port')));
-      }
-    });
-    srv.on('error', reject);
-  });
-}
-
-async function waitForServer(baseUrl: string): Promise<void> {
-  const deadline = Date.now() + 8000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/state`);
-      if (res.ok) return;
-    } catch {
-      // retry
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error('Server failed to start in time');
-}
-
-function findChromeExecutable(): string | undefined {
+const findChromeExecutable = (): string | undefined => {
   const candidates = [
     process.env.PLAYWRIGHT_CHROME_PATH,
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -54,12 +29,12 @@ function findChromeExecutable(): string | undefined {
   ].filter((p): p is string => Boolean(p));
 
   return candidates.find((p) => fs.existsSync(p));
-}
+};
 
-async function tryLaunchBrowser(): Promise<{
+const tryLaunchBrowser = async (): Promise<{
   browser: MinimalBrowser | null;
   skipReason?: string;
-}> {
+}> => {
   let pw: {
     chromium: {
       launch(options?: {
@@ -99,7 +74,7 @@ async function tryLaunchBrowser(): Promise<{
       };
     }
   }
-}
+};
 
 describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
   let tempDir: string;
@@ -299,26 +274,21 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
 
     port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
-    const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-    serverChild = spawn(tsxBin, ['src/server/server.ts'], {
-      cwd: process.cwd(),
+    serverChild = await startTestServer({
+      port,
+      dataFile,
+      syncIntervalMs: 0,
+      timeoutMs: 8000,
       env: {
-        ...process.env,
-        PORT: String(port),
-        IDEAS_BOARD_DATA_FILE: dataFile,
-        IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
         MOCK_GH_FIXTURE: fixtureFile,
         PATH: `${mockBinDir}${path.delimiter}${process.env.PATH ?? ''}`,
       },
-      stdio: 'pipe',
     });
-
-    await waitForServer(baseUrl);
   });
 
   after(async () => {
     await browser?.close();
-    serverChild?.kill('SIGTERM');
+    await stopChildGracefully(serverChild);
     if (tempDir) {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -458,12 +428,12 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       const currentPrs = JSON.parse(
         fs.readFileSync(fixtureFile, 'utf8'),
       ) as Array<Record<string, unknown>>;
-      for (const pr of currentPrs) {
+      currentPrs.forEach((pr) => {
         if (pr.number === 103) {
           pr.state = 'MERGED';
           pr.mergedAt = '2026-12-28T04:00:00Z';
         }
-      }
+      });
       fs.writeFileSync(fixtureFile, JSON.stringify(currentPrs), 'utf8');
 
       await conflictCardEl.locator('[data-testid="card-title"]').click();
@@ -611,12 +581,12 @@ describe('Playwright UI E2E: PR Review auto-update & auto-move', () => {
       const currentPrs = JSON.parse(
         fs.readFileSync(fixtureFile, 'utf8'),
       ) as Array<Record<string, unknown>>;
-      for (const pr of currentPrs) {
+      currentPrs.forEach((pr) => {
         if (pr.number === 105) {
           pr.mergeable = 'MERGEABLE';
           pr.mergeStateStatus = 'CLEAN';
         }
-      }
+      });
       fs.writeFileSync(fixtureFile, JSON.stringify(currentPrs), 'utf8');
 
       await prReviewCol

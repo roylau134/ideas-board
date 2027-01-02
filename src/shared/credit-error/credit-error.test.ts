@@ -11,7 +11,7 @@ import {
   STATUS_LABELS,
 } from './credit-error.js';
 
-function makeCard(overrides: Partial<Card> = {}): Card {
+const makeCard = (overrides: Partial<Card> = {}): Card => {
   return {
     id: 'card_credit_1',
     title: 'Implement feature',
@@ -23,7 +23,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
     updatedAt: '2026-12-28T02:00:00.000Z',
     ...overrides,
   };
-}
+};
 
 describe('detectOutOfCredit', () => {
   it('parses AGY_ERROR JSON with RESOURCE_EXHAUSTED and reset hint', () => {
@@ -83,11 +83,11 @@ describe('detectOutOfCredit', () => {
       'Error: 5-hour usage limit reached. Resets in 2h.',
     ];
 
-    for (const sample of samples) {
+    samples.forEach((sample) => {
       const detected = detectOutOfCredit(sample);
       assert.ok(detected, `Expected credit error for: ${sample}`);
       assert.ok(detected.message.length > 0);
-    }
+    });
   });
 
   it('returns null for empty output and non-credit failures', () => {

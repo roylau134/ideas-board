@@ -11,7 +11,7 @@ import { cx } from '../../styles/cx';
 import * as baseStyles from '../../styles/base.css';
 import * as headerStyles from './ModelSelector.css';
 
-export function ModelSelector() {
+export const ModelSelector = () => {
   const {
     agentModel,
     localModels,
@@ -85,4 +85,4 @@ export function ModelSelector() {
       </Box>
     </Box>
   );
-}
+};

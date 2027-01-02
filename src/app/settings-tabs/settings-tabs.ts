@@ -13,45 +13,45 @@ export const SETTINGS_TABS: readonly SettingsTabDefinition[] = [
   { id: 'workflow', label: 'Workflow & Board' },
 ] as const;
 
-export function getRepositoriesTabLabel(repoCount: number): string {
+export const getRepositoriesTabLabel = (repoCount: number): string => {
   const safeCount = Math.max(0, Math.floor(repoCount));
   return `Repositories (${safeCount})`;
-}
+};
 
-export function getInitialExpandedRepoIds(
+export const getInitialExpandedRepoIds = (
   repos: readonly { id: string }[],
   defaultRepoId: string,
-): string[] {
+): string[] => {
   if (repos.length === 0) return [];
   if (repos.length === 1) return [repos[0].id];
   const hasDefault = repos.some((repo) => repo.id === defaultRepoId);
   return [hasDefault ? defaultRepoId : repos[0].id];
-}
+};
 
-export function isRepoExpanded(
+export const isRepoExpanded = (
   repoId: string,
   expandedRepoIds: readonly string[],
   totalRepos: number,
-): boolean {
+): boolean => {
   if (totalRepos <= 1) return true;
   return expandedRepoIds.includes(repoId);
-}
+};
 
-export function toggleRepoExpanded(
+export const toggleRepoExpanded = (
   expandedRepoIds: readonly string[],
   repoId: string,
-): string[] {
+): string[] => {
   if (expandedRepoIds.includes(repoId)) {
     return expandedRepoIds.filter((id) => id !== repoId);
   }
   return [...expandedRepoIds, repoId];
-}
+};
 
-export function reconcileExpandedRepoIds(
+export const reconcileExpandedRepoIds = (
   expandedRepoIds: readonly string[],
   repos: readonly { id: string }[],
   addedRepoId?: string,
-): string[] {
+): string[] => {
   if (repos.length === 0) return [];
   if (repos.length === 1) return [repos[0].id];
   const validIds = new Set(repos.map((repo) => repo.id));
@@ -60,4 +60,4 @@ export function reconcileExpandedRepoIds(
     next.push(addedRepoId);
   }
   return next;
-}
+};

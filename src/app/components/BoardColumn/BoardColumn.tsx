@@ -17,7 +17,7 @@ interface BoardColumnProps {
   column: { id: ColumnId; title: string; description: string };
 }
 
-export function BoardColumn({ column }: BoardColumnProps) {
+export const BoardColumn = ({ column }: BoardColumnProps) => {
   const {
     state,
     repos,
@@ -200,4 +200,4 @@ export function BoardColumn({ column }: BoardColumnProps) {
       </Box>
     </Box>
   );
-}
+};

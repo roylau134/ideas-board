@@ -14,24 +14,24 @@ const children = commands.map(([cmd, args]) =>
 
 let shuttingDown = false;
 
-function shutdown(signal) {
+const shutdown = (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
-  for (const child of children) {
+  children.forEach((child) => {
     if (!child.killed) {
       child.kill(signal);
     }
-  }
+  });
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-for (const child of children) {
+children.forEach((child) => {
   child.on('exit', (code) => {
     if (!shuttingDown) {
       shutdown('SIGTERM');
       process.exitCode = code ?? 0;
     }
   });
-}
+});

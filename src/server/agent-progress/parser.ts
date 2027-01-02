@@ -15,11 +15,11 @@ export {
   type ParsedProgressEvent,
 };
 
-export function parseProgressLine(
+export const parseProgressLine = (
   rawLine: string,
   source: 'stdout' | 'stderr',
   now: Date = new Date(),
-): ParsedProgressEvent | null {
+): ParsedProgressEvent | null => {
   const cleaned = stripAnsi(rawLine).replace(/\r$/, '');
   const trimmed = cleaned.trim();
   if (!trimmed) return null;
@@ -46,4 +46,4 @@ export function parseProgressLine(
     logText: `${cleaned}\n`,
     isStructured: false,
   };
-}
+};

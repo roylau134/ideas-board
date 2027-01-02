@@ -40,7 +40,7 @@ interface BoardCardProps {
   repoName?: string;
 }
 
-export function BoardCard({ card, repoName }: BoardCardProps) {
+export const BoardCard = ({ card, repoName }: BoardCardProps) => {
   const { nowMs, resolvingCardIds, resolveConflictFromCard, stopAgent } =
     useBoard();
   const { startDragCard } = useCardDrag();
@@ -276,4 +276,4 @@ export function BoardCard({ card, repoName }: BoardCardProps) {
       </Box>
     </Box>
   );
-}
+};

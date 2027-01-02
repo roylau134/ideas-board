@@ -32,49 +32,51 @@ const createdCardIds: string[] = [];
 const workerScript = path.join(tempDir, 'worker.cjs');
 const startedLog = path.join(tempDir, 'started.log');
 
-function createTestCard(column: ColumnId = 'todo', title = 'Test card') {
+const createTestCard = (column: ColumnId = 'todo', title = 'Test card') => {
   const card = store.createCard({ title, description: 'desc', column });
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
-}
+};
 
-async function waitFor(
+const waitFor = async (
   predicate: () => boolean,
   label: string,
   timeoutMs = 6000,
-): Promise<void> {
+): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
     await new Promise((r) => setTimeout(r, 15));
   }
   throw new Error(`Timed out waiting for: ${label}`);
-}
+};
 
-function releaseCard(title: string): void {
+const releaseCard = (title: string): void => {
   fs.writeFileSync(path.join(tempDir, `${title}.release`), 'ok', 'utf8');
-}
+};
 
-function readStartedOrder(): string[] {
+const readStartedOrder = (): string[] => {
   if (!fs.existsSync(startedLog)) return [];
   return fs.readFileSync(startedLog, 'utf8').trim().split('\n').filter(Boolean);
-}
+};
 
 describe('maxConcurrentCards setting and FIFO waiting queue', () => {
   beforeEach(async () => {
-    for (const id of createdCardIds.splice(0)) {
-      stopAgentForCard(id);
-      const pending = waitForActiveRun(id);
-      if (pending) {
-        await pending;
-      }
-      store.deleteCard(id);
-    }
-    for (const entry of fs.readdirSync(tempDir)) {
+    await Promise.all(
+      createdCardIds.splice(0).map(async (id) => {
+        stopAgentForCard(id);
+        const pending = waitForActiveRun(id);
+        if (pending) {
+          await pending;
+        }
+        store.deleteCard(id);
+      }),
+    );
+    fs.readdirSync(tempDir).forEach((entry) => {
       if (entry.endsWith('.release') || entry === 'started.log') {
         fs.rmSync(path.join(tempDir, entry), { force: true });
       }
-    }
+    });
     fs.writeFileSync(
       workerScript,
       `
@@ -108,13 +110,15 @@ const timer = setInterval(() => {
   });
 
   after(async () => {
-    for (const id of createdCardIds.splice(0)) {
-      stopAgentForCard(id);
-      const pending = waitForActiveRun(id);
-      if (pending) {
-        await pending;
-      }
-    }
+    await Promise.all(
+      createdCardIds.splice(0).map(async (id) => {
+        stopAgentForCard(id);
+        const pending = waitForActiveRun(id);
+        if (pending) {
+          await pending;
+        }
+      }),
+    );
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 

@@ -14,21 +14,21 @@ const { store } = await import('../../store.js');
 const { syncMergedPrs } = await import('../engine.js');
 const { createPrConflictGuard } = await import('./conflict-guard.js');
 
-function resetBoard() {
-  for (const card of store.getState().cards) {
+const resetBoard = () => {
+  store.getState().cards.forEach((card) => {
     store.deleteCard(card.id);
-  }
-}
+  });
+};
 
-function createPrCard(
+const createPrCard = (
   title: string,
   prUrl: string,
   column: 'pr_review' | 'todo' = 'pr_review',
-) {
+) => {
   const card = store.createCard({ title, column });
   store.updateCard(card.id, { prUrl });
   return card;
-}
+};
 
 describe('createPrConflictGuard', () => {
   beforeEach(() => {

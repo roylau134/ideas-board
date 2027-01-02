@@ -30,7 +30,7 @@ const {
 
 const createdCardIds: string[] = [];
 
-function createTestCard(column?: ColumnId, prUrl?: string) {
+const createTestCard = (column?: ColumnId, prUrl?: string) => {
   const card = store.createCard({
     title: 'Test card',
     description: 'desc',
@@ -41,14 +41,14 @@ function createTestCard(column?: ColumnId, prUrl?: string) {
   }
   createdCardIds.push(card.id);
   return store.getCard(card.id)!;
-}
+};
 
 describe('resolve conflict helpers and runner', () => {
   beforeEach(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
       store.deleteCard(id);
-    }
+    });
     store.updateConfig({
       repoPath: tempDir,
       repoPrompt: 'Always run tests',
@@ -59,9 +59,9 @@ describe('resolve conflict helpers and runner', () => {
   });
 
   after(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
-    }
+    });
   });
 
   it('enables Resolve Conflict for pr_review, request_ai_update, or cards with prUrl', () => {
@@ -242,7 +242,7 @@ describe('resolve conflict helpers and runner', () => {
       { card: prCard, mode: 'resolve_conflict', runMode: 'continue' },
     ];
 
-    for (const { card, mode, runMode } of nonPlanCases) {
+    nonPlanCases.forEach(({ card, mode, runMode }) => {
       const prompt = buildPrompt(card, '', mode, { runMode });
       assert.match(
         prompt,
@@ -279,9 +279,9 @@ describe('resolve conflict helpers and runner', () => {
         /merge or rebase|rebase onto/i,
         `${mode}/${runMode} must not suggest rebasing`,
       );
-    }
+    });
 
-    for (const runMode of ['run', 'continue'] as const) {
+    (['run', 'continue'] as const).forEach((runMode) => {
       const planPrompt = buildPrompt(todoCard, '', 'plan', { runMode });
       assert.doesNotMatch(
         planPrompt,
@@ -293,7 +293,7 @@ describe('resolve conflict helpers and runner', () => {
         /merge or rebase|rebase onto/i,
         `plan/${runMode} must not suggest rebasing`,
       );
-    }
+    });
   });
 
   it('does not add pre-PR merge conflict check ceremony to prompts (server guards PR conflicts instead)', () => {
@@ -476,10 +476,10 @@ describe('out-of-credit handling and continue flow', () => {
     'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 10h17m59s.","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":true,"error_id":"test-id"}';
 
   beforeEach(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
       store.deleteCard(id);
-    }
+    });
     store.updateConfig({
       repoPath: tempDir,
       repoPrompt: 'Always run tests',
@@ -678,10 +678,10 @@ describe('out-of-credit handling and continue flow', () => {
 
 describe('continue from user comment mode', () => {
   beforeEach(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
       store.deleteCard(id);
-    }
+    });
     store.updateConfig({
       repoPath: tempDir,
       repoPrompt: 'Cover changes with tests',
@@ -691,9 +691,9 @@ describe('continue from user comment mode', () => {
   });
 
   after(() => {
-    for (const id of createdCardIds.splice(0)) {
+    createdCardIds.splice(0).forEach((id) => {
       stopAgentForCard(id);
-    }
+    });
   });
 
   it('resolves continue task mode explicitly regardless of column', () => {
@@ -1065,8 +1065,8 @@ describe('AgentProgressTracker PR URL detection', () => {
 });
 
 after(() => {
-  for (const id of createdCardIds.splice(0)) {
+  createdCardIds.splice(0).forEach((id) => {
     stopAgentForCard(id);
-  }
+  });
   fs.rmSync(tempDir, { recursive: true, force: true });
 });

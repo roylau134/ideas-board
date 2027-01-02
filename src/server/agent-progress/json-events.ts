@@ -10,7 +10,7 @@ import {
   type ParsedProgressEvent,
 } from './text-utils.js';
 
-function formatStatsSummary(obj: Record<string, unknown>): string {
+const formatStatsSummary = (obj: Record<string, unknown>): string => {
   const stats = (obj.stats ?? obj.usage) as Record<string, unknown> | undefined;
   const parts: string[] = [];
 
@@ -53,12 +53,12 @@ function formatStatsSummary(obj: Record<string, unknown>): string {
   }
 
   return parts.length > 0 ? ` (${parts.join(', ')})` : '';
-}
+};
 
-function parseAssistantEvent(
+const parseAssistantEvent = (
   obj: Record<string, unknown>,
   ts: string,
-): ParsedProgressEvent | null {
+): ParsedProgressEvent | null => {
   const message = obj.message as Record<string, unknown> | undefined;
   const content = message?.content ?? obj.content;
   if (typeof content === 'string' && content.trim()) {
@@ -78,8 +78,8 @@ function parseAssistantEvent(
   const textParts: string[] = [];
   const thinkingParts: string[] = [];
 
-  for (const block of content) {
-    if (!block || typeof block !== 'object') continue;
+  content.forEach((block) => {
+    if (!block || typeof block !== 'object') return;
     const b = block as Record<string, unknown>;
     if (b.type === 'tool_use') {
       const name = typeof b.name === 'string' ? b.name : 'tool';
@@ -98,7 +98,7 @@ function parseAssistantEvent(
       const thought = String(b.thinking ?? b.text).trim();
       if (thought) thinkingParts.push(thought);
     }
-  }
+  });
 
   if (
     thinkingParts.length > 0 &&
@@ -115,10 +115,9 @@ function parseAssistantEvent(
     };
   }
 
-  const logLines: string[] = [];
-  for (const toolSummary of toolSummaries) {
-    logLines.push(`[${ts}] 🔧 ${toolSummary}`);
-  }
+  const logLines: string[] = toolSummaries.map(
+    (toolSummary) => `[${ts}] 🔧 ${toolSummary}`,
+  );
   if (textParts.length > 0) {
     logLines.push(textParts.join('\n'));
   }
@@ -147,12 +146,12 @@ function parseAssistantEvent(
   }
 
   return null;
-}
+};
 
-export function parseJsonEvent(
+export const parseJsonEvent = (
   obj: Record<string, unknown>,
   ts: string,
-): ParsedProgressEvent | null {
+): ParsedProgressEvent | null => {
   const type = typeof obj.type === 'string' ? obj.type : undefined;
   const subtype = typeof obj.subtype === 'string' ? obj.subtype : undefined;
 
@@ -395,4 +394,4 @@ export function parseJsonEvent(
     parseStepUpdateEvent(eventLabel, obj, ts) ??
     parseFallbackJsonEvent(eventLabel, obj, ts)
   );
-}
+};

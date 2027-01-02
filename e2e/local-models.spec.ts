@@ -1,10 +1,10 @@
-import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
+
+import { startIsolatedE2eServer } from './helpers.js';
 
 interface ModelTestServer {
   baseUrl: string;
@@ -14,45 +14,15 @@ interface ModelTestServer {
   close: () => Promise<void>;
 }
 
-function getFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      if (addr && typeof addr !== 'string') {
-        const { port } = addr;
-        srv.close(() => resolve(port));
-      } else {
-        srv.close(() => reject(new Error('Failed to obtain free port')));
-      }
-    });
-    srv.on('error', reject);
-  });
-}
-
-async function waitForServer(baseUrl: string): Promise<void> {
-  const deadline = Date.now() + 8_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/state`);
-      if (res.ok) return;
-    } catch {
-      // retry until ready
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
-}
-
-async function startModelTestServer(): Promise<ModelTestServer> {
-  const tempDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'ideas-board-models-e2e-'),
+const startModelTestServer = async (): Promise<ModelTestServer> => {
+  const mockDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-models-mock-'),
   );
-  const mockBinDir = path.join(tempDir, 'bin');
+  const mockBinDir = path.join(mockDir, 'bin');
   fs.mkdirSync(mockBinDir, { recursive: true });
 
-  const modelsFixtureFile = path.join(tempDir, 'models.txt');
-  const invocationLogFile = path.join(tempDir, 'agy-invocation.json');
+  const modelsFixtureFile = path.join(mockDir, 'models.txt');
+  const invocationLogFile = path.join(mockDir, 'agy-invocation.json');
 
   fs.writeFileSync(
     modelsFixtureFile,
@@ -87,60 +57,32 @@ async function startModelTestServer(): Promise<ModelTestServer> {
     { mode: 0o755 },
   );
 
-  const dataFile = path.join(tempDir, 'state.json');
-  const port = await getFreePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const tsxBin = path.join(process.cwd(), 'node_modules', '.bin', 'tsx');
-
-  const child: ChildProcess = spawn(tsxBin, ['src/server/server.ts'], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      IDEAS_BOARD_DATA_FILE: dataFile,
-      IDEAS_BOARD_SYNC_INTERVAL_MS: '0',
-      MOCK_MODELS_FIXTURE: modelsFixtureFile,
-      MOCK_AGY_INVOCATION_LOG: invocationLogFile,
-      PATH: `${mockBinDir}${path.delimiter}${process.env.PATH ?? ''}`,
-    },
-    stdio: 'pipe',
-  });
-
   try {
-    await waitForServer(baseUrl);
+    const server = await startIsolatedE2eServer({
+      prefix: 'ideas-board-models-e2e-',
+      initGitRepo: false,
+      mockGh: false,
+      extraEnv: {
+        MOCK_MODELS_FIXTURE: modelsFixtureFile,
+        MOCK_AGY_INVOCATION_LOG: invocationLogFile,
+        PATH: mockBinDir,
+      },
+    });
+    return {
+      baseUrl: server.baseUrl,
+      tempDir: server.tempDir,
+      modelsFixtureFile,
+      invocationLogFile,
+      async close() {
+        await server.close();
+        fs.rmSync(mockDir, { recursive: true, force: true });
+      },
+    };
   } catch (err) {
-    if (!child.killed) child.kill('SIGTERM');
-    fs.rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(mockDir, { recursive: true, force: true });
     throw err;
   }
-
-  return {
-    baseUrl,
-    tempDir,
-    modelsFixtureFile,
-    invocationLogFile,
-    async close() {
-      if (!child.killed) {
-        child.kill('SIGTERM');
-      }
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => {
-          try {
-            child.kill('SIGKILL');
-          } catch {
-            // ignore
-          }
-          resolve();
-        }, 2000);
-        child.once('exit', () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
-      fs.rmSync(tempDir, { recursive: true, force: true });
-    },
-  };
-}
+};
 
 test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () => {
   let srv: ModelTestServer;

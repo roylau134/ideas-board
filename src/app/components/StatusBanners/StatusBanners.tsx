@@ -7,7 +7,7 @@ import { cx } from '../../styles/cx';
 import * as baseStyles from '../../styles/base.css';
 import * as styles from './StatusBanners.css';
 
-export function StatusBanners() {
+export const StatusBanners = () => {
   const {
     pickupDisplay,
     togglingPickup,
@@ -128,4 +128,4 @@ export function StatusBanners() {
       )}
     </Box>
   );
-}
+};

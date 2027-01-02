@@ -37,23 +37,23 @@ interface RepoListEditorProps {
   onChange: (repos: RepoEntry[], defaultRepoId: string) => void;
 }
 
-export function RepoListEditor({
+export const RepoListEditor = ({
   repos,
   defaultRepoId,
   onChange,
-}: RepoListEditorProps) {
+}: RepoListEditorProps) => {
   const [expandedRepoIds, setExpandedRepoIds] = useState<string[]>(() =>
     getInitialExpandedRepoIds(repos, defaultRepoId),
   );
 
-  function handleUpdateRepo(id: string, patch: Partial<RepoEntry>) {
+  const handleUpdateRepo = (id: string, patch: Partial<RepoEntry>) => {
     const next = repos.map((repo) =>
       repo.id === id ? { ...repo, ...patch } : repo,
     );
     onChange(next, defaultRepoId);
-  }
+  };
 
-  function handleAddRepo() {
+  const handleAddRepo = () => {
     const newRepo: RepoEntry = {
       id: createRepoId(),
       name: '',
@@ -65,20 +65,20 @@ export function RepoListEditor({
       reconcileExpandedRepoIds(prev, nextRepos, newRepo.id),
     );
     onChange(nextRepos, defaultRepoId || newRepo.id);
-  }
+  };
 
-  function handleRemoveRepo(id: string) {
+  const handleRemoveRepo = (id: string) => {
     if (repos.length <= 1) return;
     const next = repos.filter((repo) => repo.id !== id);
     const nextDefaultId = defaultRepoId === id ? next[0].id : defaultRepoId;
     setExpandedRepoIds((prev) => reconcileExpandedRepoIds(prev, next));
     onChange(next, nextDefaultId);
-  }
+  };
 
-  function handleToggleExpand(id: string) {
+  const handleToggleExpand = (id: string) => {
     if (repos.length <= 1) return;
     setExpandedRepoIds((prev) => toggleRepoExpanded(prev, id));
-  }
+  };
 
   const canCollapse = repos.length > 1;
 
@@ -217,7 +217,7 @@ export function RepoListEditor({
       </Stack>
     </Box>
   );
-}
+};
 
 interface CardRepoFieldProps {
   repos: RepoEntry[];
@@ -226,12 +226,12 @@ interface CardRepoFieldProps {
   onChange: (repoId: string) => void;
 }
 
-export function CardRepoField({
+export const CardRepoField = ({
   repos,
   value,
   disabled,
   onChange,
-}: CardRepoFieldProps) {
+}: CardRepoFieldProps) => {
   if (repos.length <= 1) return null;
   return (
     <Box className={modalStyles.field}>
@@ -263,4 +263,4 @@ export function CardRepoField({
       </Box>
     </Box>
   );
-}
+};

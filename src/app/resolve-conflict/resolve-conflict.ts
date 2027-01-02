@@ -46,7 +46,7 @@ export interface CardStatusBadge {
   spinning: boolean;
 }
 
-export function getAgentTaskModeLabel(mode: AgentTaskMode): string {
+export const getAgentTaskModeLabel = (mode: AgentTaskMode): string => {
   switch (mode) {
     case 'plan':
       return 'Plan';
@@ -59,24 +59,24 @@ export function getAgentTaskModeLabel(mode: AgentTaskMode): string {
     case 'implement':
       return 'Implement';
   }
-}
+};
 
-export function isResolvingConflict(
+export const isResolvingConflict = (
   card: Pick<Card, 'agentStatus' | 'agentProgress'>,
-): boolean {
+): boolean => {
   return (
     card.agentStatus === 'running' &&
     card.agentProgress?.mode === 'resolve_conflict'
   );
-}
+};
 
-export function getCardStatusBadge(
+export const getCardStatusBadge = (
   card: Pick<Card, 'agentStatus' | 'agentProgress'> &
     Partial<
       Pick<Card, 'column' | 'plan' | 'creditError' | 'comments' | 'updatedAt'>
     >,
   options?: { resolvingStarting?: boolean },
-): CardStatusBadge | null {
+): CardStatusBadge | null => {
   if (options?.resolvingStarting || isResolvingConflict(card)) {
     return {
       label:
@@ -149,13 +149,13 @@ export function getCardStatusBadge(
   }
 
   return null;
-}
+};
 
-export function getResolveConflictButtonState(input: {
+export const getResolveConflictButtonState = (input: {
   card: Pick<Card, 'column' | 'prUrl' | 'agentStatus' | 'agentProgress'>;
   isRequesting: boolean;
   awaitingPickup: boolean;
-}): ResolveConflictButtonState {
+}): ResolveConflictButtonState => {
   const { card, isRequesting, awaitingPickup } = input;
   const runningConflictFix = isResolvingConflict(card);
   const starting = isRequesting || awaitingPickup;
@@ -205,12 +205,12 @@ export function getResolveConflictButtonState(input: {
     title:
       'Ask the AI agent to fetch the latest base branch, resolve merge conflicts, and push',
   };
-}
+};
 
-export function getCardResolveConflictButtonState(input: {
+export const getCardResolveConflictButtonState = (input: {
   card: Pick<Card, 'column' | 'prStatus' | 'agentStatus' | 'agentProgress'>;
   isRequesting: boolean;
-}): CardResolveConflictButtonState {
+}): CardResolveConflictButtonState => {
   const { card, isRequesting } = input;
   const runningConflictFix = isResolvingConflict(card);
 
@@ -262,16 +262,16 @@ export function getCardResolveConflictButtonState(input: {
     title:
       'Merge conflicts detected — click to ask AI agent to resolve conflicts',
   };
-}
+};
 
-export function getResolveConflictFeedbackState(input: {
+export const getResolveConflictFeedbackState = (input: {
   card: Pick<Card, 'column' | 'agentStatus' | 'agentProgress'>;
   isRequesting: boolean;
   awaitingPickup: boolean;
   triggeredInSession: boolean;
   actionError: string | null;
   nowMs?: number;
-}): ResolveConflictFeedbackState | null {
+}): ResolveConflictFeedbackState | null => {
   const {
     card,
     isRequesting,
@@ -366,4 +366,4 @@ export function getResolveConflictFeedbackState(input: {
   }
 
   return null;
-}
+};

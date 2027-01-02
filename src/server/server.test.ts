@@ -15,18 +15,18 @@ import {
   stopChildGracefully,
 } from './test-helpers.js';
 
-function collectFilesRecursive(dir: string): string[] {
-  const results: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+const collectFilesRecursive = (dir: string): string[] => {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...collectFilesRecursive(fullPath));
-    } else if (entry.isFile()) {
-      results.push(fullPath);
+      return collectFilesRecursive(fullPath);
     }
-  }
-  return results;
-}
+    if (entry.isFile()) {
+      return [fullPath];
+    }
+    return [];
+  });
+};
 
 describe('POST /api/cards triage -> TODO -> agent integration', () => {
   let tempDir: string;
@@ -120,12 +120,12 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     ws.close();
 
     const transitions: string[] = [];
-    for (const snapshot of events) {
+    events.forEach((snapshot) => {
       const c = snapshot.cards.find((item) => item.id === createdId);
       if (c && transitions.at(-1) !== c.column) {
         transitions.push(c.column);
       }
-    }
+    });
     assert.deepEqual(transitions, [
       'triage',
       'todo',
@@ -551,12 +551,12 @@ describe('POST /api/cards triage -> TODO -> agent integration', () => {
     ws.close();
 
     const transitions: string[] = [];
-    for (const snapshot of events) {
+    events.forEach((snapshot) => {
       const c = snapshot.cards.find((item) => item.id === card.id);
       if (c && transitions.at(-1) !== c.column) {
         transitions.push(c.column);
       }
-    }
+    });
     assert.deepEqual(transitions, ['pr_review', 'in_progress', 'pr_review']);
 
     const finalStateRes = await fetch(`${baseUrl}/api/state`);
@@ -1211,14 +1211,14 @@ describe('Modular repository layout and file sizes', () => {
     );
 
     const oversized: string[] = [];
-    for (const file of sourceFiles) {
+    sourceFiles.forEach((file) => {
       const lineCount = fs.readFileSync(file, 'utf8').split('\n').length;
       if (lineCount > 400) {
         oversized.push(
           `${path.relative(process.cwd(), file)} (${lineCount} lines)`,
         );
       }
-    }
+    });
 
     assert.deepEqual(
       oversized,
@@ -1239,36 +1239,36 @@ describe('Modular repository layout and file sizes', () => {
     ];
     const filesByDir = new Map<string, string[]>();
 
-    for (const file of collectFilesRecursive(srcRoot)) {
+    collectFilesRecursive(srcRoot).forEach((file) => {
       const dir = path.dirname(file);
       const list = filesByDir.get(dir) ?? [];
       list.push(path.basename(file));
       filesByDir.set(dir, list);
-    }
+    });
 
     const violations: string[] = [];
-    for (const [dir, names] of filesByDir) {
+    filesByDir.forEach((names, dir) => {
       const dirBasename = path.basename(dir);
       const stems = new Map<string, string[]>();
 
-      for (const name of names) {
+      names.forEach((name) => {
         const suffix = companionSuffixes.find((ext) => name.endsWith(ext));
-        if (!suffix) continue;
+        if (!suffix) return;
         const stem = name.slice(0, -suffix.length);
         const group = stems.get(stem) ?? [];
         group.push(name);
         stems.set(stem, group);
-      }
+      });
 
-      for (const [stem, group] of stems) {
+      stems.forEach((group, stem) => {
         if (group.length >= 2 && dirBasename !== stem) {
           const relDir = path.relative(process.cwd(), dir);
           violations.push(
             `${relDir}/{${group.sort().join(', ')}} (expected parent dir "${stem}")`,
           );
         }
-      }
-    }
+      });
+    });
 
     assert.deepEqual(
       violations,

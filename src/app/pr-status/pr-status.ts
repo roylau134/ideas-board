@@ -31,35 +31,35 @@ export interface CardSyncFeedback {
 const GITHUB_PR_NUMBER_RE =
   /https?:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/(\d+)/i;
 
-export function extractPrNumber(prUrl?: string): number | null {
+export const extractPrNumber = (prUrl?: string): number | null => {
   if (!prUrl) return null;
   const match = prUrl.match(GITHUB_PR_NUMBER_RE);
   if (!match) return null;
   const num = Number(match[1]);
   return Number.isInteger(num) && num > 0 ? num : null;
-}
+};
 
-export function isCardMissingPrLink(
+export const isCardMissingPrLink = (
   card: Pick<Card, 'column' | 'prUrl'>,
-): boolean {
+): boolean => {
   return card.column === 'pr_review' && extractPrNumber(card.prUrl) === null;
-}
+};
 
-export function isPrConflicting(prStatus?: CardPrStatus): boolean {
+export const isPrConflicting = (prStatus?: CardPrStatus): boolean => {
   if (!prStatus) return false;
   if (prStatus.state === 'merged' || prStatus.state === 'closed') return false;
   return prStatus.mergeable === 'conflicting';
-}
+};
 
-export function hasPrConflict(
+export const hasPrConflict = (
   card: Pick<Card, 'column' | 'prStatus'>,
-): boolean {
+): boolean => {
   return !isTerminalColumn(card.column) && isPrConflicting(card.prStatus);
-}
+};
 
-export function getPrStatusBadge(
+export const getPrStatusBadge = (
   prStatus?: CardPrStatus,
-): PrStatusBadge | null {
+): PrStatusBadge | null => {
   if (!prStatus) return null;
   const checkedSuffix = prStatus.checkedAt
     ? ` (checked ${new Date(prStatus.checkedAt).toLocaleTimeString()})`
@@ -112,11 +112,11 @@ export function getPrStatusBadge(
     label: 'Open',
     title: `PR #${prStatus.number} is open${checkedSuffix}`,
   };
-}
+};
 
-export function formatSyncNotice(
+export const formatSyncNotice = (
   syncStatus: SyncStatus | null | undefined,
-): string | null {
+): string | null => {
   if (!syncStatus) return null;
   const mergedCount = syncStatus.lastMergedCount ?? 0;
   const closedCount = syncStatus.lastClosedCount ?? 0;
@@ -134,12 +134,12 @@ export function formatSyncNotice(
     );
   }
   return `Auto-synced: ${parts.join(' and ')}.`;
-}
+};
 
-export function formatCardSyncFeedback(
+export const formatCardSyncFeedback = (
   card: Pick<Card, 'id' | 'prUrl' | 'prStatus'>,
   result: CardSyncResultSummary,
-): CardSyncFeedback {
+): CardSyncFeedback => {
   if (result.mergedCardIds?.includes(card.id)) {
     const prNum = card.prStatus?.number ?? extractPrNumber(card.prUrl);
     return {
@@ -190,4 +190,4 @@ export function formatCardSyncFeedback(
     tone: 'info',
     message: 'PR status checked — no status change detected.',
   };
-}
+};

@@ -30,11 +30,11 @@ interface CardPlanSectionProps {
   onActionError: (error: string | null) => void;
 }
 
-export function CardPlanSection({
+export const CardPlanSection = ({
   card,
   onCardUpdated,
   onActionError,
-}: CardPlanSectionProps) {
+}: CardPlanSectionProps) => {
   const [draftingPlan, setDraftingPlan] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editorTab, setEditorTab] = useState<'write' | 'preview'>('write');
@@ -63,19 +63,19 @@ export function CardPlanSection({
     card.agentStatus === 'queued';
   const isApproved = plan?.status === 'approved';
 
-  function startEditing() {
+  const startEditing = () => {
     onActionError(null);
     setDraftContent(normalizedPlanContent);
     setEditorTab('write');
     setIsEditing(true);
-  }
+  };
 
-  function cancelEditing() {
+  const cancelEditing = () => {
     setIsEditing(false);
     setEditorTab('write');
-  }
+  };
 
-  function insertMarkdownAtCursor(snippet: string) {
+  const insertMarkdownAtCursor = (snippet: string) => {
     const textarea = textareaRef.current;
     if (!textarea) {
       setDraftContent((prev) => (prev ? `${prev}\n\n${snippet}` : snippet));
@@ -90,9 +90,9 @@ export function CardPlanSection({
       const pos = start + snippet.length;
       textarea.setSelectionRange(pos, pos);
     });
-  }
+  };
 
-  async function handleImageUpload(file: File) {
+  const handleImageUpload = async (file: File) => {
     onActionError(null);
     setUploadingImage(true);
     try {
@@ -107,9 +107,9 @@ export function CardPlanSection({
     } finally {
       setUploadingImage(false);
     }
-  }
+  };
 
-  async function handleSavePlan() {
+  const handleSavePlan = async () => {
     onActionError(null);
     setSavingPlan(true);
     try {
@@ -126,9 +126,9 @@ export function CardPlanSection({
     } finally {
       setSavingPlan(false);
     }
-  }
+  };
 
-  async function handleDraftPlan() {
+  const handleDraftPlan = async () => {
     onActionError(null);
     setDraftingPlan(true);
     try {
@@ -140,7 +140,7 @@ export function CardPlanSection({
     } finally {
       setDraftingPlan(false);
     }
-  }
+  };
 
   return (
     <Box
@@ -354,4 +354,4 @@ export function CardPlanSection({
       )}
     </Box>
   );
-}
+};

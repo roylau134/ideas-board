@@ -8,11 +8,11 @@ import {
   type IsolatedE2eServer,
 } from './helpers.js';
 
-function getColumn(page: Page, title: string) {
+const getColumn = (page: Page, title: string) => {
   return page.locator('section[data-testid="column"]', {
     has: page.locator('[data-testid="column-title"]', { hasText: title }),
   });
-}
+};
 
 test.describe('Full End-to-End Lifecycle (Cold Start -> Done)', () => {
   let srv: IsolatedE2eServer;

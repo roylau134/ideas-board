@@ -20,11 +20,11 @@ export {
 
 let inFlightScan: Promise<LocalModelsState> | null = null;
 
-export async function scanAndStoreLocalModels(options?: {
+export const scanAndStoreLocalModels = async (options?: {
   agentCommand?: string;
   runner?: ModelCommandRunner;
   timeoutMs?: number;
-}): Promise<LocalModelsState> {
+}): Promise<LocalModelsState> => {
   if (inFlightScan && !options?.agentCommand && !options?.runner) {
     return inFlightScan;
   }
@@ -50,4 +50,4 @@ export async function scanAndStoreLocalModels(options?: {
   }
 
   return task;
-}
+};

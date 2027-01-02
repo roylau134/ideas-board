@@ -17,13 +17,13 @@ const outputFile = path.join(runDir, 'output.ndjson');
 const stopFile = path.join(runDir, 'stop.json');
 const exitFile = path.join(runDir, 'exit.json');
 
-function writeJsonAtomic(filePath, data) {
+const writeJsonAtomic = (filePath, data) => {
   const tmpPath = `${filePath}.${process.pid}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmpPath, filePath);
 }
 
-function readJsonSafe(filePath) {
+const readJsonSafe = (filePath) => {
   try {
     if (!fs.existsSync(filePath)) return null;
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -45,7 +45,7 @@ if (!spec || typeof spec.cmd !== 'string' || !Array.isArray(spec.args)) {
 
 let outputFd = fs.openSync(outputFile, 'a');
 
-function closeOutputFd() {
+const closeOutputFd = () => {
   if (outputFd !== null) {
     try {
       fs.closeSync(outputFd);
@@ -56,7 +56,7 @@ function closeOutputFd() {
   }
 }
 
-function appendOutput(source, chunk) {
+const appendOutput = (source, chunk) => {
   if (outputFd === null || !chunk || chunk.length === 0) return;
   const line = `${JSON.stringify({ s: source, t: Date.now(), d: chunk.toString('base64') })}\n`;
   try {
@@ -66,7 +66,7 @@ function appendOutput(source, chunk) {
   }
 }
 
-function finalizeAndExit(payload) {
+const finalizeAndExit = (payload) => {
   closeOutputFd();
   try {
     writeJsonAtomic(exitFile, {
@@ -120,7 +120,7 @@ writeJsonAtomic(runnerFile, {
   startedAt: spec.startedAt,
 });
 
-function signalChild(signal) {
+const signalChild = (signal) => {
   if (process.platform !== 'win32' && child.pid) {
     try {
       process.kill(-child.pid, signal);
@@ -141,7 +141,7 @@ let stopInitiated = false;
 let forceKillTimer = null;
 let stopPollTimer = null;
 
-function handleStopFileIfPresent() {
+const handleStopFileIfPresent = () => {
   if (finished || stopInitiated) return;
   if (!fs.existsSync(stopFile)) return;
   stopInitiated = true;
@@ -176,7 +176,7 @@ stopPollTimer.unref();
 child.stdout?.on('data', (chunk) => appendOutput('o', chunk));
 child.stderr?.on('data', (chunk) => appendOutput('e', chunk));
 
-function cleanupTimers() {
+const cleanupTimers = () => {
   if (stopPollTimer) {
     clearInterval(stopPollTimer);
     stopPollTimer = null;

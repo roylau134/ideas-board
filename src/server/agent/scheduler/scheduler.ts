@@ -9,41 +9,41 @@ import {
   waitingQueue,
 } from '../state.js';
 
-export function isAutoPickupPaused(): boolean {
+export const isAutoPickupPaused = (): boolean => {
   return Boolean(store.getState().config.autoPickupPaused);
-}
+};
 
-export function pauseAutoPickup(): string[] {
+export const pauseAutoPickup = (): string[] => {
   const cancelledSet = new Set<string>();
 
-  for (const [cardId, timer] of pendingTimers.entries()) {
+  pendingTimers.forEach((timer, cardId) => {
     clearTimeout(timer);
     cancelledSet.add(cardId);
-  }
+  });
   pendingTimers.clear();
 
-  for (const entry of waitingQueue.splice(0)) {
+  waitingQueue.splice(0).forEach((entry) => {
     cancelledSet.add(entry.cardId);
-  }
+  });
 
-  for (const card of store.getState().cards) {
+  store.getState().cards.forEach((card) => {
     if (card.agentStatus === 'queued') {
       cancelledSet.add(card.id);
       store.updateCard(card.id, { agentStatus: 'idle' });
     }
-  }
+  });
 
   return Array.from(cancelledSet);
-}
+};
 
-export function resumeAutoPickup(): string[] {
+export const resumeAutoPickup = (): string[] => {
   const { config, cards } = store.getState();
   if (config.autoPickupPaused) {
     return [];
   }
 
   const scheduledCardIds: string[] = [];
-  for (const card of cards) {
+  cards.forEach((card) => {
     if (
       (card.column === 'todo' ||
         card.column === 'request_ai_update' ||
@@ -56,17 +56,19 @@ export function resumeAutoPickup(): string[] {
         scheduledCardIds.push(card.id);
       }
     }
-  }
+  });
 
   return scheduledCardIds;
-}
+};
 
-export function setAutoPickupPaused(paused: boolean): {
+export const setAutoPickupPaused = (
+  paused: boolean,
+): {
   autoPickupPaused: boolean;
   cancelledCardIds: string[];
   scheduledCardIds: string[];
   config: RepoConfig;
-} {
+} => {
   const prevPaused = isAutoPickupPaused();
   const config = store.updateConfig({ autoPickupPaused: paused });
 
@@ -87,12 +89,12 @@ export function setAutoPickupPaused(paused: boolean): {
     scheduledCardIds,
     config,
   };
-}
+};
 
-export function scheduleCardIfEligible(
+export const scheduleCardIfEligible = (
   cardId: string,
   options?: { promoteFromTriage?: boolean },
-): void {
+): void => {
   const card = store.getCard(cardId);
   if (!card) return;
 
@@ -159,4 +161,4 @@ export function scheduleCardIfEligible(
   }, delayMs);
 
   pendingTimers.set(cardId, timer);
-}
+};

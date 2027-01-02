@@ -18,7 +18,7 @@ const STEP_UPDATE_EVENTS = new Set([
   'progress_update',
 ]);
 
-export function humanizeIdentifier(raw: string): string {
+export const humanizeIdentifier = (raw: string): string => {
   const spaced = raw
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
@@ -26,9 +26,9 @@ export function humanizeIdentifier(raw: string): string {
     .trim();
   if (!spaced) return '';
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
-}
+};
 
-function humanizeStatus(status: string): string {
+const humanizeStatus = (status: string): string => {
   const normalized = status
     .trim()
     .toLowerCase()
@@ -59,19 +59,20 @@ function humanizeStatus(status: string): string {
     default:
       return status.replace(/[_-]+/g, ' ').trim();
   }
-}
+};
 
-function pickFirstString(obj: Record<string, unknown>, keys: string[]): string {
-  for (const key of keys) {
+const pickFirstString = (
+  obj: Record<string, unknown>,
+  keys: string[],
+): string => {
+  const matchedKey = keys.find((key) => {
     const value = obj[key];
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-  }
-  return '';
-}
+    return typeof value === 'string' && value.trim().length > 0;
+  });
+  return matchedKey ? (obj[matchedKey] as string).trim() : '';
+};
 
-function summarizeStepsArray(steps: unknown[]): string | null {
+const summarizeStepsArray = (steps: unknown[]): string | null => {
   const items = steps.filter((item): item is Record<string, unknown> =>
     Boolean(item && typeof item === 'object'),
   );
@@ -126,12 +127,12 @@ function summarizeStepsArray(steps: unknown[]): string | null {
   return doneCount > 0
     ? `Progress: ${doneCount}/${items.length} steps done`
     : `Updated plan (${items.length} steps)`;
-}
+};
 
-export function isNoisyProtocolEvent(
+export const isNoisyProtocolEvent = (
   eventType: string | undefined,
   obj: Record<string, unknown>,
-): boolean {
+): boolean => {
   if (!eventType || !NOISY_PROTOCOL_EVENTS.has(eventType)) return false;
   const msg = pickFirstString(obj, [
     'message',
@@ -141,17 +142,17 @@ export function isNoisyProtocolEvent(
     'description',
   ]);
   return !msg;
-}
+};
 
-export function isStepUpdateEvent(eventType: string | undefined): boolean {
+export const isStepUpdateEvent = (eventType: string | undefined): boolean => {
   return Boolean(eventType && STEP_UPDATE_EVENTS.has(eventType));
-}
+};
 
-export function parseStepUpdateEvent(
+export const parseStepUpdateEvent = (
   eventType: string | undefined,
   obj: Record<string, unknown>,
   ts: string,
-): ParsedProgressEvent | null {
+): ParsedProgressEvent | null => {
   if (!isStepUpdateEvent(eventType)) return null;
 
   let summary: string | null = null;
@@ -216,13 +217,13 @@ export function parseStepUpdateEvent(
     logText: `[${ts}] 📋 ${summary}\n`,
     isStructured: true,
   };
-}
+};
 
-export function parseFallbackJsonEvent(
+export const parseFallbackJsonEvent = (
   eventLabel: string | undefined,
   obj: Record<string, unknown>,
   ts: string,
-): ParsedProgressEvent | null {
+): ParsedProgressEvent | null => {
   const msg = pickFirstString(obj, [
     'message',
     'text',
@@ -248,4 +249,4 @@ export function parseFallbackJsonEvent(
     logText: `[${ts}] • ${label}\n`,
     isStructured: true,
   };
-}
+};

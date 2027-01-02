@@ -24,32 +24,32 @@ const EXT_TO_MIME: Record<string, string> = {
   '.gif': 'image/gif',
 };
 
-export function getAttachmentsRootDir(): string {
+export const getAttachmentsRootDir = (): string => {
   return path.join(path.dirname(getDataFilePath()), '.ideas-board-attachments');
-}
+};
 
-function sanitizeBaseName(filename: string): string {
+const sanitizeBaseName = (filename: string): string => {
   const base = path.basename(filename, path.extname(filename));
   const cleaned = base.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
   return (cleaned || 'screenshot').slice(0, 48);
-}
+};
 
-function parseDataUrl(
+const parseDataUrl = (
   dataUrl: string,
-): { mimeType: string; buffer: Buffer } | null {
+): { mimeType: string; buffer: Buffer } | null => {
   const match = dataUrl.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (!match) return null;
   const mimeType = match[1].trim().toLowerCase();
   const base64 = match[2].replace(/\s+/g, '');
   const buffer = Buffer.from(base64, 'base64');
   return { mimeType, buffer };
-}
+};
 
-export async function handleAttachmentRoutes(
+export const handleAttachmentRoutes = async (
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
-): Promise<boolean> {
+): Promise<boolean> => {
   const uploadMatch = pathname.match(/^\/api\/cards\/([^/]+)\/attachments$/);
   if (uploadMatch && req.method === 'POST') {
     const cardId = uploadMatch[1];
@@ -136,4 +136,4 @@ export async function handleAttachmentRoutes(
   }
 
   return false;
-}
+};

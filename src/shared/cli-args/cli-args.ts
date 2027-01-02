@@ -18,31 +18,31 @@ const IGNORED_FLAGS = new Set(['-h', '--help', '-V', '--version']);
 // eslint-disable-next-line no-control-regex
 const ANSI_ESCAPE_RE = /\u001B\[[0-?]*[ -/]*[@-~]/g;
 
-export function extractCliBinaryName(agentCommand: string): string {
+export const extractCliBinaryName = (agentCommand: string): string => {
   const firstToken = agentCommand.trim().split(/\s+/).filter(Boolean)[0] ?? '';
   if (!firstToken) return '';
   const base = firstToken.split(/[\\/]/).pop() ?? firstToken;
   return base.replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
-}
+};
 
-function getAllFlagNames(option: CliArgOption): string[] {
+const getAllFlagNames = (option: CliArgOption): string[] => {
   return [option.flag, ...(option.aliases ?? [])];
-}
+};
 
-export function isCliArgEnabled(
+export const isCliArgEnabled = (
   agentCommand: string,
   option: CliArgOption,
-): boolean {
+): boolean => {
   const tokens = agentCommand.trim().split(/\s+/).filter(Boolean).slice(1);
   const names = getAllFlagNames(option);
   return tokens.some((token) => names.includes(token));
-}
+};
 
-export function toggleCliArg(
+export const toggleCliArg = (
   agentCommand: string,
   option: CliArgOption,
   enabled: boolean,
-): string {
+): string => {
   const tokens = agentCommand.trim().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) {
     return enabled ? option.flag : '';
@@ -75,7 +75,7 @@ export function toggleCliArg(
   }
 
   return [cmd, ...args, option.flag].join(' ');
-}
+};
 
 interface RawParsedFlag {
   flags: string[];
@@ -88,26 +88,26 @@ interface RawParsedFlag {
  * comma-separated short/long columns (`  -p, --print <prompt>   Description`),
  * and merges explicit alias lines (`Short alias for --print`, `Alias for --print`).
  */
-export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
+export const parseCliHelpOutput = (helpOutput: string): CliArgOption[] => {
   const cleaned = helpOutput.replace(ANSI_ESCAPE_RE, '');
   const lines = cleaned.split(/\r?\n/);
 
   const rawEntries: RawParsedFlag[] = [];
   let inSubcommands = false;
 
-  for (const line of lines) {
+  lines.forEach((line) => {
     const trimmed = line.trim();
-    if (!trimmed) continue;
+    if (!trimmed) return;
 
     if (/^(available\s+)?(sub)?commands\s*:/i.test(trimmed)) {
       inSubcommands = true;
-      continue;
+      return;
     }
     if (inSubcommands) {
       if (/^(options|flags|global options)\s*:/i.test(trimmed)) {
         inSubcommands = false;
       } else {
-        continue;
+        return;
       }
     }
 
@@ -115,7 +115,7 @@ export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
     const match = line.match(
       /^\s+((?:--?[a-zA-Z0-9][a-zA-Z0-9-]*)(?:\s*,\s*--?[a-zA-Z0-9][a-zA-Z0-9-]*)*)(?:\s+(?:<[^>]+>|\[[^\]]+\]|[A-Z][A-Z0-9_-]*))?(?:\s{2,}|\t+)(.+)$/,
     );
-    if (!match) continue;
+    if (!match) return;
 
     const flagPart = match[1];
     const description = match[2].trim();
@@ -124,15 +124,15 @@ export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
       .map((s) => s.trim())
       .filter((f) => f.startsWith('-') && !IGNORED_FLAGS.has(f));
 
-    if (flags.length === 0 || !description) continue;
+    if (flags.length === 0 || !description) return;
     rawEntries.push({ flags, description });
-  }
+  });
 
   // First pass: collect alias references like "Short alias for --print" or "Alias for --print"
   const aliasToTarget = new Map<string, string>();
   const targetToAliases = new Map<string, string[]>();
 
-  for (const entry of rawEntries) {
+  rawEntries.forEach((entry) => {
     const aliasMatch = entry.description.match(
       /^(?:short\s+)?alias\s+for\s+(--?[a-zA-Z0-9][a-zA-Z0-9-]*)/i,
     );
@@ -144,31 +144,31 @@ export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
       if (!list.includes(aliasFlag)) list.push(aliasFlag);
       targetToAliases.set(targetFlag, list);
     }
-  }
+  });
 
   // Second pass: build final CliArgOption list, preferring short flag as primary when available
   const seen = new Set<string>();
   const result: CliArgOption[] = [];
 
-  for (const entry of rawEntries) {
+  rawEntries.forEach((entry) => {
     if (entry.flags.length === 1 && aliasToTarget.has(entry.flags[0])) {
-      continue;
+      return;
     }
 
     const allFlags = [...entry.flags];
-    for (const f of entry.flags) {
+    entry.flags.forEach((f) => {
       const linked = targetToAliases.get(f);
       if (linked) {
-        for (const alias of linked) {
+        linked.forEach((alias) => {
           if (!allFlags.includes(alias)) allFlags.push(alias);
-        }
+        });
       }
-    }
+    });
 
     const shortFlag = allFlags.find((f) => /^-[a-zA-Z0-9]$/.test(f));
     const primaryFlag = shortFlag ?? allFlags[0];
-    if (seen.has(primaryFlag)) continue;
-    for (const f of allFlags) seen.add(f);
+    if (seen.has(primaryFlag)) return;
+    allFlags.forEach((f) => seen.add(f));
 
     const aliases = allFlags.filter((f) => f !== primaryFlag);
     const label =
@@ -180,7 +180,7 @@ export function parseCliHelpOutput(helpOutput: string): CliArgOption[] {
       label,
       description: entry.description,
     });
-  }
+  });
 
   return result;
-}
+};

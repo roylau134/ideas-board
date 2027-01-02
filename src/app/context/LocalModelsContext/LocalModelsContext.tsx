@@ -16,7 +16,7 @@ export interface LocalModelsContextValue {
 
 const LocalModelsContext = createContext<LocalModelsContextValue | null>(null);
 
-export function LocalModelsProvider({ children }: { children: ReactNode }) {
+export const LocalModelsProvider = ({ children }: { children: ReactNode }) => {
   const { state, applyConfigUpdate, applyLocalModelsUpdate } = useBoard();
   const {
     scanningModels,
@@ -55,9 +55,9 @@ export function LocalModelsProvider({ children }: { children: ReactNode }) {
       {children}
     </LocalModelsContext.Provider>
   );
-}
+};
 
-export function useLocalModelsContext(): LocalModelsContextValue {
+export const useLocalModelsContext = (): LocalModelsContextValue => {
   const ctx = useContext(LocalModelsContext);
   if (!ctx) {
     throw new Error(
@@ -65,4 +65,4 @@ export function useLocalModelsContext(): LocalModelsContextValue {
     );
   }
   return ctx;
-}
+};

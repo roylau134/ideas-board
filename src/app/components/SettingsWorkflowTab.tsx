@@ -20,7 +20,7 @@ interface SettingsWorkflowTabProps {
   onRequirePlanApprovalChange: (checked: boolean) => void;
 }
 
-export function SettingsWorkflowTab({
+export const SettingsWorkflowTab = ({
   cardKeyPrefix,
   autoPickDelaySec,
   maxConcurrentInput,
@@ -31,7 +31,7 @@ export function SettingsWorkflowTab({
   onMaxConcurrentInputChange,
   onAutoPickupPausedChange,
   onRequirePlanApprovalChange,
-}: SettingsWorkflowTabProps) {
+}: SettingsWorkflowTabProps) => {
   return (
     <Stack space="medium">
       <Box className={settingsStyles.settingsSectionGroup}>
@@ -102,4 +102,4 @@ export function SettingsWorkflowTab({
       </Box>
     </Stack>
   );
-}
+};

@@ -12,7 +12,7 @@ interface TestServer {
   close: () => Promise<void>;
 }
 
-function getFreePort(): Promise<number> {
+const getFreePort = (): Promise<number> => {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
     srv.listen(0, '127.0.0.1', () => {
@@ -26,9 +26,9 @@ function getFreePort(): Promise<number> {
     });
     srv.on('error', reject);
   });
-}
+};
 
-async function waitForServer(baseUrl: string): Promise<void> {
+const waitForServer = async (baseUrl: string): Promise<void> => {
   const deadline = Date.now() + 8_000;
   while (Date.now() < deadline) {
     try {
@@ -40,11 +40,11 @@ async function waitForServer(baseUrl: string): Promise<void> {
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
-}
+};
 
-async function startTestServer(options?: {
+const startTestServer = async (options?: {
   initialState?: Record<string, unknown>;
-}): Promise<TestServer> {
+}): Promise<TestServer> => {
   const tempDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'ideas-board-credit-e2e-'),
   );
@@ -104,7 +104,7 @@ async function startTestServer(options?: {
       fs.rmSync(tempDir, { recursive: true, force: true });
     },
   };
-}
+};
 
 test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () => {
   let srv: TestServer;

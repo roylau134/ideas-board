@@ -15,7 +15,7 @@ import { store } from '../store.js';
 
 import { readBody, sendJson } from './utils.js';
 
-function startCardAgentAction(
+const startCardAgentAction = (
   res: http.ServerResponse,
   id: string,
   options: {
@@ -26,7 +26,7 @@ function startCardAgentAction(
     fallbackError: string;
     responseExtra?: Record<string, unknown>;
   },
-): true {
+): true => {
   const existing = store.getCard(id);
   if (!existing) {
     sendJson(res, 404, { error: 'Card not found' });
@@ -70,13 +70,13 @@ function startCardAgentAction(
     card: store.getCard(id),
   });
   return true;
-}
+};
 
-export async function handleAgentActionRoutes(
+export const handleAgentActionRoutes = async (
   req: http.IncomingMessage,
   res: http.ServerResponse,
   pathname: string,
-): Promise<boolean> {
+): Promise<boolean> => {
   const runMatch = pathname.match(/^\/api\/cards\/([^/]+)\/run$/);
   if (runMatch && req.method === 'POST') {
     return startCardAgentAction(res, runMatch[1], {
@@ -290,4 +290,4 @@ export async function handleAgentActionRoutes(
   }
 
   return false;
-}
+};

@@ -5,17 +5,17 @@ import type { Card, Comment } from '../../shared/types.js';
 
 import { getPendingCommentContinueAction } from './comment-action.js';
 
-function makeComment(
+const makeComment = (
   overrides: Partial<Comment> & { id: string; author: 'user' | 'agent' },
-): Comment {
+): Comment => {
   return {
     text: 'Sample comment',
     createdAt: '2026-12-28T03:00:00.000Z',
     ...overrides,
   };
-}
+};
 
-function makeCard(overrides?: Partial<Card>): Card {
+const makeCard = (overrides?: Partial<Card>): Card => {
   return {
     id: 'card_1',
     title: 'Sample card',
@@ -27,7 +27,7 @@ function makeCard(overrides?: Partial<Card>): Card {
     updatedAt: '2026-12-28T02:00:00.000Z',
     ...overrides,
   };
-}
+};
 
 describe('getPendingCommentContinueAction', () => {
   it('returns null when user has not directly submitted a comment in this card session', () => {

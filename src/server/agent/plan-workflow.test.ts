@@ -40,12 +40,12 @@ if (prompt.includes('do NOT modify any files')) {
   'utf8',
 );
 
-async function waitForCard(
+const waitForCard = async (
   baseUrl: string,
   cardId: string,
   predicate: (card: Card) => boolean,
   timeoutMs = 10_000,
-): Promise<Card> {
+): Promise<Card> => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const res = await fetch(`${baseUrl}/api/state`);
@@ -57,7 +57,7 @@ async function waitForCard(
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error(`Timed out waiting for card ${cardId}`);
-}
+};
 
 describe('Plan Review workflow (HTTP + Agent integration)', () => {
   let baseUrl = '';
@@ -448,9 +448,9 @@ const events = [
   { event: 'step_update', step_update: { step_index: 1, state: 'DONE', step_type: 'agent_response', text_delta: '## Root Cause\\n' } },
   { event: 'result', result: { conversation_id: 'c1', status: 'SUCCESS', response: planBody, duration_seconds: 1.4, usage: { input_tokens: 500, output_tokens: 80 } } },
 ];
-for (const ev of events) {
+events.forEach((ev) => {
   console.log(JSON.stringify(ev));
-}
+});
 `,
       'utf8',
     );
