@@ -5,10 +5,10 @@ import { CardModal } from './components/CardModal';
 import { NewCardModal } from './components/NewCardModal';
 import { SettingsModal } from './components/SettingsModal';
 import { StatusBanners } from './components/StatusBanners';
-import { BoardProvider } from './context/BoardContext';
-import { CardDragProvider } from './context/CardDragContext';
-import { LocalModelsProvider } from './context/LocalModelsContext';
-import { ModalProvider, useModals } from './context/ModalContext';
+import { BoardProvider } from './context/BoardContext/BoardContext';
+import { CardDragProvider } from './context/CardDragContext/CardDragContext';
+import { LocalModelsProvider } from './context/LocalModelsContext/LocalModelsContext';
+import { ModalProvider, useModals } from './context/ModalContext/ModalContext';
 
 function BoardShell() {
   const { showNewCard, showSettings, selectedCard } = useModals();

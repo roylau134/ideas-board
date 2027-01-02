@@ -27,9 +27,9 @@ import {
   type RepoEntry,
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
-import { useBoard } from '../context/BoardContext';
-import { useModals } from '../context/ModalContext';
-import { useLocalModelsContext } from '../context/LocalModelsContext';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
+import { useLocalModelsContext } from '../context/LocalModelsContext/LocalModelsContext';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 import { RepoListEditor } from './RepoListEditor';
 

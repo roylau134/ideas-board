@@ -6,8 +6,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { ColumnId } from '../../shared/types';
-import { useBoard } from './BoardContext';
+import type { ColumnId } from '../../../shared/types';
+import { useBoard } from '../BoardContext/BoardContext';
 
 export interface CardDragContextValue {
   draggedCardId: string | null;

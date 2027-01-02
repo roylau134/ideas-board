@@ -11,8 +11,8 @@ import {
 } from 'braid-design-system';
 import { X } from 'lucide-react';
 import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
-import { useBoard } from '../context/BoardContext';
-import { useModals } from '../context/ModalContext';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 
 export function NewCardModal() {
   const { repos, defaultRepoId, selectedRepoFilter } = useBoard();

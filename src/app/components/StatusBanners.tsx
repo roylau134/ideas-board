@@ -1,6 +1,6 @@
 import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw } from 'lucide-react';
-import { useBoard } from '../context/BoardContext';
+import { useBoard } from '../context/BoardContext/BoardContext';
 
 export function StatusBanners() {
   const {

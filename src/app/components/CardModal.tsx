@@ -8,8 +8,8 @@ import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type SyncStatus } 
 import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
 import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
 import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
-import { useBoard } from '../context/BoardContext';
-import { useModals } from '../context/ModalContext';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';
 import { CardKeyBadge } from './CardKeyBadge';

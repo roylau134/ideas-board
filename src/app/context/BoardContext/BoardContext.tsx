@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { filterCardsByRepo, getNormalizedRepos } from '../../shared/repos';
-import { normalizeMaxConcurrentCards, type Card, type RepoEntry } from '../../shared/types';
-import { useBoardSync } from '../hooks/useBoardSync';
+import { filterCardsByRepo, getNormalizedRepos } from '../../../shared/repos';
+import { normalizeMaxConcurrentCards, type Card, type RepoEntry } from '../../../shared/types';
+import { useBoardSync } from '../../hooks/useBoardSync';
 
 export type BoardContextValue = ReturnType<typeof useBoardSync> & {
   runningCount: number;

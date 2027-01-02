@@ -7,9 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { findCardByRef, parseCardRefFromLocation } from '../../shared/card-key';
-import type { Card } from '../../shared/types';
-import { useBoard } from './BoardContext';
+import { findCardByRef, parseCardRefFromLocation } from '../../../shared/card-key';
+import type { Card } from '../../../shared/types';
+import { useBoard } from '../BoardContext/BoardContext';
 
 export interface ModalContextValue {
   selectedCardRef: string | null;

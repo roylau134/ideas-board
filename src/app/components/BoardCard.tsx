@@ -24,9 +24,9 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict';
-import { useBoard } from '../context/BoardContext';
-import { useCardDrag } from '../context/CardDragContext';
-import { useModals } from '../context/ModalContext';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useCardDrag } from '../context/CardDragContext/CardDragContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
