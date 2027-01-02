@@ -1,4 +1,4 @@
-import { Box, Button } from 'braid-design-system';
+import { Box, Button, Stack, Strong, Text } from 'braid-design-system';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -100,28 +100,17 @@ export function CardModalFooter({
           <Box component="span" className={feedbackStyles.modalFeedbackIcon}>
             <AlertTriangle size={15} />
           </Box>
-          <Box className={feedbackStyles.modalFeedbackCopy}>
-            <Box
-              component="strong"
-              className={feedbackStyles.modalFeedbackTitle}
-            >
-              Out of credit
-            </Box>
-            <Box
-              component="span"
-              className={feedbackStyles.modalFeedbackDetail}
-            >
+          <Stack space="xxsmall">
+            <Text size="small">
+              <Strong>Out of credit</Strong>
+            </Text>
+            <Text size="small">
               {creditError.message}
               {showResetHint ? ` ${creditError.resetHint}` : ''} Click{' '}
-              <Box
-                component="strong"
-                className={feedbackStyles.creditAlertStrong}
-              >
-                Continue
-              </Box>{' '}
-              once credits are available to resume where the agent stopped.
-            </Box>
-          </Box>
+              <Strong>Continue</Strong> once credits are available to resume
+              where the agent stopped.
+            </Text>
+          </Stack>
         </Box>
       )}
 
@@ -145,20 +134,12 @@ export function CardModalFooter({
               <AlertTriangle size={15} />
             )}
           </Box>
-          <Box className={feedbackStyles.modalFeedbackCopy}>
-            <Box
-              component="strong"
-              className={feedbackStyles.modalFeedbackTitle}
-            >
-              {resolveFeedback.title}
-            </Box>
-            <Box
-              component="span"
-              className={feedbackStyles.modalFeedbackDetail}
-            >
-              {resolveFeedback.detail}
-            </Box>
-          </Box>
+          <Stack space="xxsmall">
+            <Text size="small">
+              <Strong>{resolveFeedback.title}</Strong>
+            </Text>
+            <Text size="small">{resolveFeedback.detail}</Text>
+          </Stack>
         </Box>
       )}
 
@@ -178,29 +159,27 @@ export function CardModalFooter({
         </Box>
         <Box className={modalStyles.modalFooterActions}>
           {(agentStatus === 'running' || agentStatus === 'queued') && (
-            <Box flexShrink={0}>
-              <Button
-                type="button"
-                size="small"
-                tone="critical"
-                variant="solid"
-                onClick={onStop}
-                loading={stoppingAgent}
-              >
-                <Box component="span" className={baseStyles.braidBtnInner}>
-                  {stoppingAgent ? (
-                    <RefreshCw size={13} className={baseStyles.spin} />
-                  ) : (
-                    <Square size={13} fill="currentColor" />
-                  )}
-                  {stoppingAgent
-                    ? 'Stopping...'
-                    : agentStatus === 'running'
-                      ? 'Kill Agent'
-                      : 'Cancel Queue'}
-                </Box>
-              </Button>
-            </Box>
+            <Button
+              type="button"
+              size="small"
+              tone="critical"
+              variant="solid"
+              onClick={onStop}
+              loading={stoppingAgent}
+            >
+              <Box component="span" className={baseStyles.braidBtnInner}>
+                {stoppingAgent ? (
+                  <RefreshCw size={13} className={baseStyles.spin} />
+                ) : (
+                  <Square size={13} fill="currentColor" />
+                )}
+                {stoppingAgent
+                  ? 'Stopping...'
+                  : agentStatus === 'running'
+                    ? 'Kill Agent'
+                    : 'Cancel Queue'}
+              </Box>
+            </Button>
           )}
           {resolveButton.visible && (
             <Box

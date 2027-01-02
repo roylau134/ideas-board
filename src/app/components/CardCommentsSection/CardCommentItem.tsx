@@ -1,4 +1,4 @@
-import { Box, Strong } from 'braid-design-system';
+import { Box, Inline, Strong, Text } from 'braid-design-system';
 import { Bot, Server, User } from 'lucide-react';
 
 import type { Comment } from '../../../shared/types';
@@ -59,8 +59,10 @@ export function CardCommentItem({
       </Box>
       <Box className={detailStyles.jiraCommentCard}>
         <Box className={detailStyles.jiraCommentHeader}>
-          <Box component="span" className={detailStyles.jiraCommentAuthor}>
-            <Strong>{isAgent ? 'Agent' : isSystem ? 'Server' : 'You'}</Strong>
+          <Inline space="xsmall" alignY="center">
+            <Text size="small">
+              <Strong>{isAgent ? 'Agent' : isSystem ? 'Server' : 'You'}</Strong>
+            </Text>
             <Box
               component="span"
               className={cx(
@@ -76,8 +78,8 @@ export function CardCommentItem({
             >
               {isAgent ? 'AI' : isSystem ? 'System' : 'Author'}
             </Box>
-          </Box>
-          <Box component="span" className={detailStyles.commentHeaderMeta}>
+          </Inline>
+          <Inline space="xsmall" alignY="center">
             {isAgent && (
               <Box
                 component="button"
@@ -89,14 +91,16 @@ export function CardCommentItem({
                 {showRaw ? 'Readable' : 'Raw'}
               </Box>
             )}
-            <Box
-              component="time"
-              dateTime={c.createdAt}
-              title={new Date(c.createdAt).toLocaleString()}
-            >
-              {formatLogTimestamp(c.createdAt, now)}
-            </Box>
-          </Box>
+            <Text size="xsmall" tone="secondary">
+              <Box
+                component="time"
+                dateTime={c.createdAt}
+                title={new Date(c.createdAt).toLocaleString()}
+              >
+                {formatLogTimestamp(c.createdAt, now)}
+              </Box>
+            </Text>
+          </Inline>
         </Box>
 
         <Box className={detailStyles.jiraCommentContent}>

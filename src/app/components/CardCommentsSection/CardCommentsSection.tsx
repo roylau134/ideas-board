@@ -1,4 +1,4 @@
-import { Box } from 'braid-design-system';
+import { Box, Button, Inline, Text, Textarea } from 'braid-design-system';
 import { MessageSquare, Play, X } from 'lucide-react';
 import { useState, type KeyboardEvent, type RefObject } from 'react';
 
@@ -17,7 +17,6 @@ import { cx } from '../../styles/cx';
 import { CardCommentItem } from './CardCommentItem';
 
 import * as baseStyles from '../../styles/base.css';
-import * as modalStyles from '../../styles/modal.css';
 import * as detailStyles from './CardCommentsSection.css';
 
 interface CardCommentsSectionProps {
@@ -94,7 +93,7 @@ export function CardCommentsSection({
     void submitComment();
   }
 
-  function handleComposerKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+  function handleComposerKeyDown(e: KeyboardEvent<HTMLFormElement>) {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
       void submitComment();
@@ -136,10 +135,12 @@ export function CardCommentsSection({
   return (
     <>
       <Box className={detailStyles.jiraCommentsHeader}>
-        <Box component="span" className={detailStyles.jiraCommentsTitle}>
+        <Inline space="xsmall" alignY="center">
           <MessageSquare size={15} />
-          Activity ({counts.all})
-        </Box>
+          <Text size="small" weight="strong">
+            Activity ({counts.all})
+          </Text>
+        </Inline>
         <Box
           className={detailStyles.jiraCommentsTabs}
           data-testid="jira-comments-tabs"
@@ -203,25 +204,21 @@ export function CardCommentsSection({
         <Box
           component="form"
           onSubmit={addComment}
+          onKeyDown={handleComposerKeyDown}
           className={detailStyles.jiraCommentForm}
         >
-          <Box
-            component="textarea"
-            className={cx(
-              modalStyles.textarea,
-              detailStyles.jiraCommentTextarea,
-            )}
+          <Textarea
+            id="card-comment-composer"
+            aria-label="Leave a comment or feedback for the AI"
             placeholder="Leave a comment or feedback for the AI..."
             value={commentText}
-            onChange={(e) =>
-              setCommentText((e.currentTarget as HTMLTextAreaElement).value)
-            }
-            onKeyDown={handleComposerKeyDown}
+            onChange={(e) => setCommentText(e.currentTarget.value)}
+            lines={2}
           />
           <Box className={detailStyles.jiraCommentFormFooter}>
-            <Box component="span" className={detailStyles.jiraCommentHint}>
+            <Text size="xsmall" tone="secondary">
               Markdown supported · ⌘/Ctrl + Enter to send
-            </Box>
+            </Text>
             <Box
               component="button"
               type="submit"
@@ -240,37 +237,33 @@ export function CardCommentsSection({
             role="region"
             aria-label="Continue with comment"
           >
-            <Box component="span" className={detailStyles.commentContinueLabel}>
+            <Text size="small" weight="medium">
               Comment added
-            </Box>
-            <Box className={detailStyles.commentContinueActions}>
-              <Box
-                component="button"
+            </Text>
+            <Inline space="xsmall" alignY="center">
+              <Button
                 type="button"
-                className={cx(
-                  baseStyles.btn,
-                  baseStyles.btnSm,
-                  baseStyles.btnContinue,
-                  detailStyles.commentContinueBtn,
-                )}
+                size="small"
+                variant="solid"
+                tone="formAccent"
                 onClick={() => void continueWithComment()}
-                disabled={continuing}
-                title="Directly trigger the LLM to continue work with your comment"
+                loading={continuing}
               >
-                <Play size={12} />
-                {continuing ? 'Starting...' : 'Continue with comment'}
-              </Box>
-              <Box
-                component="button"
+                <Box component="span" className={baseStyles.braidBtnInner}>
+                  <Play size={12} />
+                  {continuing ? 'Starting...' : 'Continue with comment'}
+                </Box>
+              </Button>
+              <Button
                 type="button"
-                className={detailStyles.commentContinueDismiss}
+                size="small"
+                variant="transparent"
                 onClick={() => setRecentUserComment(null)}
-                title="Dismiss"
                 aria-label="Dismiss continue prompt"
               >
                 <X size={13} />
-              </Box>
-            </Box>
+              </Button>
+            </Inline>
           </Box>
         )}
       </Box>

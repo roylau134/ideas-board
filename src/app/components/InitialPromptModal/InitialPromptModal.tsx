@@ -1,4 +1,4 @@
-import { Box, Strong } from 'braid-design-system';
+import { Box, Button, Inline, Strong, Text } from 'braid-design-system';
 import { Check, Copy, FileText, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -70,34 +70,38 @@ export function InitialPromptModal({
         onClick={(e) => e.stopPropagation()}
       >
         <Box className={modalStyles.modalHeader}>
-          <Box className={modalStyles.modalHeaderTitle}>
+          <Inline space="small" alignY="center">
             <FileText size={16} />
-            <Strong>Initial LLM Prompt</Strong>
+            <Text>
+              <Strong>Initial LLM Prompt</Strong>
+            </Text>
             <Box component="span" className={progressStyles.progressTag}>
               {getAgentTaskModeLabel(progress.mode)}
             </Box>
-          </Box>
-          <Box className={promptModalStyles.promptModalHeaderActions}>
-            <Box
-              component="button"
+          </Inline>
+          <Inline space="xsmall" alignY="center">
+            <Button
               type="button"
-              className={cx(baseStyles.btn, baseStyles.btnSm)}
+              size="small"
+              variant="soft"
               onClick={() => void handleCopy()}
-              disabled={!promptText}
+              loading={!promptText}
             >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? 'Copied' : 'Copy'}
-            </Box>
-            <Box
-              component="button"
+              <Box component="span" className={baseStyles.braidBtnInner}>
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+                {copied ? 'Copied' : 'Copy'}
+              </Box>
+            </Button>
+            <Button
               type="button"
-              className={baseStyles.btn}
+              size="small"
+              variant="transparent"
               onClick={onClose}
               aria-label="Close initial prompt modal"
             >
               <X size={15} />
-            </Box>
-          </Box>
+            </Button>
+          </Inline>
         </Box>
 
         <Box
@@ -106,8 +110,8 @@ export function InitialPromptModal({
             promptModalStyles.promptModalBody,
           )}
         >
-          <Box className={promptModalStyles.promptModalMeta}>
-            <Box component="span">
+          <Inline space="medium" alignY="center">
+            <Text size="small" tone="secondary">
               Command:{' '}
               <Box
                 component="code"
@@ -115,11 +119,11 @@ export function InitialPromptModal({
               >
                 {progress.command}
               </Box>
-            </Box>
-            <Box component="span">
+            </Text>
+            <Text size="small" tone="secondary">
               Started: {new Date(progress.startedAt).toLocaleString()}
-            </Box>
-          </Box>
+            </Text>
+          </Inline>
           <Box
             component="pre"
             className={promptModalStyles.promptModalContent}

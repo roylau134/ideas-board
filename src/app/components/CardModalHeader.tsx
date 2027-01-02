@@ -1,4 +1,4 @@
-import { Box, Heading } from 'braid-design-system';
+import { Box, Button, Heading, Inline } from 'braid-design-system';
 import { RefreshCw, X } from 'lucide-react';
 
 import type { Card } from '../../shared/types';
@@ -19,7 +19,7 @@ export function CardModalHeader({
 }: CardModalHeaderProps) {
   return (
     <Box className="modal-header">
-      <Box className="modal-header-title">
+      <Inline space="small" alignY="center">
         <CardKeyBadge card={card} showCopyLink />
         <Heading level="4">{card.title}</Heading>
         {headerStatusBadge && (
@@ -33,16 +33,16 @@ export function CardModalHeader({
             {headerStatusBadge.label}
           </Box>
         )}
-      </Box>
-      <Box
-        component="button"
+      </Inline>
+      <Button
         type="button"
-        className="btn"
+        size="small"
+        variant="transparent"
         onClick={onClose}
         aria-label="Close card modal"
       >
         <X size={15} />
-      </Box>
+      </Button>
     </Box>
   );
 }
