@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
+import { useState } from 'react';
+
 import { buildCardShareUrl } from '../../shared/card-key';
 import type { Card } from '../../shared/types';
 
@@ -8,12 +9,12 @@ interface CardKeyBadgeProps {
   showCopyLink?: boolean;
 }
 
-export function CardKeyBadge({ card, showCopyLink = false }: CardKeyBadgeProps) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setCopied(false);
-  }, [card.id]);
+export function CardKeyBadge({
+  card,
+  showCopyLink = false,
+}: CardKeyBadgeProps) {
+  const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
+  const copied = copiedCardId === card.id;
 
   if (!card.key) return null;
 
@@ -22,8 +23,8 @@ export function CardKeyBadge({ card, showCopyLink = false }: CardKeyBadgeProps) 
     const url = buildCardShareUrl(card, window.location.origin);
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopiedCardId(card.id);
+      window.setTimeout(() => setCopiedCardId(null), 2000);
     } catch {
       // Fallback for environments where clipboard API is unavailable
       const input = document.createElement('input');
@@ -32,8 +33,8 @@ export function CardKeyBadge({ card, showCopyLink = false }: CardKeyBadgeProps) 
       input.select();
       document.execCommand('copy');
       document.body.removeChild(input);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopiedCardId(card.id);
+      window.setTimeout(() => setCopiedCardId(null), 2000);
     }
   }
 

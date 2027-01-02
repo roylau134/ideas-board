@@ -4,9 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+
 import WebSocket from 'ws';
+
 import type { BoardState, LocalModelsState } from '../../shared/types.js';
-import { getFreePort, stopChildGracefully, waitForServer } from '../test-helpers.js';
+import {
+  getFreePort,
+  stopChildGracefully,
+  waitForServer,
+} from '../test-helpers.js';
 
 describe('GET /api/models, POST /api/models/scan, and agentModel execution', () => {
   let tempDir: string;
@@ -85,10 +91,19 @@ describe('GET /api/models, POST /api/models/scan, and agentModel execution', () 
     });
 
     const scannedBroadcast = new Promise<BoardState>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Timed out waiting for WS model scan')), 5000);
+      const timeout = setTimeout(
+        () => reject(new Error('Timed out waiting for WS model scan')),
+        5000,
+      );
       ws.on('message', (raw) => {
-        const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
-        if (msg.type === 'state' && (msg.data.localModels?.models.length ?? 0) === 2) {
+        const msg = JSON.parse(raw.toString()) as {
+          type: string;
+          data: BoardState;
+        };
+        if (
+          msg.type === 'state' &&
+          (msg.data.localModels?.models.length ?? 0) === 2
+        ) {
           clearTimeout(timeout);
           resolve(msg.data);
         }
@@ -111,7 +126,11 @@ describe('GET /api/models, POST /api/models/scan, and agentModel execution', () 
     assert.equal(scanPayload.localModels.command, 'agy models');
     assert.deepEqual(scanPayload.localModels.models, [
       { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' },
-      { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)', source: 'agy' },
+      {
+        id: 'claude-sonnet-5-5-high',
+        label: 'Claude Sonnet 5.5 (High)',
+        source: 'agy',
+      },
     ]);
 
     const wsState = await scannedBroadcast;
@@ -148,20 +167,28 @@ describe('GET /api/models, POST /api/models/scan, and agentModel execution', () 
     });
     const created = (await createRes.json()) as { id: string };
 
-    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, { method: 'POST' });
+    const runRes = await fetch(`${baseUrl}/api/cards/${created.id}/run`, {
+      method: 'POST',
+    });
     assert.equal(runRes.status, 202);
 
     const deadline = Date.now() + 5000;
     let finalCard: BoardState['cards'][number] | undefined;
     while (Date.now() < deadline) {
-      const state = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      const state = (await (
+        await fetch(`${baseUrl}/api/state`)
+      ).json()) as BoardState;
       finalCard = state.cards.find((c) => c.id === created.id);
-      if (finalCard?.column === 'pr_review' && finalCard.agentStatus === 'idle') break;
+      if (finalCard?.column === 'pr_review' && finalCard.agentStatus === 'idle')
+        break;
       await new Promise((r) => setTimeout(r, 40));
     }
 
     assert.equal(finalCard?.column, 'pr_review');
-    assert.match(finalCard?.comments[0]?.text ?? '', /model: `claude-sonnet-5-5-high`/);
+    assert.match(
+      finalCard?.comments[0]?.text ?? '',
+      /model: `claude-sonnet-5-5-high`/,
+    );
 
     const logged = JSON.parse(fs.readFileSync(invocationLogFile, 'utf8')) as {
       args: string[];
@@ -169,10 +196,16 @@ describe('GET /api/models, POST /api/models/scan, and agentModel execution', () 
     };
     assert.equal(logged.modelEnv, 'claude-sonnet-5-5-high');
     const modelIdx = logged.args.indexOf('--model');
-    assert.ok(modelIdx >= 0, `expected --model in args: ${JSON.stringify(logged.args)}`);
+    assert.ok(
+      modelIdx >= 0,
+      `expected --model in args: ${JSON.stringify(logged.args)}`,
+    );
     assert.equal(logged.args[modelIdx + 1], 'claude-sonnet-5-5-high');
     const printIdx = logged.args.indexOf('-p');
-    assert.ok(printIdx > modelIdx, 'expected --model before -p so -p consumes prompt');
+    assert.ok(
+      printIdx > modelIdx,
+      'expected --model before -p so -p consumes prompt',
+    );
 
     // Scanning an invalid command reports a clear error cleanly
     const errScanRes = await fetch(`${baseUrl}/api/models/scan`, {
@@ -181,8 +214,13 @@ describe('GET /api/models, POST /api/models/scan, and agentModel execution', () 
       body: JSON.stringify({ agentCommand: '/no/such/path/agy -p' }),
     });
     assert.equal(errScanRes.status, 200);
-    const errPayload = (await errScanRes.json()) as { localModels: LocalModelsState };
+    const errPayload = (await errScanRes.json()) as {
+      localModels: LocalModelsState;
+    };
     assert.deepEqual(errPayload.localModels.models, []);
-    assert.match(errPayload.localModels.error ?? '', /not found on this machine/i);
+    assert.match(
+      errPayload.localModels.error ?? '',
+      /not found on this machine/i,
+    );
   });
 });

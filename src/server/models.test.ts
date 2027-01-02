@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import {
   parseAgyModelsOutput,
   parseGenericModelsOutput,
@@ -24,8 +25,16 @@ describe('local model output parsers', () => {
 
     assert.deepEqual(parseAgyModelsOutput(raw), [
       { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' },
-      { id: 'gemini-4-neon-xhigh', label: 'Gemini Neon (XHigh)', source: 'agy' },
-      { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)', source: 'agy' },
+      {
+        id: 'gemini-4-neon-xhigh',
+        label: 'Gemini Neon (XHigh)',
+        source: 'agy',
+      },
+      {
+        id: 'claude-sonnet-5-5-high',
+        label: 'Claude Sonnet 5.5 (High)',
+        source: 'agy',
+      },
       { id: 'plain-model-id', label: 'plain-model-id', source: 'agy' },
     ]);
   });
@@ -54,15 +63,27 @@ describe('local model output parsers', () => {
 
     assert.deepEqual(parseLlmModelsOutput(raw), [
       { id: 'gpt-4o', label: 'gpt-4o (OpenAI Chat)', source: 'llm' },
-      { id: 'claude-sonnet-4-5', label: 'claude-sonnet-4-5 (Anthropic Messages)', source: 'llm' },
+      {
+        id: 'claude-sonnet-4-5',
+        label: 'claude-sonnet-4-5 (Anthropic Messages)',
+        source: 'llm',
+      },
     ]);
   });
 
   it('parses generic model lists cleanly', () => {
-    const raw = ['MODEL\tDESCRIPTION', 'openai/gpt-4.1\tGPT 4.1', 'anthropic/claude-opus'].join('\n');
+    const raw = [
+      'MODEL\tDESCRIPTION',
+      'openai/gpt-4.1\tGPT 4.1',
+      'anthropic/claude-opus',
+    ].join('\n');
     assert.deepEqual(parseGenericModelsOutput(raw, 'opencode'), [
       { id: 'openai/gpt-4.1', label: 'GPT 4.1', source: 'opencode' },
-      { id: 'anthropic/claude-opus', label: 'anthropic/claude-opus', source: 'opencode' },
+      {
+        id: 'anthropic/claude-opus',
+        label: 'anthropic/claude-opus',
+        source: 'opencode',
+      },
     ]);
   });
 });
@@ -75,26 +96,34 @@ describe('scanLocalModels', () => {
     const runner: ModelCommandRunner = async (cmd, args) => {
       calls.push({ cmd, args });
       return {
-        stdout: 'gemini-4-neon-high\tGemini Neon (High)\nclaude-opus-5-5-high\tClaude Opus 5.5 (High)\n',
+        stdout:
+          'gemini-4-neon-high\tGemini Neon (High)\nclaude-opus-5-5-high\tClaude Opus 5.5 (High)\n',
         stderr: 'Fetching available models...\n',
         exitCode: 0,
       };
     };
 
     const result = await scanLocalModels({
-      agentCommand: '/Users/roy/.local/bin/agy --dangerously-skip-permissions -p',
+      agentCommand:
+        '/Users/roy/.local/bin/agy --dangerously-skip-permissions -p',
       runner,
       now: fixedNow,
     });
 
-    assert.deepEqual(calls, [{ cmd: '/Users/roy/.local/bin/agy', args: ['models'] }]);
+    assert.deepEqual(calls, [
+      { cmd: '/Users/roy/.local/bin/agy', args: ['models'] },
+    ]);
     assert.equal(result.source, 'agy');
     assert.equal(result.command, '/Users/roy/.local/bin/agy models');
     assert.equal(result.scannedAt, fixedNow.toISOString());
     assert.equal(result.error, undefined);
     assert.deepEqual(result.models, [
       { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' },
-      { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)', source: 'agy' },
+      {
+        id: 'claude-opus-5-5-high',
+        label: 'Claude Opus 5.5 (High)',
+        source: 'agy',
+      },
     ]);
   });
 

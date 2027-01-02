@@ -1,5 +1,6 @@
-import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { describe, it, beforeEach } from 'node:test';
+
 import { clearCliArgsCache, fetchCliArgs } from './cli-args.js';
 
 describe('server fetchCliArgs', () => {
@@ -27,7 +28,9 @@ Usage of agy:
       },
     });
 
-    assert.deepEqual(calls, [{ binary: '/usr/local/bin/agy', args: ['--help'] }]);
+    assert.deepEqual(calls, [
+      { binary: '/usr/local/bin/agy', args: ['--help'] },
+    ]);
     assert.equal(result.binary, 'agy');
     assert.equal(result.error, undefined);
     assert.equal(result.args.length, 3);

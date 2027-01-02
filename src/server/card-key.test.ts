@@ -3,8 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
+
 import { buildPrompt } from './agent/prompt.js';
-import { getFreePort, startTestServer, stopChildGracefully } from './test-helpers.js';
+import {
+  getFreePort,
+  startTestServer,
+  stopChildGracefully,
+} from './test-helpers.js';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-card-key-'));
 const dataFile = path.join(tempDir, 'state.json');
@@ -72,8 +77,12 @@ async function requestJson<T>(
 
 describe('JIRA-style Card IDs (store + HTTP API + prompt)', () => {
   it('migrates legacy cards without keys in chronological order', async () => {
-    const older = await requestJson<{ id: string; key: string }>('/api/cards/IDEA-1');
-    const newer = await requestJson<{ id: string; key: string }>('/api/cards/idea-2');
+    const older = await requestJson<{ id: string; key: string }>(
+      '/api/cards/IDEA-1',
+    );
+    const newer = await requestJson<{ id: string; key: string }>(
+      '/api/cards/idea-2',
+    );
     assert.equal(older.status, 200);
     assert.equal(older.body.id, 'card_older');
     assert.equal(older.body.key, 'IDEA-1');
@@ -83,7 +92,11 @@ describe('JIRA-style Card IDs (store + HTTP API + prompt)', () => {
   });
 
   it('assigns sequential keys on POST /api/cards and supports GET/PATCH/DELETE by key', async () => {
-    const created = await requestJson<{ id: string; key: string; title: string }>('/api/cards', {
+    const created = await requestJson<{
+      id: string;
+      key: string;
+      title: string;
+    }>('/api/cards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: 'First new card' }),
@@ -92,22 +105,25 @@ describe('JIRA-style Card IDs (store + HTTP API + prompt)', () => {
     assert.equal(created.body.key, 'IDEA-3');
 
     // GET by case-insensitive key
-    const fetched = await requestJson<{ id: string; key: string; title: string }>(
-      '/api/cards/idea-3',
-    );
+    const fetched = await requestJson<{
+      id: string;
+      key: string;
+      title: string;
+    }>('/api/cards/idea-3');
     assert.equal(fetched.status, 200);
     assert.equal(fetched.body.id, created.body.id);
     assert.equal(fetched.body.key, 'IDEA-3');
 
     // PATCH by key
-    const patched = await requestJson<{ id: string; key: string; title: string }>(
-      '/api/cards/IDEA-3',
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'Renamed via key' }),
-      },
-    );
+    const patched = await requestJson<{
+      id: string;
+      key: string;
+      title: string;
+    }>('/api/cards/IDEA-3', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Renamed via key' }),
+    });
     assert.equal(patched.status, 200);
     assert.equal(patched.body.title, 'Renamed via key');
 
@@ -124,19 +140,25 @@ describe('JIRA-style Card IDs (store + HTTP API + prompt)', () => {
   });
 
   it('uses custom cardKeyPrefix from config for newly created cards without renumbering', async () => {
-    const updatedCfg = await requestJson<{ cardKeyPrefix: string }>('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cardKeyPrefix: 'proj' }),
-    });
+    const updatedCfg = await requestJson<{ cardKeyPrefix: string }>(
+      '/api/config',
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardKeyPrefix: 'proj' }),
+      },
+    );
     assert.equal(updatedCfg.status, 200);
     assert.equal(updatedCfg.body.cardKeyPrefix, 'PROJ');
 
-    const created = await requestJson<{ id: string; key: string }>('/api/cards', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Custom prefix card' }),
-    });
+    const created = await requestJson<{ id: string; key: string }>(
+      '/api/cards',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Custom prefix card' }),
+      },
+    );
     assert.equal(created.status, 201);
     assert.equal(created.body.key, 'PROJ-4');
   });

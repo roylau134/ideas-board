@@ -1,4 +1,5 @@
 import { COLUMNS } from '../shared/types';
+
 import { BoardColumn } from './components/BoardColumn';
 import { BoardHeader } from './components/BoardHeader';
 import { CardModal } from './components/CardModal';

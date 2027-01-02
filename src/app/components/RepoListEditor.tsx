@@ -8,6 +8,7 @@ import {
   TextField,
 } from 'braid-design-system';
 import { FolderGit2, Plus, Star, Trash2 } from 'lucide-react';
+
 import { createRepoId, deriveRepoName } from '../../shared/repos';
 import type { RepoEntry } from '../../shared/types';
 
@@ -17,9 +18,15 @@ interface RepoListEditorProps {
   onChange: (repos: RepoEntry[], defaultRepoId: string) => void;
 }
 
-export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEditorProps) {
+export function RepoListEditor({
+  repos,
+  defaultRepoId,
+  onChange,
+}: RepoListEditorProps) {
   function handleUpdateRepo(id: string, patch: Partial<RepoEntry>) {
-    const next = repos.map((repo) => (repo.id === id ? { ...repo, ...patch } : repo));
+    const next = repos.map((repo) =>
+      repo.id === id ? { ...repo, ...patch } : repo,
+    );
     onChange(next, defaultRepoId);
   }
 
@@ -46,7 +53,12 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
         <Text size="small" weight="strong">
           Repositories ({repos.length})
         </Text>
-        <Button type="button" size="small" variant="soft" onClick={handleAddRepo}>
+        <Button
+          type="button"
+          size="small"
+          variant="soft"
+          onClick={handleAddRepo}
+        >
           <span className="braid-btn-inner">
             <Plus size={14} />
             Add Repository
@@ -57,9 +69,14 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
       <Stack space="small">
         {repos.map((repo, index) => {
           const isDefault = repo.id === defaultRepoId;
-          const displayLabel = repo.name.trim() || deriveRepoName(repo.path, `Repo ${index + 1}`);
+          const displayLabel =
+            repo.name.trim() || deriveRepoName(repo.path, `Repo ${index + 1}`);
           return (
-            <div key={repo.id} className="repo-editor-item" data-repo-id={repo.id}>
+            <div
+              key={repo.id}
+              className="repo-editor-item"
+              data-repo-id={repo.id}
+            >
               <div className="repo-editor-item-header">
                 <Inline space="xsmall" alignY="center">
                   <FolderGit2 size={14} />
@@ -101,21 +118,27 @@ export function RepoListEditor({ repos, defaultRepoId, onChange }: RepoListEdito
                   label="Repository Name"
                   placeholder={deriveRepoName(repo.path, `Repo ${index + 1}`)}
                   value={repo.name}
-                  onChange={(e) => handleUpdateRepo(repo.id, { name: e.currentTarget.value })}
+                  onChange={(e) =>
+                    handleUpdateRepo(repo.id, { name: e.currentTarget.value })
+                  }
                 />
                 <TextField
                   id={`settings-repo-path-${index}`}
                   label="Local Cloned Repo Path"
                   placeholder="/Users/roy/git/my-project"
                   value={repo.path}
-                  onChange={(e) => handleUpdateRepo(repo.id, { path: e.currentTarget.value })}
+                  onChange={(e) =>
+                    handleUpdateRepo(repo.id, { path: e.currentTarget.value })
+                  }
                 />
                 <Textarea
                   id={`settings-repo-prompt-${index}`}
                   label="Repo-Based Prompt (Background Context for LLM)"
                   placeholder="Describe architecture, conventions, test commands, PR guidelines..."
                   value={repo.prompt}
-                  onChange={(e) => handleUpdateRepo(repo.id, { prompt: e.currentTarget.value })}
+                  onChange={(e) =>
+                    handleUpdateRepo(repo.id, { prompt: e.currentTarget.value })
+                  }
                   lines={2}
                 />
               </Stack>
@@ -134,7 +157,12 @@ interface CardRepoFieldProps {
   onChange: (repoId: string) => void;
 }
 
-export function CardRepoField({ repos, value, disabled, onChange }: CardRepoFieldProps) {
+export function CardRepoField({
+  repos,
+  value,
+  disabled,
+  onChange,
+}: CardRepoFieldProps) {
   if (repos.length <= 1) return null;
   return (
     <div className="field">
@@ -145,7 +173,11 @@ export function CardRepoField({ repos, value, disabled, onChange }: CardRepoFiel
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        title={disabled ? 'Stop the running agent before changing the repository' : undefined}
+        title={
+          disabled
+            ? 'Stop the running agent before changing the repository'
+            : undefined
+        }
       >
         {repos.map((repo) => (
           <option key={repo.id} value={repo.id}>

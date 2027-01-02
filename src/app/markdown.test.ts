@@ -1,12 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseInlineMarkdown, parseMarkdownBlocks, sanitizeUrl } from './markdown.js';
+
+import {
+  parseInlineMarkdown,
+  parseMarkdownBlocks,
+  sanitizeUrl,
+} from './markdown.js';
 
 describe('sanitizeUrl', () => {
   it('allows relative paths and http/https URLs', () => {
-    assert.equal(sanitizeUrl('/api/attachments/c1/shot.png'), '/api/attachments/c1/shot.png');
-    assert.equal(sanitizeUrl('https://example.com/a.png'), 'https://example.com/a.png');
-    assert.equal(sanitizeUrl('http://localhost:4173/img.png'), 'http://localhost:4173/img.png');
+    assert.equal(
+      sanitizeUrl('/api/attachments/c1/shot.png'),
+      '/api/attachments/c1/shot.png',
+    );
+    assert.equal(
+      sanitizeUrl('https://example.com/a.png'),
+      'https://example.com/a.png',
+    );
+    assert.equal(
+      sanitizeUrl('http://localhost:4173/img.png'),
+      'http://localhost:4173/img.png',
+    );
   });
 
   it('rejects javascript:, data:, and protocol-relative URLs', () => {
@@ -40,7 +54,9 @@ describe('parseInlineMarkdown', () => {
   });
 
   it('neutralizes unsafe link and image URLs', () => {
-    const tokens = parseInlineMarkdown('[click](javascript:alert(1)) ![x](javascript:alert(2))');
+    const tokens = parseInlineMarkdown(
+      '[click](javascript:alert(1)) ![x](javascript:alert(2))',
+    );
     assert.equal(
       tokens.some((t) => t.type === 'link' || t.type === 'image'),
       false,
@@ -81,9 +97,23 @@ describe('parseMarkdownBlocks', () => {
     const blocks = parseMarkdownBlocks(md);
     assert.deepEqual(
       blocks.map((b) => b.type),
-      ['heading', 'heading', 'mermaid', 'list', 'list', 'blockquote', 'table', 'code', 'hr'],
+      [
+        'heading',
+        'heading',
+        'mermaid',
+        'list',
+        'list',
+        'blockquote',
+        'table',
+        'code',
+        'hr',
+      ],
     );
-    assert.deepEqual(blocks[0], { type: 'heading', level: 1, text: 'Implementation Plan' });
+    assert.deepEqual(blocks[0], {
+      type: 'heading',
+      level: 1,
+      text: 'Implementation Plan',
+    });
     assert.deepEqual(blocks[2], {
       type: 'mermaid',
       code: 'flowchart LR\n  A[TODO] --> B[Plan Review]',

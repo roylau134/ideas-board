@@ -2,7 +2,9 @@ import type { ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
+
 import {
   getFreePort,
   startTestServer,
@@ -69,7 +71,8 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
             {
               id: 'braid-card-3',
               title: 'Resolve conflict with Braid critical tone',
-              description: 'Conflict card should use light Braid critical tokens.',
+              description:
+                'Conflict card should use light Braid critical tokens.',
               column: 'pr_review',
               prUrl: 'https://github.com/acme/ideas-board/pull/43',
               prStatus: {
@@ -85,7 +88,8 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
             {
               id: 'braid-card-4',
               title: 'Cancelled card with Braid neutral tone',
-              description: 'Cancelled card should remain readable on light theme.',
+              description:
+                'Cancelled card should remain readable on light theme.',
               column: 'cancelled',
               comments: [],
               agentStatus: 'idle',
@@ -118,25 +122,37 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await page.goto(baseUrl);
 
     // Header renders with Braid Heading, Live Badge, and Braid Buttons
-    await expect(page.getByRole('heading', { name: 'Ideas Board', level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Ideas Board', level: 1 }),
+    ).toBeVisible();
     await expect(page.locator('.badge', { hasText: 'Live' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Card' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Repo Settings' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Repo Settings' }),
+    ).toBeVisible();
 
     // Paused auto-pickup renders inside Braid Alert banner
     const pausedBanner = page
       .getByRole('status')
       .filter({ hasText: 'LLM auto-pickup paused:' });
     await expect(pausedBanner).toBeVisible();
-    await expect(pausedBanner.getByRole('button', { name: 'Resume Pickup' })).toBeVisible();
+    await expect(
+      pausedBanner.getByRole('button', { name: 'Resume Pickup' }),
+    ).toBeVisible();
 
     // Board columns and cards render with Braid seekJobs light theme background
-    const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const bodyBg = await page.evaluate(
+      () => getComputedStyle(document.body).backgroundColor,
+    );
     expect(bodyBg).toBe('rgb(255, 255, 255)');
 
-    const normalCard = page.locator('.card', { hasText: 'Migrate header & banners to Braid' });
+    const normalCard = page.locator('.card', {
+      hasText: 'Migrate header & banners to Braid',
+    });
     await expect(normalCard).toBeVisible();
-    const normalCardBg = await normalCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const normalCardBg = await normalCard.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
     expect(normalCardBg).toBe('rgb(255, 255, 255)');
 
     // Conflict and cancelled cards use light Braid tones (no dark-slate leftovers)
@@ -144,7 +160,9 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       hasText: 'Resolve conflict with Braid critical tone',
     });
     await expect(conflictCard).toBeVisible();
-    const conflictBg = await conflictCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const conflictBg = await conflictCard.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
     expect(conflictBg).not.toBe('rgb(255, 255, 255)');
     expect(conflictBg).not.toContain('30, 41, 59');
 
@@ -152,30 +170,40 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
       hasText: 'Cancelled card with Braid neutral tone',
     });
     await expect(cancelledCard).toBeVisible();
-    const cancelledBg = await cancelledCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const cancelledBg = await cancelledCard.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
     expect(cancelledBg).not.toContain('30, 41, 59');
 
     // Card key badge uses high-contrast Braid foreground color (not legacy #cbd5e1)
     const keyBadge = normalCard.locator('.card-key-badge');
     await expect(keyBadge).toBeVisible();
-    const keyBadgeColor = await keyBadge.evaluate((el) => getComputedStyle(el).color);
+    const keyBadgeColor = await keyBadge.evaluate(
+      (el) => getComputedStyle(el).color,
+    );
     expect(keyBadgeColor).not.toBe('rgb(203, 213, 225)');
 
     if (screenshotDir) {
-      await page.screenshot({ path: path.join(screenshotDir, 'board-overview.png') });
+      await page.screenshot({
+        path: path.join(screenshotDir, 'board-overview.png'),
+      });
     }
 
     // Open New Card modal and verify Braid form controls (TextField, Textarea, Dropdown)
     await page.getByRole('button', { name: 'New Card' }).click();
     const newCardModal = page.locator('.modal');
     await expect(newCardModal).toBeVisible();
-    const modalBg = await newCardModal.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const modalBg = await newCardModal.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
     expect(modalBg).toBe('rgb(255, 255, 255)');
     await expect(newCardModal.getByLabel('Title')).toBeVisible();
     await expect(newCardModal.getByLabel('Description')).toBeVisible();
     await expect(newCardModal.getByLabel('Initial Column')).toBeVisible();
     if (screenshotDir) {
-      await page.screenshot({ path: path.join(screenshotDir, 'new-card-modal.png') });
+      await page.screenshot({
+        path: path.join(screenshotDir, 'new-card-modal.png'),
+      });
     }
     await newCardModal.getByRole('button', { name: 'Cancel' }).click();
     await expect(newCardModal).toHaveCount(0);
@@ -184,11 +212,19 @@ test.describe('Braid Design System UI integration (Playwright E2E)', () => {
     await page.getByRole('button', { name: 'Repo Settings' }).click();
     const settingsModal = page.locator('.modal');
     await expect(settingsModal).toBeVisible();
-    await expect(settingsModal.getByLabel('Local Cloned Repo Path')).toBeVisible();
-    await expect(settingsModal.getByLabel('Max Concurrent Running Cards')).toBeVisible();
-    await expect(settingsModal.getByLabel(/Pause automatic LLM pickup/i)).toBeChecked();
+    await expect(
+      settingsModal.getByLabel('Local Cloned Repo Path'),
+    ).toBeVisible();
+    await expect(
+      settingsModal.getByLabel('Max Concurrent Running Cards'),
+    ).toBeVisible();
+    await expect(
+      settingsModal.getByLabel(/Pause automatic LLM pickup/i),
+    ).toBeChecked();
     if (screenshotDir) {
-      await page.screenshot({ path: path.join(screenshotDir, 'settings-modal.png') });
+      await page.screenshot({
+        path: path.join(screenshotDir, 'settings-modal.png'),
+      });
     }
     await settingsModal.getByRole('button', { name: 'Cancel' }).click();
     await expect(settingsModal).toHaveCount(0);

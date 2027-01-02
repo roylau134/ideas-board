@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+
 import {
   collapseConsecutiveLogEntries,
   formatReadableActivity,
@@ -18,7 +19,9 @@ describe('formatReadableLogLine', () => {
       kind: 'progress',
     });
 
-    const meaningful = formatReadableLogLine('[11:08:49] 📋 Working on: Run tests (1/3 done)');
+    const meaningful = formatReadableLogLine(
+      '[11:08:49] 📋 Working on: Run tests (1/3 done)',
+    );
     assert.deepEqual(meaningful, {
       timestamp: '11:08:49',
       icon: '📋',
@@ -29,20 +32,26 @@ describe('formatReadableLogLine', () => {
   });
 
   it('humanizes snake_case bullet events with details', () => {
-    const entry = formatReadableLogLine('[17:00:09] • branch_sync_started: origin/main');
+    const entry = formatReadableLogLine(
+      '[17:00:09] • branch_sync_started: origin/main',
+    );
     assert.equal(entry?.timestamp, '17:00:09');
     assert.equal(entry?.text, 'Branch sync started: origin/main');
     assert.equal(entry?.kind, 'progress');
   });
 
   it('translates technical tool_use and tool_result lines into friendly descriptions', () => {
-    const readTool = formatReadableLogLine('[17:00:10] 🔧 read_file: /Users/roy/git/ideas-board/src/app/App.tsx');
+    const readTool = formatReadableLogLine(
+      '[17:00:10] 🔧 read_file: /Users/roy/git/ideas-board/src/app/App.tsx',
+    );
     assert.equal(readTool?.timestamp, '17:00:10');
     assert.equal(readTool?.icon, '📖');
     assert.equal(readTool?.text, 'Reading file: app/App.tsx');
     assert.equal(readTool?.kind, 'tool');
 
-    const cmdTool = formatReadableLogLine('[17:00:11] 🔧 run_command: npm test');
+    const cmdTool = formatReadableLogLine(
+      '[17:00:11] 🔧 run_command: npm test',
+    );
     assert.equal(cmdTool?.icon, '⚙️');
     assert.equal(cmdTool?.text, 'Running command: npm test');
 
@@ -51,20 +60,32 @@ describe('formatReadableLogLine', () => {
     assert.equal(doneTool?.text, 'Read file');
     assert.equal(doneTool?.kind, 'tool_done');
 
-    const failedTool = formatReadableLogLine('[17:00:13] ⚠️ run_command (failed)');
+    const failedTool = formatReadableLogLine(
+      '[17:00:13] ⚠️ run_command (failed)',
+    );
     assert.equal(failedTool?.icon, '⚠️');
     assert.equal(failedTool?.text, 'Running command failed');
     assert.equal(failedTool?.kind, 'warning');
   });
 
   it('humanizes result summaries and preserves plain text lines', () => {
-    const result = formatReadableLogLine('[17:01:00] 📊 Result: success (tokens: 500 in / 120 out, 4.2s)');
-    assert.equal(result?.text, 'Finished successfully (tokens: 500 in / 120 out, 4.2s)');
+    const result = formatReadableLogLine(
+      '[17:01:00] 📊 Result: success (tokens: 500 in / 120 out, 4.2s)',
+    );
+    assert.equal(
+      result?.text,
+      'Finished successfully (tokens: 500 in / 120 out, 4.2s)',
+    );
     assert.equal(result?.kind, 'result');
 
-    const plain = formatReadableLogLine('PR_URL: https://github.com/acme/ideas-board/pull/42');
+    const plain = formatReadableLogLine(
+      'PR_URL: https://github.com/acme/ideas-board/pull/42',
+    );
     assert.equal(plain?.timestamp, undefined);
-    assert.equal(plain?.text, 'PR_URL: https://github.com/acme/ideas-board/pull/42');
+    assert.equal(
+      plain?.text,
+      'PR_URL: https://github.com/acme/ideas-board/pull/42',
+    );
     assert.equal(plain?.kind, 'text');
   });
 });
@@ -106,8 +127,21 @@ describe('formatReadableActivity and parseReadableLogBlock', () => {
 
   it('collapseConsecutiveLogEntries sums pre-existing counts and preserves non-consecutive entries', () => {
     const collapsed = collapseConsecutiveLogEntries([
-      { timestamp: '12:00:01', icon: '📋', text: 'Updated progress', raw: 'a', kind: 'progress', count: 2 },
-      { timestamp: '12:00:02', icon: '📋', text: 'Updated progress', raw: 'b', kind: 'progress' },
+      {
+        timestamp: '12:00:01',
+        icon: '📋',
+        text: 'Updated progress',
+        raw: 'a',
+        kind: 'progress',
+        count: 2,
+      },
+      {
+        timestamp: '12:00:02',
+        icon: '📋',
+        text: 'Updated progress',
+        raw: 'b',
+        kind: 'progress',
+      },
     ]);
     assert.equal(collapsed.length, 1);
     assert.equal(collapsed[0].count, 3);

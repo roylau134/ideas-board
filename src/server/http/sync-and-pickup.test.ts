@@ -4,9 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+
 import WebSocket from 'ws';
+
 import type { BoardState, SyncStatus } from '../../shared/types.js';
-import { getFreePort, startTestServer, stopChildGracefully } from '../test-helpers.js';
+import {
+  getFreePort,
+  startTestServer,
+  stopChildGracefully,
+} from '../test-helpers.js';
 
 describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resume', () => {
   let tempDir: string;
@@ -15,10 +21,15 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
   let child: ChildProcess;
 
   before(async () => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-sync-api-test-'));
+    tempDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'ideas-board-sync-api-test-'),
+    );
     port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
-    child = await startTestServer({ port, dataFile: path.join(tempDir, 'state.json') });
+    child = await startTestServer({
+      port,
+      dataFile: path.join(tempDir, 'state.json'),
+    });
   });
 
   after(async () => {
@@ -35,7 +46,10 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
 
     const syncEvents: SyncStatus[] = [];
     ws.on('message', (raw) => {
-      const msg = JSON.parse(raw.toString()) as { type: string; data: SyncStatus };
+      const msg = JSON.parse(raw.toString()) as {
+        type: string;
+        data: SyncStatus;
+      };
       if (msg.type === 'sync') {
         syncEvents.push(msg.data);
       }
@@ -84,31 +98,46 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
     const createRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Stuck PR Review card', column: 'pr_review' }),
+      body: JSON.stringify({
+        title: 'Stuck PR Review card',
+        column: 'pr_review',
+      }),
     });
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()) as { id: string };
 
-    const beforeStatus = (await (await fetch(`${baseUrl}/api/sync/status`)).json()) as SyncStatus;
+    const beforeStatus = (await (
+      await fetch(`${baseUrl}/api/sync/status`)
+    ).json()) as SyncStatus;
     assert.ok(beforeStatus.untrackedPrReviewCards >= 1);
 
     const patchRes = await fetch(`${baseUrl}/api/cards/${created.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prUrl: 'https://github.com/acme/ideas/pull/77/files' }),
+      body: JSON.stringify({
+        prUrl: 'https://github.com/acme/ideas/pull/77/files',
+      }),
     });
     assert.equal(patchRes.status, 200);
     const patched = (await patchRes.json()) as { prUrl?: string };
     assert.equal(patched.prUrl, 'https://github.com/acme/ideas/pull/77');
 
-    const afterStatus = (await (await fetch(`${baseUrl}/api/sync/status`)).json()) as SyncStatus;
-    assert.equal(afterStatus.untrackedPrReviewCards, beforeStatus.untrackedPrReviewCards - 1);
+    const afterStatus = (await (
+      await fetch(`${baseUrl}/api/sync/status`)
+    ).json()) as SyncStatus;
+    assert.equal(
+      afterStatus.untrackedPrReviewCards,
+      beforeStatus.untrackedPrReviewCards - 1,
+    );
     assert.ok(afterStatus.trackedPrCards >= 1);
 
     const stateRes = await fetch(`${baseUrl}/api/state`);
     const state = (await stateRes.json()) as BoardState;
     assert.equal(state.syncStatus?.trackedPrCards, afterStatus.trackedPrCards);
-    assert.equal(state.syncStatus?.untrackedPrReviewCards, afterStatus.untrackedPrReviewCards);
+    assert.equal(
+      state.syncStatus?.untrackedPrReviewCards,
+      afterStatus.untrackedPrReviewCards,
+    );
 
     await fetch(`${baseUrl}/api/cards/${created.id}`, { method: 'DELETE' });
   });
@@ -140,9 +169,15 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
     });
 
     const pausedBroadcast = new Promise<BoardState>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Timed out waiting for pause broadcast')), 3000);
+      const timeout = setTimeout(
+        () => reject(new Error('Timed out waiting for pause broadcast')),
+        3000,
+      );
       ws.on('message', (raw) => {
-        const msg = JSON.parse(raw.toString()) as { type: string; data: BoardState };
+        const msg = JSON.parse(raw.toString()) as {
+          type: string;
+          data: BoardState;
+        };
         if (msg.type === 'state' && msg.data.config.autoPickupPaused) {
           clearTimeout(timeout);
           resolve(msg.data);
@@ -171,25 +206,39 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
     const todoCreateRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Wait in TODO while paused', column: 'todo' }),
+      body: JSON.stringify({
+        title: 'Wait in TODO while paused',
+        column: 'todo',
+      }),
     });
     assert.equal(todoCreateRes.status, 201);
-    const todoCard = (await todoCreateRes.json()) as { id: string; agentStatus: string };
+    const todoCard = (await todoCreateRes.json()) as {
+      id: string;
+      agentStatus: string;
+    };
     assert.equal(todoCard.agentStatus, 'idle');
 
     const manualCreateRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Manual fix while paused', column: 'pr_review' }),
+      body: JSON.stringify({
+        title: 'Manual fix while paused',
+        column: 'pr_review',
+      }),
     });
     const manualCard = (await manualCreateRes.json()) as { id: string };
-    const manualRunRes = await fetch(`${baseUrl}/api/cards/${manualCard.id}/run`, {
-      method: 'POST',
-    });
+    const manualRunRes = await fetch(
+      `${baseUrl}/api/cards/${manualCard.id}/run`,
+      {
+        method: 'POST',
+      },
+    );
     assert.equal(manualRunRes.status, 202);
 
     await new Promise((r) => setTimeout(r, 1300));
-    const midState = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+    const midState = (await (
+      await fetch(`${baseUrl}/api/state`)
+    ).json()) as BoardState;
     const stillTodo = midState.cards.find((c) => c.id === todoCard.id);
     assert.equal(stillTodo?.column, 'todo');
     assert.equal(stillTodo?.agentStatus, 'idle');
@@ -212,7 +261,9 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
     const deadline = Date.now() + 5000;
     let resumedCard: BoardState['cards'][number] | undefined;
     while (Date.now() < deadline) {
-      const s = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
+      const s = (await (
+        await fetch(`${baseUrl}/api/state`)
+      ).json()) as BoardState;
       resumedCard = s.cards.find((c) => c.id === todoCard.id);
       if (resumedCard?.column === 'pr_review') break;
       await new Promise((r) => setTimeout(r, 40));
@@ -226,7 +277,11 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
       body: JSON.stringify({ autoPickupPaused: true }),
     });
     assert.equal(cfgPauseRes.status, 200);
-    assert.equal(((await cfgPauseRes.json()) as { autoPickupPaused: boolean }).autoPickupPaused, true);
+    assert.equal(
+      ((await cfgPauseRes.json()) as { autoPickupPaused: boolean })
+        .autoPickupPaused,
+      true,
+    );
 
     const cfgResumeRes = await fetch(`${baseUrl}/api/config`, {
       method: 'PUT',
@@ -234,33 +289,53 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
       body: JSON.stringify({ autoPickupPaused: false }),
     });
     assert.equal(cfgResumeRes.status, 200);
-    assert.equal(((await cfgResumeRes.json()) as { autoPickupPaused: boolean }).autoPickupPaused, false);
+    assert.equal(
+      ((await cfgResumeRes.json()) as { autoPickupPaused: boolean })
+        .autoPickupPaused,
+      false,
+    );
   });
 
   it('captures explicit PR_URL from comments and exposes POST /api/cards/:id/sync', async () => {
-    const missingSyncRes = await fetch(`${baseUrl}/api/cards/missing-card/sync`, { method: 'POST' });
+    const missingSyncRes = await fetch(
+      `${baseUrl}/api/cards/missing-card/sync`,
+      { method: 'POST' },
+    );
     assert.equal(missingSyncRes.status, 404);
 
     const createRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'PR comment capture card', column: 'pr_review' }),
+      body: JSON.stringify({
+        title: 'PR comment capture card',
+        column: 'pr_review',
+      }),
     });
     assert.equal(createRes.status, 201);
     const created = (await createRes.json()) as { id: string };
 
-    const commentRes = await fetch(`${baseUrl}/api/cards/${created.id}/comments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: 'Linked manually\nPR_URL: https://github.com/acme/repo/pull/91/files',
-      }),
-    });
+    const commentRes = await fetch(
+      `${baseUrl}/api/cards/${created.id}/comments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: 'Linked manually\nPR_URL: https://github.com/acme/repo/pull/91/files',
+        }),
+      },
+    );
     assert.equal(commentRes.status, 201);
 
-    const stateAfterComment = (await (await fetch(`${baseUrl}/api/state`)).json()) as BoardState;
-    const cardAfterComment = stateAfterComment.cards.find((c) => c.id === created.id);
-    assert.equal(cardAfterComment?.prUrl, 'https://github.com/acme/repo/pull/91');
+    const stateAfterComment = (await (
+      await fetch(`${baseUrl}/api/state`)
+    ).json()) as BoardState;
+    const cardAfterComment = stateAfterComment.cards.find(
+      (c) => c.id === created.id,
+    );
+    assert.equal(
+      cardAfterComment?.prUrl,
+      'https://github.com/acme/repo/pull/91',
+    );
 
     const noPrRes = await fetch(`${baseUrl}/api/cards`, {
       method: 'POST',
@@ -270,7 +345,10 @@ describe('HTTP API: PR sync, comments PR_URL capture, and auto-pickup pause/resu
     assert.equal(noPrRes.status, 201);
     const noPrCard = (await noPrRes.json()) as { id: string };
 
-    const syncCardRes = await fetch(`${baseUrl}/api/cards/${noPrCard.id}/sync`, { method: 'POST' });
+    const syncCardRes = await fetch(
+      `${baseUrl}/api/cards/${noPrCard.id}/sync`,
+      { method: 'POST' },
+    );
     assert.equal(syncCardRes.status, 200);
     const syncBody = (await syncCardRes.json()) as {
       ok: boolean;

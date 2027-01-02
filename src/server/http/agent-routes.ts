@@ -1,4 +1,5 @@
 import type http from 'node:http';
+
 import { isCardOutOfCredit } from '../../shared/credit-error.js';
 import { resolveCardRepo } from '../../shared/repos.js';
 import type { AgentTaskMode, RunMode } from '../../shared/types.js';
@@ -11,6 +12,7 @@ import {
   validateAgentRepoPath,
 } from '../agent.js';
 import { store } from '../store.js';
+
 import { readBody, sendJson } from './utils.js';
 
 function startCardAgentAction(
@@ -79,7 +81,8 @@ export async function handleAgentActionRoutes(
   if (runMatch && req.method === 'POST') {
     return startCardAgentAction(res, runMatch[1], {
       runMode: 'run',
-      cancelledError: 'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
+      cancelledError:
+        'Cannot run agent on a cancelled card. Move it out of Cancelled first.',
       fallbackError: 'Failed to start agent',
     });
   }
@@ -101,7 +104,8 @@ export async function handleAgentActionRoutes(
     return startCardAgentAction(res, planMatch[1], {
       mode: 'plan',
       runMode: 'run',
-      cancelledError: 'Cannot draft a plan on a cancelled card. Move it out of Cancelled first.',
+      cancelledError:
+        'Cannot draft a plan on a cancelled card. Move it out of Cancelled first.',
       fallbackError: 'Failed to start planning',
       responseExtra: { mode: 'plan' },
     });
@@ -117,7 +121,8 @@ export async function handleAgentActionRoutes(
     if (existing.column === 'cancelled') {
       sendJson(res, 400, {
         ok: false,
-        error: 'Cannot edit plan on a cancelled card. Move it out of Cancelled first.',
+        error:
+          'Cannot edit plan on a cancelled card. Move it out of Cancelled first.',
         card: existing,
       });
       return true;
@@ -134,14 +139,18 @@ export async function handleAgentActionRoutes(
         status: existing.plan?.status ?? 'awaiting_approval',
         generatedAt: existing.plan?.generatedAt ?? nowIso,
         updatedAt: nowIso,
-        ...(existing.plan?.approvedAt ? { approvedAt: existing.plan.approvedAt } : {}),
+        ...(existing.plan?.approvedAt
+          ? { approvedAt: existing.plan.approvedAt }
+          : {}),
       },
     });
     sendJson(res, 200, { ok: true, card: updated });
     return true;
   }
 
-  const approvePlanMatch = pathname.match(/^\/api\/cards\/([^/]+)\/approve-plan$/);
+  const approvePlanMatch = pathname.match(
+    /^\/api\/cards\/([^/]+)\/approve-plan$/,
+  );
   if (approvePlanMatch && req.method === 'POST') {
     const id = approvePlanMatch[1];
     const existing = store.getCard(id);
@@ -152,7 +161,8 @@ export async function handleAgentActionRoutes(
     if (existing.column === 'cancelled') {
       sendJson(res, 400, {
         ok: false,
-        error: 'Cannot approve plan on a cancelled card. Move it out of Cancelled first.',
+        error:
+          'Cannot approve plan on a cancelled card. Move it out of Cancelled first.',
         card: existing,
       });
       return true;
@@ -166,7 +176,8 @@ export async function handleAgentActionRoutes(
     }
     const cfg = store.getState().config;
     const validationError =
-      validateAgentRepoPath(cfg.repoPath) ?? validateAgentCommand(cfg.agentCommand);
+      validateAgentRepoPath(cfg.repoPath) ??
+      validateAgentCommand(cfg.agentCommand);
     if (validationError) {
       sendJson(res, 400, { ok: false, error: validationError, card: existing });
       return true;
@@ -181,17 +192,24 @@ export async function handleAgentActionRoutes(
         },
       });
     }
-    store.addComment(id, 'user', '✅ Plan approved. Proceeding to implementation.');
+    store.addComment(
+      id,
+      'user',
+      '✅ Plan approved. Proceeding to implementation.',
+    );
     return startCardAgentAction(res, id, {
       mode: 'implement',
       runMode: 'run',
-      cancelledError: 'Cannot approve plan on a cancelled card. Move it out of Cancelled first.',
+      cancelledError:
+        'Cannot approve plan on a cancelled card. Move it out of Cancelled first.',
       fallbackError: 'Failed to start implementation after plan approval',
       responseExtra: { mode: 'implement', planApproved: true },
     });
   }
 
-  const resolveConflictMatch = pathname.match(/^\/api\/cards\/([^/]+)\/resolve-conflict$/);
+  const resolveConflictMatch = pathname.match(
+    /^\/api\/cards\/([^/]+)\/resolve-conflict$/,
+  );
   if (resolveConflictMatch && req.method === 'POST') {
     return startCardAgentAction(res, resolveConflictMatch[1], {
       mode: 'resolve_conflict',
@@ -214,7 +232,8 @@ export async function handleAgentActionRoutes(
     if (existing.column === 'cancelled') {
       sendJson(res, 400, {
         ok: false,
-        error: 'Cannot continue work on a cancelled card. Move it out of Cancelled first.',
+        error:
+          'Cannot continue work on a cancelled card. Move it out of Cancelled first.',
         card: existing,
       });
       return true;
@@ -232,7 +251,9 @@ export async function handleAgentActionRoutes(
         return true;
       }
       if (comment.author !== 'user') {
-        sendJson(res, 400, { error: 'Only user comments can trigger continue' });
+        sendJson(res, 400, {
+          error: 'Only user comments can trigger continue',
+        });
         return true;
       }
       return startCardAgentAction(res, id, {

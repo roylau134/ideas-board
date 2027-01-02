@@ -1,14 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildModelSelectOptions, formatModelScanStatus } from './model-state.js';
+
+import {
+  buildModelSelectOptions,
+  formatModelScanStatus,
+} from './model-state.js';
 
 describe('buildModelSelectOptions', () => {
   it('returns scanned models in order without duplicating selected model', () => {
     const options = buildModelSelectOptions(
       {
         models: [
-          { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' },
-          { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)', source: 'agy' },
+          {
+            id: 'gemini-4-neon-high',
+            label: 'Gemini Neon (High)',
+            source: 'agy',
+          },
+          {
+            id: 'claude-sonnet-5-5-high',
+            label: 'Claude Sonnet 5.5 (High)',
+            source: 'agy',
+          },
         ],
         scannedAt: '2026-12-30T09:00:00.000Z',
       },
@@ -17,21 +29,35 @@ describe('buildModelSelectOptions', () => {
 
     assert.deepEqual(options, [
       { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' },
-      { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)', source: 'agy' },
+      {
+        id: 'claude-sonnet-5-5-high',
+        label: 'Claude Sonnet 5.5 (High)',
+        source: 'agy',
+      },
     ]);
   });
 
   it('prepends a configured fallback option when selected model is not in scanned models', () => {
     const options = buildModelSelectOptions(
       {
-        models: [{ id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' }],
+        models: [
+          {
+            id: 'gemini-4-neon-high',
+            label: 'Gemini Neon (High)',
+            source: 'agy',
+          },
+        ],
         scannedAt: '2026-12-30T09:00:00.000Z',
       },
       'custom-model-v1',
     );
 
     assert.deepEqual(options, [
-      { id: 'custom-model-v1', label: 'custom-model-v1 (configured)', isConfiguredFallback: true },
+      {
+        id: 'custom-model-v1',
+        label: 'custom-model-v1 (configured)',
+        isConfiguredFallback: true,
+      },
       { id: 'gemini-4-neon-high', label: 'Gemini Neon (High)', source: 'agy' },
     ]);
   });
@@ -44,14 +70,21 @@ describe('formatModelScanStatus', () => {
       text: 'Scanning local machine for available models...',
     });
 
-    assert.deepEqual(formatModelScanStatus(undefined, false, 'Network failed'), {
-      tone: 'error',
-      text: 'Network failed',
-    });
+    assert.deepEqual(
+      formatModelScanStatus(undefined, false, 'Network failed'),
+      {
+        tone: 'error',
+        text: 'Network failed',
+      },
+    );
 
     assert.deepEqual(
       formatModelScanStatus(
-        { models: [], scannedAt: '2026-12-30T09:00:00.000Z', error: 'agy not found' },
+        {
+          models: [],
+          scannedAt: '2026-12-30T09:00:00.000Z',
+          error: 'agy not found',
+        },
         false,
       ),
       { tone: 'error', text: 'agy not found' },
@@ -61,7 +94,11 @@ describe('formatModelScanStatus', () => {
 
     assert.deepEqual(
       formatModelScanStatus(
-        { models: [], scannedAt: '2026-12-30T09:00:00.000Z', command: 'agy models' },
+        {
+          models: [],
+          scannedAt: '2026-12-30T09:00:00.000Z',
+          command: 'agy models',
+        },
         false,
       ),
       { tone: 'warning', text: 'No local models detected via agy models.' },

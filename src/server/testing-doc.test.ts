@@ -12,7 +12,10 @@ function readRepoFile(relPath: string): string {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 }
 
-function collectFiles(dirRelPath: string, predicate: (relPath: string) => boolean): string[] {
+function collectFiles(
+  dirRelPath: string,
+  predicate: (relPath: string) => boolean,
+): string[] {
   const results: string[] = [];
   const rootAbs = path.join(REPO_ROOT, dirRelPath);
   if (!fs.existsSync(rootAbs)) return results;
@@ -23,7 +26,10 @@ function collectFiles(dirRelPath: string, predicate: (relPath: string) => boolea
       if (entry.isDirectory()) {
         walk(entryAbs);
       } else if (entry.isFile()) {
-        const rel = path.relative(REPO_ROOT, entryAbs).split(path.sep).join('/');
+        const rel = path
+          .relative(REPO_ROOT, entryAbs)
+          .split(path.sep)
+          .join('/');
         if (predicate(rel)) {
           results.push(rel);
         }
@@ -99,7 +105,10 @@ describe('Testing documentation integrity', () => {
   });
 
   it('wires AGENTS.md and README.md to docs/testing.md and docs/system-diagram.md', () => {
-    assert.ok(agentsDoc.includes('docs/testing.md'), 'AGENTS.md must link to docs/testing.md');
+    assert.ok(
+      agentsDoc.includes('docs/testing.md'),
+      'AGENTS.md must link to docs/testing.md',
+    );
     assert.ok(
       agentsDoc.includes('docs/system-diagram.md'),
       'AGENTS.md must link to docs/system-diagram.md',
@@ -109,15 +118,25 @@ describe('Testing documentation integrity', () => {
       'AGENTS.md must reference the Testing Trophy Approach',
     );
     assert.ok(
-      agentsDoc.includes('new commit') && agentsDoc.includes('git rebase') && agentsDoc.includes('git merge'),
+      agentsDoc.includes('new commit') &&
+        agentsDoc.includes('git rebase') &&
+        agentsDoc.includes('git merge'),
       'AGENTS.md must document the append-only new-commit and merge-only (no rebase) git history policy',
     );
     assert.ok(
-      testingDoc.includes('new commit') && testingDoc.includes('git rebase') && testingDoc.includes('git merge'),
+      testingDoc.includes('new commit') &&
+        testingDoc.includes('git rebase') &&
+        testingDoc.includes('git merge'),
       'docs/testing.md must document the append-only new-commit and merge-only (no rebase) git history policy',
     );
-    assert.ok(readmeDoc.includes('docs/testing.md'), 'README.md must link to docs/testing.md');
-    assert.ok(readmeDoc.includes('AGENTS.md'), 'README.md must link to AGENTS.md');
+    assert.ok(
+      readmeDoc.includes('docs/testing.md'),
+      'README.md must link to docs/testing.md',
+    );
+    assert.ok(
+      readmeDoc.includes('AGENTS.md'),
+      'README.md must link to AGENTS.md',
+    );
     assert.ok(
       readmeDoc.includes('docs/system-diagram.md'),
       'README.md must link to docs/system-diagram.md',
@@ -206,7 +225,10 @@ describe('Testing documentation integrity', () => {
     const e2eTests = collectFiles('e2e', (rel) => rel.endsWith('.spec.ts'));
     const allSuites = [...srcTests, ...e2eTests];
 
-    assert.ok(allSuites.length > 0, 'Expected at least one test suite in src/ or e2e/');
+    assert.ok(
+      allSuites.length > 0,
+      'Expected at least one test suite in src/ or e2e/',
+    );
 
     for (const suitePath of allSuites) {
       assert.ok(
@@ -220,15 +242,27 @@ describe('Testing documentation integrity', () => {
     }
 
     const legacyPathPatterns: Array<{ label: string; pattern: RegExp }> = [
-      { label: 'server/api.test.ts', pattern: /(?<![a-zA-Z0-9_/-])server\/api\.test\.ts\b/ },
-      { label: 'server/ui.test.ts', pattern: /(?<![a-zA-Z0-9_/-])server\/ui\.test\.ts\b/ },
-      { label: 'server/agent.test.ts', pattern: /(?<![a-zA-Z0-9_/-])server\/agent\.test\.ts\b/ },
+      {
+        label: 'server/api.test.ts',
+        pattern: /(?<![a-zA-Z0-9_/-])server\/api\.test\.ts\b/,
+      },
+      {
+        label: 'server/ui.test.ts',
+        pattern: /(?<![a-zA-Z0-9_/-])server\/ui\.test\.ts\b/,
+      },
+      {
+        label: 'server/agent.test.ts',
+        pattern: /(?<![a-zA-Z0-9_/-])server\/agent\.test\.ts\b/,
+      },
       {
         label: 'server/testing-doc.test.ts',
         pattern: /(?<![a-zA-Z0-9_/-])server\/testing-doc\.test\.ts\b/,
       },
       { label: 'src/App.tsx', pattern: /(?<![a-zA-Z0-9_/-])src\/App\.tsx\b/ },
-      { label: 'src/index.css', pattern: /(?<![a-zA-Z0-9_/-])src\/index\.css\b/ },
+      {
+        label: 'src/index.css',
+        pattern: /(?<![a-zA-Z0-9_/-])src\/index\.css\b/,
+      },
     ];
     for (const [docPath, content] of [
       ['docs/testing.md', testingDoc],

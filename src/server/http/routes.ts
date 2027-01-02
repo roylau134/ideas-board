@@ -1,5 +1,9 @@
 import type http from 'node:http';
-import { DEFAULT_NEW_CARD_COLUMN, isTerminalColumn } from '../../shared/types.js';
+
+import {
+  DEFAULT_NEW_CARD_COLUMN,
+  isTerminalColumn,
+} from '../../shared/types.js';
 import {
   drainQueue,
   isAutoPickupPaused,
@@ -9,15 +13,16 @@ import {
   setAutoPickupPaused,
   stopAgentForCard,
 } from '../agent.js';
+import { fetchCliArgs } from '../cli-args.js';
+import { scanAndStoreLocalModels } from '../models.js';
 import {
   extractExplicitPrUrl,
   parseGithubPrUrl,
   syncTracker,
   type SyncOptions,
 } from '../pr-sync.js';
-import { fetchCliArgs } from '../cli-args.js';
-import { scanAndStoreLocalModels } from '../models.js';
 import { store } from '../store.js';
+
 import { handleAgentActionRoutes } from './agent-routes.js';
 import { handleAttachmentRoutes } from './attachments.js';
 import { readBody, sendJson, serveStaticFrontend } from './utils.js';
@@ -78,23 +83,32 @@ async function handleCardMutationRoutes(
         return true;
       }
       if (body.column === 'done') {
-        stopAgentForCard(card.id, { reason: 'Agent stopped because card was moved to Done.' });
+        stopAgentForCard(card.id, {
+          reason: 'Agent stopped because card was moved to Done.',
+        });
         if (card.agentStatus === 'out_of_credit') {
-          store.updateCard(card.id, { agentStatus: 'idle', creditError: undefined });
+          store.updateCard(card.id, {
+            agentStatus: 'idle',
+            creditError: undefined,
+          });
         }
       } else if (body.column === 'cancelled') {
         stopAgentForCard(card.id, {
           reason: 'Agent stopped because card was moved to Cancelled.',
         });
         if (card.agentStatus === 'out_of_credit') {
-          store.updateCard(card.id, { agentStatus: 'idle', creditError: undefined });
+          store.updateCard(card.id, {
+            agentStatus: 'idle',
+            creditError: undefined,
+          });
         }
       } else if (body.column) {
         scheduleCardIfEligible(card.id);
       }
       const latestCard = store.getCard(id) ?? card;
       if (
-        (prUrlUpdated || (body.column === 'pr_review' && Boolean(latestCard.prUrl))) &&
+        (prUrlUpdated ||
+          (body.column === 'pr_review' && Boolean(latestCard.prUrl))) &&
         !isTerminalColumn(latestCard.column)
       ) {
         triggerCardSyncIfEnabled(ctx, latestCard.id);
@@ -129,7 +143,9 @@ async function handleCardMutationRoutes(
     }
     const explicitPrUrl = extractExplicitPrUrl(trimmedText);
     if (explicitPrUrl) {
-      const updated = store.updateCard(commentMatch[1], { prUrl: explicitPrUrl });
+      const updated = store.updateCard(commentMatch[1], {
+        prUrl: explicitPrUrl,
+      });
       if (updated && !isTerminalColumn(updated.column)) {
         triggerCardSyncIfEnabled(ctx, updated.id);
       }
@@ -145,7 +161,10 @@ async function handleCardMutationRoutes(
       sendJson(res, 404, { error: 'Card not found' });
       return true;
     }
-    const result = await syncTracker.runSync({ ...ctx.syncOptions, cardId: id });
+    const result = await syncTracker.runSync({
+      ...ctx.syncOptions,
+      cardId: id,
+    });
     sendJson(res, 200, {
       ok: true,
       ...result,
@@ -161,7 +180,10 @@ async function handleCardMutationRoutes(
 
 export function createRequestHandler(ctx: RouteContext): http.RequestListener {
   return async (req, res) => {
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`);
+    const url = new URL(
+      req.url ?? '/',
+      `http://${req.headers.host ?? '127.0.0.1'}`,
+    );
     const { pathname } = url;
 
     try {
@@ -175,16 +197,22 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
 
       if (pathname === '/api/cli-args' && req.method === 'GET') {
         const agentCommand =
-          url.searchParams.get('agentCommand') ?? store.getState().config.agentCommand;
+          url.searchParams.get('agentCommand') ??
+          store.getState().config.agentCommand;
         const refresh =
-          url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+          url.searchParams.get('refresh') === '1' ||
+          url.searchParams.get('refresh') === 'true';
         const result = await fetchCliArgs({ agentCommand, refresh });
         return sendJson(res, 200, result);
       }
 
       if (pathname === '/api/models' && req.method === 'GET') {
-        if (url.searchParams.get('scan') === '1' || url.searchParams.get('scan') === 'true') {
-          const agentCommand = url.searchParams.get('agentCommand') ?? undefined;
+        if (
+          url.searchParams.get('scan') === '1' ||
+          url.searchParams.get('scan') === 'true'
+        ) {
+          const agentCommand =
+            url.searchParams.get('agentCommand') ?? undefined;
           const localModels = await scanAndStoreLocalModels({ agentCommand });
           return sendJson(res, 200, localModels);
         }
@@ -227,7 +255,9 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
           return sendJson(res, 400, { error: 'paused must be a boolean' });
         }
         const nextPaused =
-          typeof body.paused === 'boolean' ? body.paused : !isAutoPickupPaused();
+          typeof body.paused === 'boolean'
+            ? body.paused
+            : !isAutoPickupPaused();
         const result = setAutoPickupPaused(nextPaused);
         return sendJson(res, 200, { ok: true, ...result });
       }
@@ -239,8 +269,12 @@ export function createRequestHandler(ctx: RouteContext): http.RequestListener {
         }
         const card = store.createCard({
           title: body.title,
-          description: typeof body.description === 'string' ? body.description : '',
-          column: typeof body.column === 'string' ? (body.column as never) : DEFAULT_NEW_CARD_COLUMN,
+          description:
+            typeof body.description === 'string' ? body.description : '',
+          column:
+            typeof body.column === 'string'
+              ? (body.column as never)
+              : DEFAULT_NEW_CARD_COLUMN,
           repoId:
             typeof body.repoId === 'string' && body.repoId.trim()
               ? body.repoId.trim()
