@@ -222,4 +222,114 @@ if (prompt.includes('do NOT modify any files')) {
     await expect(page.locator('.plan-content')).not.toContainText('\\u0026');
     await expect(page.locator('.plan-content')).not.toContainText('\\n#');
   });
+
+  test('moves card from Plan Review to In Progress immediately on Approve & Implement (both running and queued) then to PR Review', async ({
+    page,
+  }) => {
+    const releaseFile = path.join(tempDir, 'release-e2e-approve.txt');
+    if (fs.existsSync(releaseFile)) fs.unlinkSync(releaseFile);
+
+    const gatedStubPath = path.join(tempDir, 'gated-e2e-stub.mjs');
+    fs.writeFileSync(
+      gatedStubPath,
+      `import fs from 'node:fs';
+const releaseFile = ${JSON.stringify(releaseFile)};
+const timer = setInterval(() => {
+  if (fs.existsSync(releaseFile)) {
+    clearInterval(timer);
+    console.log('Implementing approved plan...');
+    console.log('PR_URL: https://github.com/acme/demo/pull/102');
+  }
+}, 40);
+`,
+      'utf8',
+    );
+
+    const cfgRes = await fetch(`${baseUrl}/api/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        repoPath: tempDir,
+        agentCommand: `${process.execPath} ${gatedStubPath}`,
+        autoPickupPaused: true,
+        requirePlanApproval: true,
+        maxConcurrentCards: 1,
+      }),
+    });
+    expect(cfgRes.status).toBe(200);
+
+    // Seed two cards in Plan Review with plans ready for approval
+    const res1 = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Approve immediate card', column: 'plan_review' }),
+    });
+    const card1 = (await res1.json()) as { id: string };
+    await fetch(`${baseUrl}/api/cards/${card1.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '## Plan 1\n1. Implement immediately' }),
+    });
+
+    const res2 = await fetch(`${baseUrl}/api/cards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Approve queued card', column: 'plan_review' }),
+    });
+    const card2 = (await res2.json()) as { id: string };
+    await fetch(`${baseUrl}/api/cards/${card2.id}/plan`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '## Plan 2\n1. Implement after slot frees' }),
+    });
+
+    await page.goto(baseUrl);
+
+    const planReviewCol = page.locator('section.column', {
+      has: page.locator('.column-title', { hasText: 'Plan Review' }),
+    });
+    const inProgressCol = page.locator('section.column', {
+      has: page.locator('.column-title', { hasText: 'In Progress' }),
+    });
+    const prReviewCol = page.locator('section.column', {
+      has: page.locator('.column-title', { hasText: 'PR Review' }),
+    });
+
+    // Both cards start in Plan Review
+    await expect(planReviewCol.locator('.card', { hasText: 'Approve immediate card' })).toBeVisible();
+    await expect(planReviewCol.locator('.card', { hasText: 'Approve queued card' })).toBeVisible();
+
+    // Approve first card -> immediately moves to In Progress (Running)
+    await planReviewCol.locator('.card', { hasText: 'Approve immediate card' }).click();
+    await page.getByRole('button', { name: /Approve & Implement/i }).click();
+    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Close card modal' }).click();
+
+    await expect(
+      planReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+    ).toHaveCount(0);
+    await expect(
+      inProgressCol.locator('.card', { hasText: 'Approve immediate card' }),
+    ).toBeVisible({ timeout: 10_000 });
+
+    // Approve second card while first is still running -> immediately moves to In Progress (Queued)
+    await planReviewCol.locator('.card', { hasText: 'Approve queued card' }).click();
+    await page.getByRole('button', { name: /Approve & Implement/i }).click();
+    await expect(page.locator('.plan-status-badge')).toHaveText('Approved', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Close card modal' }).click();
+
+    await expect(planReviewCol.locator('.card', { hasText: 'Approve queued card' })).toHaveCount(0);
+    await expect(
+      inProgressCol.locator('.card', { hasText: 'Approve queued card' }),
+    ).toBeVisible({ timeout: 10_000 });
+
+    // Release stub agent -> both cards finish and move to PR Review
+    fs.writeFileSync(releaseFile, 'go', 'utf8');
+    await expect(
+      prReviewCol.locator('.card', { hasText: 'Approve immediate card' }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      prReviewCol.locator('.card', { hasText: 'Approve queued card' }),
+    ).toBeVisible({ timeout: 15_000 });
+  });
 });
