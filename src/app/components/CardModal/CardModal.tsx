@@ -316,7 +316,9 @@ export function CardModal({ card }: { card: Card }) {
               setStartingRun,
               primaryAction.endpoint === 'continue'
                 ? 'Failed to continue agent.'
-                : 'Failed to start agent.',
+                : primaryAction.endpoint === 'approve-plan'
+                  ? 'Failed to approve plan.'
+                  : 'Failed to start agent.',
             )
           }
         />

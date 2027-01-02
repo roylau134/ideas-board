@@ -242,4 +242,152 @@ describe('getCardCreditError, isCardOutOfCredit, getCardAction, and STATUS_LABEL
 
     assert.equal(STATUS_LABELS.out_of_credit, 'out of credit');
   });
+
+  it('returns Approve & Implement for non-terminal cards with a plan awaiting approval and preserves precedence', () => {
+    const awaitingPlan = {
+      content: '## Plan\n1. Do work',
+      status: 'awaiting_approval' as const,
+      generatedAt: '2026-12-28T02:30:00.000Z',
+    };
+
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'plan_review',
+          agentStatus: 'idle',
+          plan: awaitingPlan,
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Approve & Implement',
+        endpoint: 'approve-plan',
+        variant: 'approve',
+        disabled: false,
+      },
+    );
+
+    // Approved plan reverts to Run Agent Now
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'in_progress',
+          agentStatus: 'idle',
+          plan: { ...awaitingPlan, status: 'approved' },
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Run Agent Now',
+        endpoint: 'run',
+        variant: 'primary',
+        disabled: false,
+      },
+    );
+
+    // Card in plan_review without a plan keeps Run Agent Now
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'plan_review',
+          agentStatus: 'idle',
+          plan: undefined,
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Run Agent Now',
+        endpoint: 'run',
+        variant: 'primary',
+        disabled: false,
+      },
+    );
+
+    // Terminal columns never offer Approve & Implement
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'done',
+          agentStatus: 'idle',
+          plan: awaitingPlan,
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Run Agent Now',
+        endpoint: 'run',
+        variant: 'primary',
+        disabled: false,
+      },
+    );
+
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'cancelled',
+          agentStatus: 'idle',
+          plan: awaitingPlan,
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Run Agent Now',
+        endpoint: 'run',
+        variant: 'primary',
+        disabled: true,
+      },
+    );
+
+    // Recovery & active states take precedence over awaiting_approval
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'plan_review',
+          agentStatus: 'running',
+          plan: awaitingPlan,
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Running...',
+        endpoint: 'run',
+        variant: 'primary',
+        disabled: true,
+      },
+    );
+
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'plan_review',
+          agentStatus: 'out_of_credit',
+          plan: awaitingPlan,
+        }),
+      ),
+      {
+        mode: 'continue',
+        label: 'Continue',
+        endpoint: 'continue',
+        variant: 'continue',
+        disabled: false,
+      },
+    );
+
+    assert.deepEqual(
+      getCardAction(
+        makeCard({
+          column: 'plan_review',
+          agentStatus: 'error',
+          plan: awaitingPlan,
+        }),
+      ),
+      {
+        mode: 'run',
+        label: 'Retry',
+        endpoint: 'run',
+        variant: 'primary',
+        disabled: false,
+      },
+    );
+  });
 });

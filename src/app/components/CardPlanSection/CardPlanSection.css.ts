@@ -118,14 +118,3 @@ export const planEditorTextarea = style({
 export const planFileInput = style({
   display: 'none',
 });
-
-export const btnApprove = style({
-  background: surfaces.positive,
-  borderColor: borders.positive,
-  color: text.inverted,
-  selectors: {
-    '&:hover:not(:disabled)': {
-      opacity: 0.92,
-    },
-  },
-});
