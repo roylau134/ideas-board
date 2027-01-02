@@ -1,8 +1,6 @@
-import { globalStyle, style } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
-import { borders, fonts, scrim, surfaces, text, tones } from './tokens/tokens';
-
-import { btn } from './base.css';
+import { borders, scrim, surfaces, text, tones } from './tokens/tokens';
 
 export const modalBackdrop = style({
   position: 'fixed',
@@ -71,13 +69,9 @@ export const modalFooterActions = style({
   gap: '8px',
 });
 
-globalStyle(`${modalFooter} ${btn}`, {
+export const modalFooterBtn = style({
   minHeight: '40px',
   whiteSpace: 'nowrap',
-});
-
-globalStyle(`${modalFooter} > button, ${modalFooterActions} > button`, {
-  width: 'auto',
 });
 
 export const field = style({
@@ -86,20 +80,10 @@ export const field = style({
   gap: '6px',
 });
 
-globalStyle(`${field} label`, {
+export const fieldLabel = style({
   fontSize: '0.8rem',
   fontWeight: 600,
   color: text.secondary,
-});
-
-export const fieldHint = style({
-  fontSize: '0.75rem',
-  color: text.secondary,
-});
-
-globalStyle(`${fieldHint} code`, {
-  fontFamily: fonts.mono,
-  color: text.primary,
 });
 
 export const inputRow = style({

@@ -1,4 +1,4 @@
-import { globalStyle, style } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 import { borders, surfaces, text } from '../../styles/tokens/tokens';
 
@@ -13,7 +13,7 @@ export const mdMermaidDiagram = style({
   justifyContent: 'center',
 });
 
-globalStyle(`${mdMermaidDiagram} svg`, {
+export const mdMermaidSvg = style({
   maxWidth: '100%',
   height: 'auto',
 });

@@ -1,7 +1,8 @@
-import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
-import { Play, RefreshCw } from 'lucide-react';
+import { Box, Strong, Text } from 'braid-design-system';
+import { Play, RefreshCw, X } from 'lucide-react';
 
 import { useBoard } from '../../context/BoardContext/BoardContext';
+import { cx } from '../../styles/cx';
 
 import * as baseStyles from '../../styles/base.css';
 import * as styles from './StatusBanners.css';
@@ -36,100 +37,90 @@ export function StatusBanners() {
   return (
     <Box paddingX="medium" paddingTop="xxsmall" className={styles.braidBanners}>
       {pickupDisplay.paused && pickupDisplay.bannerText && (
-        <div
-          className={styles.syncBannerWrap}
+        <Box
+          className={[styles.syncBanner, styles.syncBannerTone.caution]}
           data-testid="sync-banner-warning"
           role="status"
         >
-          <Alert tone="caution">
-            <div className={styles.syncBannerRow}>
-              <Text size="small">
-                <Strong>LLM auto-pickup paused:</Strong>{' '}
-                {pickupDisplay.bannerText}
-              </Text>
-              <Box flexShrink={0}>
-                <Button
-                  size="small"
-                  variant="soft"
-                  onClick={() => void toggleAutoPickup(false)}
-                  loading={togglingPickup}
-                >
-                  <span className={baseStyles.braidBtnInner}>
-                    <Play size={13} />
-                    Resume Pickup
-                  </span>
-                </Button>
-              </Box>
-            </div>
-          </Alert>
-        </div>
+          <Text size="small">
+            <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
+          </Text>
+          <Box flexShrink={0}>
+            <button
+              type="button"
+              className={cx(baseStyles.btn, styles.syncBannerBtn)}
+              onClick={() => void toggleAutoPickup(false)}
+              disabled={togglingPickup}
+            >
+              <Play size={13} />
+              Resume Pickup
+            </button>
+          </Box>
+        </Box>
       )}
 
       {refreshDisplay.errorSummary && (
-        <div
-          className={styles.syncBannerWrap}
+        <Box
+          className={[styles.syncBanner, styles.syncBannerTone.critical]}
           data-testid="sync-banner-error"
           role="alert"
         >
-          <Alert tone="critical">
-            <div className={styles.syncBannerRow}>
-              <Text size="small">
-                <Strong>PR auto-sync error:</Strong>{' '}
-                {refreshDisplay.errorSummary}
-              </Text>
-              <Box flexShrink={0}>
-                <Button
-                  size="small"
-                  variant="soft"
-                  onClick={() => void syncNow()}
-                  loading={isSyncBusy}
-                >
-                  <span className={baseStyles.braidBtnInner}>
-                    <RefreshCw
-                      size={13}
-                      className={isSyncBusy ? baseStyles.spin : undefined}
-                    />
-                    Retry Sync
-                  </span>
-                </Button>
-              </Box>
-            </div>
-          </Alert>
-        </div>
+          <Text size="small">
+            <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
+          </Text>
+          <Box flexShrink={0}>
+            <button
+              type="button"
+              className={cx(baseStyles.btn, styles.syncBannerBtn)}
+              onClick={() => void syncNow()}
+              disabled={isSyncBusy}
+            >
+              <RefreshCw
+                size={13}
+                className={isSyncBusy ? baseStyles.spin : undefined}
+              />
+              Retry Sync
+            </button>
+          </Box>
+        </Box>
       )}
 
       {cardActionError && (
-        <div
-          className={styles.syncBannerWrap}
+        <Box
+          className={[styles.syncBanner, styles.syncBannerTone.critical]}
           data-testid="sync-banner-error"
           role="alert"
         >
-          <Alert
-            tone="critical"
-            closeLabel="Dismiss resolve conflict error"
-            onClose={() => setCardActionError(null)}
+          <Text size="small">
+            <Strong>Resolve conflict failed:</Strong> {cardActionError}
+          </Text>
+          <button
+            type="button"
+            className={styles.syncBannerDismiss}
+            aria-label="Dismiss resolve conflict error"
+            onClick={() => setCardActionError(null)}
           >
-            <Text size="small">
-              <Strong>Resolve conflict failed:</Strong> {cardActionError}
-            </Text>
-          </Alert>
-        </div>
+            <X size={14} />
+          </button>
+        </Box>
       )}
 
       {recentSyncNotice && (
-        <div
-          className={styles.syncBannerWrap}
+        <Box
+          className={[styles.syncBanner, styles.syncBannerTone.positive]}
           data-testid="sync-banner-success"
           role="status"
         >
-          <Alert
-            tone="positive"
-            closeLabel="Dismiss sync notice"
-            onClose={() => setRecentSyncNotice(null)}
+          <Text size="small">{recentSyncNotice}</Text>
+          <button
+            type="button"
+            className={styles.syncBannerDismiss}
+            aria-label="Dismiss sync notice"
+            onClick={() => setRecentSyncNotice(null)}
           >
-            <Text size="small">{recentSyncNotice}</Text>
-          </Alert>
-        </div>
+            <X size={14} />
+          </button>
+        </Box>
       )}
     </Box>
   );

@@ -178,7 +178,7 @@ export function CardModal({ card }: { card: Card }) {
               data-testid="card-detail-main"
             >
               <div className={modalStyles.field}>
-                <label>Status Column</label>
+                <label className={modalStyles.fieldLabel}>Status Column</label>
                 <div className={detailStyles.statusSelectRow}>
                   <select
                     className={modalStyles.select}
@@ -245,7 +245,7 @@ export function CardModal({ card }: { card: Card }) {
 
               {card.description && (
                 <div className={modalStyles.field}>
-                  <label>Description</label>
+                  <label className={modalStyles.fieldLabel}>Description</label>
                   <div className={detailStyles.cardDetailDescription}>
                     <MarkdownRenderer content={card.description} />
                   </div>

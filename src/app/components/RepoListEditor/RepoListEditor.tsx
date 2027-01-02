@@ -170,7 +170,9 @@ export function CardRepoField({
   if (repos.length <= 1) return null;
   return (
     <div className={modalStyles.field}>
-      <label htmlFor="card-detail-repo">Repository</label>
+      <label htmlFor="card-detail-repo" className={modalStyles.fieldLabel}>
+        Repository
+      </label>
       <select
         id="card-detail-repo"
         className={modalStyles.select}

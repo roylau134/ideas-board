@@ -31,29 +31,34 @@ describe('cx helper', () => {
 });
 
 describe('Vanilla Extract scoped styles guard', () => {
-  it('forbids raw global class selectors in globalStyle() calls across src/app/**/*.css.ts', () => {
+  it('forbids globalStyle() outside styles/base.css.ts and forbids raw global class selectors everywhere', () => {
     const files = collectCssTsFiles(appDir);
     assert.ok(
       files.length > 0,
       'Expected at least one *.css.ts file under src/app',
     );
 
-    // Matches globalStyle( '...' or `...` ) where the selector contains a raw `.class-name`
-    // (not an interpolated `${scopedClass}` reference).
     const globalStyleCallPattern = /globalStyle\(\s*(['"`])([\s\S]*?)\1/g;
     const rawClassSelectorPattern = /(^|[\s,>+~(])\.[a-zA-Z_-]/;
     const violations: string[] = [];
 
     for (const filePath of files) {
       const source = fs.readFileSync(filePath, 'utf8');
+      const relPath = path.relative(appDir, filePath);
+      const isBaseResetFile = relPath === path.join('styles', 'base.css.ts');
+
       for (const match of source.matchAll(globalStyleCallPattern)) {
         const selector = match[2];
-        // Strip `${...}` template interpolations before checking for raw `.class` tokens
+        if (!isBaseResetFile) {
+          violations.push(
+            `${relPath}: globalStyle(${match[1]}${selector}${match[1]}) is only allowed in styles/base.css.ts`,
+          );
+          continue;
+        }
         const withoutInterpolations = selector.replace(/\$\{[^}]+\}/g, '');
         if (rawClassSelectorPattern.test(withoutInterpolations)) {
-          const relPath = path.relative(appDir, filePath);
           violations.push(
-            `${relPath}: globalStyle(${match[1]}${selector}${match[1]})`,
+            `${relPath}: raw class selector in globalStyle(${match[1]}${selector}${match[1]})`,
           );
         }
       }
@@ -62,7 +67,7 @@ describe('Vanilla Extract scoped styles guard', () => {
     assert.deepEqual(
       violations,
       [],
-      `Found raw global class selectors in globalStyle() calls:\n${violations.join('\n')}`,
+      `Found forbidden globalStyle() usage:\n${violations.join('\n')}`,
     );
   });
 });

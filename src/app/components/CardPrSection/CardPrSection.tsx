@@ -38,7 +38,7 @@ export function CardPrSection({
 
   return (
     <div className={modalStyles.field}>
-      <label>
+      <label className={modalStyles.fieldLabel}>
         Pull Request URL (tracked by auto-refresh for merged → Done &amp; closed
         → Triage)
       </label>

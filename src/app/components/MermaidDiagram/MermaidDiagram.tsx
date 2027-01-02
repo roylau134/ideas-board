@@ -34,8 +34,15 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
       try {
         ensureMermaidInitialized();
         const result = await mermaid.render(renderId, code.trim());
+        const styledSvg = result.svg.replace(
+          /<svg\b([^>]*)>/,
+          (_, attrs: string) =>
+            /\bclass=/.test(attrs)
+              ? `<svg${attrs.replace(/\bclass=(["'])/, `class=$1${planStyles.mdMermaidSvg} `)}>`
+              : `<svg class="${planStyles.mdMermaidSvg}"${attrs}>`,
+        );
         if (!cancelled) {
-          setSvg(result.svg);
+          setSvg(styledSvg);
           setError(null);
         }
       } catch (err) {

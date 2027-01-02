@@ -1,4 +1,4 @@
-import { Button } from 'braid-design-system';
+import { Box, Button } from 'braid-design-system';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -75,8 +75,8 @@ export function CardModalFooter({
   );
   const primaryButtonClass =
     primaryAction.variant === 'continue'
-      ? cx(baseStyles.btn, baseStyles.btnContinue)
-      : cx(baseStyles.btn, baseStyles.btnPrimary);
+      ? cx(baseStyles.btn, baseStyles.btnContinue, modalStyles.modalFooterBtn)
+      : cx(baseStyles.btn, baseStyles.btnPrimary, modalStyles.modalFooterBtn);
   const primaryButtonDisabled =
     primaryAction.disabled || resolving || awaitingResolvePickup || startingRun;
   const primaryButtonLabel = startingRun
@@ -146,40 +146,44 @@ export function CardModalFooter({
       )}
 
       <div className={modalStyles.modalFooter} data-testid="modal-footer">
-        <Button
-          type="button"
-          size="small"
-          tone="critical"
-          variant="soft"
-          onClick={onDelete}
-        >
-          <span className={baseStyles.braidBtnInner}>
-            <Trash2 size={14} /> Delete
-          </span>
-        </Button>
+        <Box flexShrink={0}>
+          <Button
+            type="button"
+            size="small"
+            tone="critical"
+            variant="soft"
+            onClick={onDelete}
+          >
+            <span className={baseStyles.braidBtnInner}>
+              <Trash2 size={14} /> Delete
+            </span>
+          </Button>
+        </Box>
         <div className={modalStyles.modalFooterActions}>
           {(agentStatus === 'running' || agentStatus === 'queued') && (
-            <Button
-              type="button"
-              size="small"
-              tone="critical"
-              variant="solid"
-              onClick={onStop}
-              loading={stoppingAgent}
-            >
-              <span className={baseStyles.braidBtnInner}>
-                {stoppingAgent ? (
-                  <RefreshCw size={13} className={baseStyles.spin} />
-                ) : (
-                  <Square size={13} fill="currentColor" />
-                )}
-                {stoppingAgent
-                  ? 'Stopping...'
-                  : agentStatus === 'running'
-                    ? 'Kill Agent'
-                    : 'Cancel Queue'}
-              </span>
-            </Button>
+            <Box flexShrink={0}>
+              <Button
+                type="button"
+                size="small"
+                tone="critical"
+                variant="solid"
+                onClick={onStop}
+                loading={stoppingAgent}
+              >
+                <span className={baseStyles.braidBtnInner}>
+                  {stoppingAgent ? (
+                    <RefreshCw size={13} className={baseStyles.spin} />
+                  ) : (
+                    <Square size={13} fill="currentColor" />
+                  )}
+                  {stoppingAgent
+                    ? 'Stopping...'
+                    : agentStatus === 'running'
+                      ? 'Kill Agent'
+                      : 'Cancel Queue'}
+                </span>
+              </Button>
+            </Box>
           )}
           {resolveButton.visible && (
             <button
@@ -187,6 +191,7 @@ export function CardModalFooter({
               className={cx(
                 baseStyles.btn,
                 baseStyles.btnWarning,
+                modalStyles.modalFooterBtn,
                 resolveButton.active
                   ? baseStyles.btnWarningActive
                   : cardHasConflict && baseStyles.btnConflict,
@@ -208,7 +213,7 @@ export function CardModalFooter({
           {canDraftPlan && (
             <button
               type="button"
-              className={baseStyles.btn}
+              className={cx(baseStyles.btn, modalStyles.modalFooterBtn)}
               onClick={onDraftPlan}
               disabled={
                 draftingPlan ||
