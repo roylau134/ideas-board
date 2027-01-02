@@ -1,36 +1,22 @@
 import { Alert, Box, Button, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw } from 'lucide-react';
-import type { PickupDisplayState } from '../pickup-state';
-import type { RefreshDisplayState } from '../refresh-state';
-import type { SyncStatus } from '../../shared/types';
+import { useBoardState } from '../context/BoardStateContext';
 
-interface StatusBannersProps {
-  pickupDisplay: PickupDisplayState;
-  togglingPickup: boolean;
-  onResumePickup: () => void;
-  refreshDisplay: RefreshDisplayState;
-  syncing: boolean;
-  syncStatus: SyncStatus | null;
-  onRetrySync: () => void;
-  cardActionError: string | null;
-  onDismissCardActionError: () => void;
-  recentSyncNotice: string | null;
-  onDismissSyncNotice: () => void;
-}
+export function StatusBanners() {
+  const {
+    pickupDisplay,
+    togglingPickup,
+    toggleAutoPickup,
+    refreshDisplay,
+    syncing,
+    syncStatus,
+    syncNow,
+    cardActionError,
+    setCardActionError,
+    recentSyncNotice,
+    setRecentSyncNotice,
+  } = useBoardState();
 
-export function StatusBanners({
-  pickupDisplay,
-  togglingPickup,
-  onResumePickup,
-  refreshDisplay,
-  syncing,
-  syncStatus,
-  onRetrySync,
-  cardActionError,
-  onDismissCardActionError,
-  recentSyncNotice,
-  onDismissSyncNotice,
-}: StatusBannersProps) {
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   const hasAnyBanner =
@@ -56,7 +42,7 @@ export function StatusBanners({
                 <Button
                   size="small"
                   variant="soft"
-                  onClick={onResumePickup}
+                  onClick={() => void toggleAutoPickup(false)}
                   loading={togglingPickup}
                 >
                   <span className="braid-btn-inner">
@@ -78,7 +64,12 @@ export function StatusBanners({
                 <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
               </Text>
               <Box flexShrink={0}>
-                <Button size="small" variant="soft" onClick={onRetrySync} loading={isSyncBusy}>
+                <Button
+                  size="small"
+                  variant="soft"
+                  onClick={() => void syncNow()}
+                  loading={isSyncBusy}
+                >
                   <span className="braid-btn-inner">
                     <RefreshCw size={13} className={isSyncBusy ? 'spin' : ''} />
                     Retry Sync
@@ -95,7 +86,7 @@ export function StatusBanners({
           <Alert
             tone="critical"
             closeLabel="Dismiss resolve conflict error"
-            onClose={onDismissCardActionError}
+            onClose={() => setCardActionError(null)}
           >
             <Text size="small">
               <Strong>Resolve conflict failed:</Strong> {cardActionError}
@@ -109,7 +100,7 @@ export function StatusBanners({
           <Alert
             tone="positive"
             closeLabel="Dismiss sync notice"
-            onClose={onDismissSyncNotice}
+            onClose={() => setRecentSyncNotice(null)}
           >
             <Text size="small">{recentSyncNotice}</Text>
           </Alert>

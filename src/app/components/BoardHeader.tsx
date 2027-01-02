@@ -1,56 +1,27 @@
 import { Badge, Box, Button, Heading, Inline, Text } from 'braid-design-system';
 import { BotOff, FolderGit2, Play, Plus, Settings } from 'lucide-react';
-import type { PickupDisplayState } from '../pickup-state';
-import type { RefreshDisplayState } from '../refresh-state';
-import type { LocalModelsState, SyncStatus } from '../../shared/types';
+import { useBoardState } from '../context/BoardStateContext';
+import { useBoardUi } from '../context/BoardUiContext';
 import { ModelSelector } from './ModelSelector';
 import { RefreshControl } from './RefreshControl';
 
-interface BoardHeaderProps {
-  connected: boolean;
-  repoPath: string;
-  agentModel?: string;
-  localModels?: LocalModelsState;
-  scanningModels: boolean;
-  updatingModel: boolean;
-  modelActionError?: string | null;
-  onSelectModel: (modelId: string) => void;
-  onScanModels: () => void;
-  autoRefreshEnabled: boolean;
-  onToggleAutoRefresh: () => void;
-  refreshDisplay: RefreshDisplayState;
-  pickupDisplay: PickupDisplayState;
-  togglingPickup: boolean;
-  onTogglePickup: (nextPaused: boolean) => void;
-  syncing: boolean;
-  syncStatus: SyncStatus | null;
-  onSyncNow: () => void;
-  onOpenSettings: () => void;
-  onOpenNewCard: () => void;
-}
+export function BoardHeader() {
+  const {
+    state,
+    connected,
+    autoRefreshEnabled,
+    setAutoRefreshEnabled,
+    refreshDisplay,
+    pickupDisplay,
+    togglingPickup,
+    toggleAutoPickup,
+    syncing,
+    syncStatus,
+    syncNow,
+  } = useBoardState();
+  const { openSettings, openNewCard } = useBoardUi();
 
-export function BoardHeader({
-  connected,
-  repoPath,
-  agentModel,
-  localModels,
-  scanningModels,
-  updatingModel,
-  modelActionError,
-  onSelectModel,
-  onScanModels,
-  autoRefreshEnabled,
-  onToggleAutoRefresh,
-  refreshDisplay,
-  pickupDisplay,
-  togglingPickup,
-  onTogglePickup,
-  syncing,
-  syncStatus,
-  onSyncNow,
-  onOpenSettings,
-  onOpenNewCard,
-}: BoardHeaderProps) {
+  const repoPath = state.config.repoPath;
   const isSyncBusy = syncing || Boolean(syncStatus?.inFlight);
 
   return (
@@ -73,7 +44,7 @@ export function BoardHeader({
         <button
           type="button"
           className="repo-pill"
-          onClick={onOpenSettings}
+          onClick={openSettings}
           title={repoPath || 'Set local repo path...'}
         >
           <FolderGit2 size={15} />
@@ -83,15 +54,7 @@ export function BoardHeader({
             </Text>
           </span>
         </button>
-        <ModelSelector
-          selectedModel={agentModel}
-          localModels={localModels}
-          scanningModels={scanningModels}
-          updatingModel={updatingModel}
-          modelActionError={modelActionError}
-          onSelectModel={onSelectModel}
-          onScanModels={onScanModels}
-        />
+        <ModelSelector />
       </div>
 
       <div className="header-actions">
@@ -99,7 +62,7 @@ export function BoardHeader({
           <button
             type="button"
             className={`btn ${pickupDisplay.paused ? 'btn-warning' : ''}`}
-            onClick={() => onTogglePickup(!pickupDisplay.paused)}
+            onClick={() => void toggleAutoPickup(!pickupDisplay.paused)}
             disabled={togglingPickup}
             title={pickupDisplay.headerButtonTitle}
             aria-pressed={pickupDisplay.paused}
@@ -113,16 +76,16 @@ export function BoardHeader({
             display={refreshDisplay}
             autoRefreshEnabled={autoRefreshEnabled}
             disabled={isSyncBusy}
-            onRefreshNow={onSyncNow}
-            onToggleAutoRefresh={onToggleAutoRefresh}
+            onRefreshNow={() => void syncNow()}
+            onToggleAutoRefresh={() => setAutoRefreshEnabled((prev) => !prev)}
           />
-          <Button size="small" variant="soft" onClick={onOpenSettings}>
+          <Button size="small" variant="soft" onClick={openSettings}>
             <span className="braid-btn-inner">
               <Settings size={14} />
               Repo Settings
             </span>
           </Button>
-          <Button size="small" variant="solid" onClick={onOpenNewCard}>
+          <Button size="small" variant="solid" onClick={openNewCard}>
             <span className="braid-btn-inner">
               <Plus size={14} />
               New Card

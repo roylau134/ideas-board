@@ -23,31 +23,20 @@ import {
 } from '../../shared/cli-args';
 import {
   normalizeMaxConcurrentCards,
-  type LocalModelsState,
   type RepoConfig,
 } from '../../shared/types';
 import { fetchCliArgsApi, updateConfigApi } from '../api/boardApi';
+import { useBoardState } from '../context/BoardStateContext';
+import { useBoardUi } from '../context/BoardUiContext';
+import { useLocalModelsContext } from '../context/LocalModelsContext';
 import { buildModelSelectOptions, formatModelScanStatus } from '../model-state';
 
-interface SettingsModalProps {
-  config: RepoConfig;
-  localModels?: LocalModelsState;
-  scanningModels: boolean;
-  modelActionError?: string | null;
-  onScanModels: (agentCommand?: string) => Promise<LocalModelsState | null>;
-  onConfigSaved?: (config: RepoConfig) => void;
-  onClose: () => void;
-}
-
-export function SettingsModal({
-  config,
-  localModels,
-  scanningModels,
-  modelActionError,
-  onScanModels,
-  onConfigSaved,
-  onClose,
-}: SettingsModalProps) {
+export function SettingsModal() {
+  const { state, applyConfigUpdate } = useBoardState();
+  const { localModels, scanningModels, modelActionError, scanModels } =
+    useLocalModelsContext();
+  const { closeSettings: onClose } = useBoardUi();
+  const config = state.config;
   const [form, setForm] = useState<RepoConfig>({
     ...config,
     agentModel: config.agentModel ?? '',
@@ -120,7 +109,7 @@ export function SettingsModal({
     const maxConcurrentCards = normalizeMaxConcurrentCards(maxConcurrentInput);
     const result = await updateConfigApi({ ...form, maxConcurrentCards });
     if (result.ok) {
-      onConfigSaved?.(result.config);
+      applyConfigUpdate(result.config);
     }
     onClose();
   }
@@ -254,7 +243,7 @@ export function SettingsModal({
                   <Button
                     type="button"
                     variant="soft"
-                    onClick={() => void onScanModels(form.agentCommand)}
+                    onClick={() => void scanModels(form.agentCommand)}
                     loading={scanningModels}
                   >
                     <span className="braid-btn-inner">

@@ -9,7 +9,8 @@ This document visualizes the `ideas-board` architecture, the modular file layout
 ```mermaid
 flowchart TD
     subgraph UI["Frontend (React + Vite + Braid Design System — src/app/)"]
-        App["src/app/App.tsx (wrapped in BraidProvider / seekJobs theme)\n8-Column Board Shell (incl. Plan Review & Cancelled)"]
+        App["src/app/App.tsx (wrapped in BraidProvider / seekJobs theme)\nThin 8-Column Board Shell (BoardShell inside AppProviders)"]
+        Contexts["src/app/context/\nAppProviders.tsx (BoardStateProvider -> LocalModelsProvider -> BoardUiProvider)\nBoardStateContext, LocalModelsContext, BoardUiContext"]
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
         Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards, requirePlanApproval & Local Model Scan), CardModal (incl. Cancel Card),\nCardPlanSection, CardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
@@ -22,8 +23,10 @@ flowchart TD
         CommentHelper["src/app/comment-action.ts\ngetPendingCommentContinueAction()"]
         DateHelper["src/app/date.ts\nformatLogTimestamp()"]
 
-        App --> Hook
+        App --> Contexts
+        Contexts --> Hook
         App --> Components
+        Components -. "useBoardState() / useLocalModelsContext() / useBoardUi()" .-> Contexts
         Hook --> ApiClient
         Hook --> RefreshHelper
         Hook --> PickupHelper
@@ -373,7 +376,7 @@ flowchart LR
 flowchart TB
     Top["4. Top — Selective Playwright Browser E2E (pnpm run test:e2e)\ne2e/auto-update-refresh.spec.ts, e2e/braid-design-system.spec.ts, e2e/cancelled-status.spec.ts, e2e/card-id.spec.ts, e2e/cli-args-settings.spec.ts, e2e/comment-continue.spec.ts,\ne2e/hot-reload.spec.ts, e2e/initial-prompt.spec.ts, e2e/local-models.spec.ts, e2e/max-concurrent-cards.spec.ts, e2e/out-of-credit.spec.ts, e2e/plan-review.spec.ts, e2e/readable-logs.spec.ts, e2e/resolve-conflict.spec.ts, src/app/App.test.ts\nReal browser against dist/ + live server + stub CLIs/gh"]
     Body["3. Body — Isolated Local Integration & Contract Tests (PRIMARY FOCUS — pnpm test)\nsrc/server/{server,server-hot-reload,agent,card-key,ci-workflow,cli-args,models,pr-sync,testing-doc}.test.ts\nsrc/server/http/{concurrency,models-api,sync-and-pickup}.test.ts, src/server/agent/{concurrency,scheduler,executor,plan-workflow,recovery}.test.ts, src/server/pr-sync/{tracker,conflict-guard}.test.ts\nReal HTTP/WS, Store, JIRA Card IDs, CI Pipeline, Auto-Fetched CLI Args, Local Model Scan, Detached Runner Recovery, Concurrency Queue, Plan Review & Attachments, PR Sync & Conflict Guard, Doc Integrity\n(temp IDEAS_BOARD_DATA_FILE, ephemeral port via test-helpers.ts, SYNC_INTERVAL=0, mock.timers, stub CLIs)"]
-    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts, src/app/styles/tokens.test.ts\nsrc/shared/{card-key,cli-args,credit-error,plan,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
+    Stem["2. Stem — Focused Colocated Unit Tests (pnpm test)\nsrc/app/{comment-action,date,log-format,markdown,model-state,pickup-state,pr-status,refresh-state,resolve-conflict}.test.ts, src/app/context/context-guards.test.ts, src/app/styles/tokens.test.ts\nsrc/shared/{card-key,cli-args,credit-error,plan,progress}.test.ts, src/server/agent-progress.test.ts, src/server/pr-sync/parsers.test.ts"]
     Base["1. Base — Static Analysis & Production Build (pnpm run build)\ntsc -b (strict TS across src/ including colocated *.test.ts) + vite build (dist/)"]
 
     Base --> Stem --> Body --> Top
@@ -401,6 +404,7 @@ flowchart TB
 | `src/app/App.test.ts` | End-to-end Playwright browser test for `src/app/App.tsx` and its modular components (`BoardHeader`, `BoardColumn`, `BoardCard`, `CardModal`, `CardPrSection`) — verifies `PR Review` column **Sync** auto-moving merged PRs to **Done** and closed PRs to **Triage**, conflict-colored PR badges/cards, clicking the compact card-level **Resolve Conflict** button, and `CardModal` **Check Status** feedback |
 | `src/app/comment-action.test.ts` | `src/app/comment-action.ts` — post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply) |
 | `src/app/comment-format.test.ts` | `src/app/comment-format.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`) |
+| `src/app/context/context-guards.test.ts` | `src/app/context/{AppProviders,BoardStateContext,LocalModelsContext,BoardUiContext}.tsx` — verifies missing-provider guard errors for `useBoardState`, `useLocalModelsContext`, and `useBoardUi`, plus composed `AppProviders` wiring |
 | `src/app/resolve-conflict.test.ts` | `src/app/resolve-conflict.ts` — task mode labels (incl. `continue`), active conflict-resolution detection, modal & compact card-level Resolve Conflict button visibility/active/label transitions (including hidden state for `done`/`cancelled`), pinned modal feedback banner states, and board/header status badges |
 | `src/app/pr-status.test.ts` | `src/app/pr-status.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback` |
 | `src/app/refresh-state.test.ts` | `src/app/refresh-state.ts`, `src/app/components/RefreshControl.tsx`, & `src/app/components/BoardHeader.tsx` — 30s default interval, compact merged refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), countdown/progress clamping, diagnostic tooltips, and RHS header layout with no duplicate Refresh button |

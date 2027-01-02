@@ -23,27 +23,19 @@ import {
   getCardStatusBadge,
   isResolvingConflict,
 } from '../resolve-conflict';
+import { useBoardState } from '../context/BoardStateContext';
+import { useBoardUi } from '../context/BoardUiContext';
 import { CardKeyBadge } from './CardKeyBadge';
 
 interface BoardCardProps {
   card: Card;
-  nowMs: number;
-  resolvingFromCard: boolean;
-  onDragStart: () => void;
-  onSelect: () => void;
-  onResolveConflict: () => void;
-  onStopAgent: () => void;
 }
 
-export function BoardCard({
-  card,
-  nowMs,
-  resolvingFromCard,
-  onDragStart,
-  onSelect,
-  onResolveConflict,
-  onStopAgent,
-}: BoardCardProps) {
+export function BoardCard({ card }: BoardCardProps) {
+  const { nowMs, resolvingCardIds, resolveConflictFromCard, stopAgent } =
+    useBoardState();
+  const { startDragCard, selectCard } = useBoardUi();
+  const resolvingFromCard = Boolean(resolvingCardIds[card.id]);
   const prNumber = extractPrNumber(card.prUrl);
   const missingPrLink = isCardMissingPrLink(card);
   const prStatusBadge = getPrStatusBadge(card.prStatus);
@@ -76,8 +68,8 @@ export function BoardCard({
       padding="small"
       className={`card ${isConflictCard ? 'card-conflict' : ''} ${isCancelledCard ? 'card-cancelled' : ''}`}
       draggable
-      onDragStart={onDragStart}
-      onClick={onSelect}
+      onDragStart={() => startDragCard(card.id)}
+      onClick={() => selectCard(card.id)}
     >
       <div className="card-header-row">
         <CardKeyBadge card={card} />
@@ -163,7 +155,7 @@ export function BoardCard({
               aria-busy={cardResolveButton.active}
               onClick={(e) => {
                 e.stopPropagation();
-                onResolveConflict();
+                void resolveConflictFromCard(card.id);
               }}
             >
               {cardResolveButton.active ? (
@@ -181,7 +173,7 @@ export function BoardCard({
               title="Kill running agent"
               onClick={(e) => {
                 e.stopPropagation();
-                onStopAgent();
+                void stopAgent(card.id);
               }}
             >
               <Square size={10} fill="currentColor" />
