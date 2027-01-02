@@ -13,7 +13,7 @@ flowchart TD
         Contexts["src/app/context/\nBoardContext, LocalModelsContext, ModalContext, CardDragContext"]
         Hook["src/app/hooks/\nuseBoardSync.ts, useBoardWebSocket.ts, useLocalModels.ts\nState, 30s Poll, WebSocket Reconnect (5s max backoff), Local Model Scan & Mutations"]
         ApiClient["src/app/api/boardApi.ts\nTyped REST API Helpers (Board, Sync, Pickup, Config & Model Scan)"]
-        Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards, requirePlanApproval & Local Model Scan), CardModal (incl. Cancel Card),\nCardPlanSection, CardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter"]
+        Components["src/app/components/\nBoardHeader, ModelSelector, RefreshControl (Compact Merged RHS Auto-Update & Refresh),\nStatusBanners, BoardColumn (incl. running/max), BoardCard,\nNewCardModal, SettingsModal (incl. maxConcurrentCards, requirePlanApproval & Local Model Scan), CardModal (incl. Cancel Card),\nCardPlanSection, CardPrSection, AgentProgressPanel, CardCommentsSection, CardModalFooter (context-aware Approve & Implement / Run / Continue / Retry)"]
         Styles["Colocated *.css.ts (App/App.css.ts & components/*.css.ts) + shared src/app/styles/{base,modal}.css.ts, tokens/tokens.ts, cx.ts\nScoped vanilla-extract style() / styleVariants() powered by Braid vars"]
         RefreshHelper["src/app/refresh-state/refresh-state.ts\ncomputeRefreshDisplayState()"]
         PrStatusHelper["src/app/pr-status/pr-status.ts\ngetPrStatusBadge(), hasPrConflict(), isPrConflicting(),\nformatSyncNotice(), formatCardSyncFeedback(), extractPrNumber()"]

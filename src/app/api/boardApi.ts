@@ -71,7 +71,7 @@ export async function stopCardAgentApi(cardId: string): Promise<void> {
 
 export async function triggerCardAgentApi(
   cardId: string,
-  endpoint: 'run' | 'continue',
+  endpoint: 'run' | 'continue' | 'approve-plan',
 ): Promise<{ ok: boolean; error?: string; card?: Card }> {
   const res = await fetch(`/api/cards/${cardId}/${endpoint}`, {
     method: 'POST',
@@ -84,7 +84,9 @@ export async function triggerCardAgentApi(
   const fallback =
     endpoint === 'continue'
       ? `Failed to continue agent (${res.status}).`
-      : `Failed to start agent (${res.status}).`;
+      : endpoint === 'approve-plan'
+        ? `Failed to approve plan (${res.status}).`
+        : `Failed to start agent (${res.status}).`;
   return {
     ok: res.ok,
     card: data.card,

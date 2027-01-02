@@ -76,7 +76,9 @@ export function CardModalFooter({
   const primaryButtonClass =
     primaryAction.variant === 'continue'
       ? cx(baseStyles.btn, baseStyles.btnContinue, modalStyles.modalFooterBtn)
-      : cx(baseStyles.btn, baseStyles.btnPrimary, modalStyles.modalFooterBtn);
+      : primaryAction.variant === 'approve'
+        ? cx(baseStyles.btn, baseStyles.btnApprove, modalStyles.modalFooterBtn)
+        : cx(baseStyles.btn, baseStyles.btnPrimary, modalStyles.modalFooterBtn);
   const primaryButtonDisabled =
     primaryAction.disabled || resolving || awaitingResolvePickup || startingRun;
   const primaryButtonLabel = startingRun
@@ -260,12 +262,16 @@ export function CardModalFooter({
                 ? 'Move card out of Cancelled to run the agent'
                 : primaryAction.mode === 'continue'
                   ? 'Continue from where the agent paused due to credit/quota limits'
-                  : undefined
+                  : primaryAction.variant === 'approve'
+                    ? 'Approve this plan and start implementing code changes'
+                    : undefined
             }
             disabled={primaryButtonDisabled}
           >
             {startingRun || (agentStatus === 'running' && !resolvingNow) ? (
               <RefreshCw size={14} className={baseStyles.spin} />
+            ) : primaryAction.variant === 'approve' ? (
+              <CheckCircle2 size={14} />
             ) : primaryAction.label === 'Retry' ? (
               <RotateCcw size={14} />
             ) : (
