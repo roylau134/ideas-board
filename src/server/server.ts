@@ -1,17 +1,23 @@
 import http from 'node:http';
 import path from 'node:path';
+
 import { AUTO_REFRESH_INTERVAL_MS } from '../shared/types.js';
+
 import {
   detachAllActiveAgents,
   recoverAgentsOnStartup,
   runAgentForCard,
   setOnCardReadyForReview,
   stopAgentForCard,
-} from './agent.js';
+} from './agent/agent.js';
 import { createRequestHandler } from './http/routes.js';
 import { attachWebSocketServer } from './http/websocket.js';
-import { createPrConflictGuard, createSyncScheduler, syncTracker } from './pr-sync.js';
-import { scanAndStoreLocalModels } from './models.js';
+import { scanAndStoreLocalModels } from './models/models.js';
+import {
+  createPrConflictGuard,
+  createSyncScheduler,
+  syncTracker,
+} from './pr-sync/pr-sync.js';
 import { store } from './store.js';
 
 const PORT = Number(process.env.PORT ?? 4173);

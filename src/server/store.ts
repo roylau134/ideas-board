@@ -1,5 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+
+import {
+  DEFAULT_CARD_KEY_PREFIX,
+  findCardByRef,
+  formatCardKey,
+  normalizeCardKeyPrefix,
+  parseCardKeyNumber,
+} from '../shared/card-key/card-key.js';
+import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args/cli-args.js';
+import {
+  deriveRepoName,
+  getNormalizedRepos,
+  normalizeRepoConfig,
+} from '../shared/repos/repos.js';
 import type {
   BoardState,
   Card,
@@ -9,21 +23,14 @@ import type {
   RepoConfig,
 } from '../shared/types.js';
 import {
-  DEFAULT_CARD_KEY_PREFIX,
-  findCardByRef,
-  formatCardKey,
-  normalizeCardKeyPrefix,
-  parseCardKeyNumber,
-} from '../shared/card-key.js';
-import { DEFAULT_AGENT_COMMAND } from '../shared/cli-args.js';
-import { deriveRepoName, getNormalizedRepos, normalizeRepoConfig } from '../shared/repos.js';
-import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   DEFAULT_NEW_CARD_COLUMN,
   normalizeMaxConcurrentCards,
 } from '../shared/types.js';
 
-const DATA_FILE = process.env.IDEAS_BOARD_DATA_FILE || path.join(process.cwd(), '.ideas-board.json');
+const DATA_FILE =
+  process.env.IDEAS_BOARD_DATA_FILE ||
+  path.join(process.cwd(), '.ideas-board.json');
 
 export function getDataFilePath(): string {
   return DATA_FILE;
@@ -66,12 +73,18 @@ class Store {
         };
         const prefix = normalizeCardKeyPrefix(mergedConfig.cardKeyPrefix);
         const cards = Array.isArray(parsed.cards) ? parsed.cards : [];
-        const { nextCardNumber } = this.ensureCardKeys(cards, prefix, parsed.nextCardNumber);
+        const { nextCardNumber } = this.ensureCardKeys(
+          cards,
+          prefix,
+          parsed.nextCardNumber,
+        );
         return {
           config: normalizeRepoConfig({
             ...mergedConfig,
             cardKeyPrefix: prefix,
-            maxConcurrentCards: normalizeMaxConcurrentCards(mergedConfig.maxConcurrentCards),
+            maxConcurrentCards: normalizeMaxConcurrentCards(
+              mergedConfig.maxConcurrentCards,
+            ),
           }),
           cards,
           nextCardNumber,
@@ -81,7 +94,10 @@ class Store {
         };
       }
     } catch (err) {
-      console.error('Failed to load .ideas-board.json, using default state:', err);
+      console.error(
+        'Failed to load .ideas-board.json, using default state:',
+        err,
+      );
     }
     const fallback = structuredClone(DEFAULT_STATE);
     fallback.config = normalizeRepoConfig(fallback.config);
@@ -105,7 +121,9 @@ class Store {
 
     const missingKeyCards = cards
       .filter((c) => !c.key || parseCardKeyNumber(c.key) === null)
-      .sort((a, b) => Date.parse(a.createdAt || '') - Date.parse(b.createdAt || ''));
+      .sort(
+        (a, b) => Date.parse(a.createdAt || '') - Date.parse(b.createdAt || ''),
+      );
 
     let cursor = 1;
     for (const card of missingKeyCards) {
@@ -119,7 +137,9 @@ class Store {
     }
 
     const baseNext =
-      typeof storedNextNumber === 'number' && Number.isSafeInteger(storedNextNumber) && storedNextNumber >= 1
+      typeof storedNextNumber === 'number' &&
+      Number.isSafeInteger(storedNextNumber) &&
+      storedNextNumber >= 1
         ? storedNextNumber
         : 1;
     return { nextCardNumber: Math.max(baseNext, maxNumber + 1) };
@@ -152,8 +172,10 @@ class Store {
       const { repos, defaultRepoId } = getNormalizedRepos(this.state.config);
       nextRepos = repos.map((repo) => {
         if (repo.id !== defaultRepoId) return repo;
-        const nextPath = patch.repoPath !== undefined ? patch.repoPath.trim() : repo.path;
-        const nextPrompt = patch.repoPrompt !== undefined ? patch.repoPrompt : repo.prompt;
+        const nextPath =
+          patch.repoPath !== undefined ? patch.repoPath.trim() : repo.path;
+        const nextPrompt =
+          patch.repoPrompt !== undefined ? patch.repoPrompt : repo.prompt;
         const wasDerivedName =
           !repo.name ||
           repo.name === 'Default Repo' ||
@@ -162,7 +184,9 @@ class Store {
           ...repo,
           path: nextPath,
           prompt: nextPrompt,
-          name: wasDerivedName ? deriveRepoName(nextPath, 'Default Repo') : repo.name,
+          name: wasDerivedName
+            ? deriveRepoName(nextPath, 'Default Repo')
+            : repo.name,
         };
       });
     }
@@ -278,7 +302,11 @@ class Store {
       if (!('prStatus' in patch)) {
         delete card.prStatus;
       }
-    } else if ('prUrl' in patch && patch.prUrl !== prevPrUrl && !('prStatus' in patch)) {
+    } else if (
+      'prUrl' in patch &&
+      patch.prUrl !== prevPrUrl &&
+      !('prStatus' in patch)
+    ) {
       delete card.prStatus;
     }
     if ('prStatus' in patch && !patch.prStatus) {
@@ -306,7 +334,11 @@ class Store {
     return false;
   }
 
-  addComment(cardId: string, author: 'user' | 'agent', text: string): Comment | undefined {
+  addComment(
+    cardId: string,
+    author: Comment['author'],
+    text: string,
+  ): Comment | undefined {
     const card = this.getCard(cardId);
     if (!card) return undefined;
     const comment: Comment = {

@@ -1,5 +1,6 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
-import { borders, fonts, surfaces, text, tones } from './tokens';
+
+import { borders, fonts, surfaces, text, tones } from './tokens/tokens';
 
 const spinKeyframes = keyframes({
   from: { transform: 'rotate(0deg)' },
@@ -27,6 +28,7 @@ export const braidBtnInner = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '6px',
+  whiteSpace: 'nowrap',
 });
 
 export const btn = style({
@@ -41,6 +43,8 @@ export const btn = style({
   cursor: 'pointer',
   fontSize: '0.875rem',
   fontWeight: 500,
+  lineHeight: 1.2,
+  whiteSpace: 'nowrap',
   selectors: {
     '&:hover': {
       background: surfaces.hover,

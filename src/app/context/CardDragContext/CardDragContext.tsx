@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+
 import type { ColumnId } from '../../../shared/types';
 import { useBoard } from '../BoardContext/BoardContext';
 
@@ -22,7 +23,10 @@ export function CardDragProvider({ children }: { children: ReactNode }) {
   const { moveCard } = useBoard();
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
 
-  const startDragCard = useCallback((cardId: string) => setDraggedCardId(cardId), []);
+  const startDragCard = useCallback(
+    (cardId: string) => setDraggedCardId(cardId),
+    [],
+  );
   const clearDragCard = useCallback(() => setDraggedCardId(null), []);
 
   const dropCardOnColumn = useCallback(
@@ -45,7 +49,9 @@ export function CardDragProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <CardDragContext.Provider value={value}>{children}</CardDragContext.Provider>
+    <CardDragContext.Provider value={value}>
+      {children}
+    </CardDragContext.Provider>
   );
 }
 

@@ -11,7 +11,10 @@ const CI_WORKFLOW_PATH = path.join(REPO_ROOT, '.github/workflows/ci.yml');
 
 describe('GitHub Actions CI pipeline', () => {
   it('exists at .github/workflows/ci.yml', () => {
-    assert.ok(fs.existsSync(CI_WORKFLOW_PATH), 'Expected .github/workflows/ci.yml to exist');
+    assert.ok(
+      fs.existsSync(CI_WORKFLOW_PATH),
+      'Expected .github/workflows/ci.yml to exist',
+    );
   });
 
   it('triggers on push and pull_request to main and supports manual dispatch', () => {
@@ -38,6 +41,8 @@ describe('GitHub Actions CI pipeline', () => {
     assert.match(content, /uses:\s*actions\/setup-node@v4/);
     assert.match(content, /cache:\s*pnpm/);
     assert.match(content, /run:\s*pnpm install --frozen-lockfile/);
+    assert.match(content, /run:\s*pnpm lint/);
+    assert.match(content, /run:\s*pnpm run format:check/);
     assert.match(content, /run:\s*pnpm run build/);
     assert.match(content, /run:\s*pnpm test/);
   });

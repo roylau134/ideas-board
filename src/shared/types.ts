@@ -44,17 +44,33 @@ export const AUTO_REFRESH_INTERVAL_MS = 30_000;
 export const COLUMNS: ColumnDef[] = [
   { id: 'triage', title: 'Triage', description: 'New ideas & incoming tasks' },
   { id: 'todo', title: 'TODO', description: 'Ready for AI agent pickup' },
-  { id: 'plan_review', title: 'Plan Review', description: 'Implementation plan awaiting approval' },
+  {
+    id: 'plan_review',
+    title: 'Plan Review',
+    description: 'Implementation plan awaiting approval',
+  },
   { id: 'in_progress', title: 'In Progress', description: 'Agent is working' },
-  { id: 'pr_review', title: 'PR Review', description: 'PR ready for human review' },
-  { id: 'request_ai_update', title: 'Request AI Update', description: 'Needs follow-up changes' },
+  {
+    id: 'pr_review',
+    title: 'PR Review',
+    description: 'PR ready for human review',
+  },
+  {
+    id: 'request_ai_update',
+    title: 'Request AI Update',
+    description: 'Needs follow-up changes',
+  },
   { id: 'done', title: 'Done', description: 'Completed & merged' },
-  { id: 'cancelled', title: 'Cancelled', description: 'Cancelled — will not move forward' },
+  {
+    id: 'cancelled',
+    title: 'Cancelled',
+    description: 'Cancelled — will not move forward',
+  },
 ];
 
 export interface Comment {
   id: string;
-  author: 'user' | 'agent';
+  author: 'user' | 'agent' | 'system';
   text: string;
   createdAt: string;
 }
@@ -95,7 +111,8 @@ export type PrLifecycleState = 'open' | 'draft' | 'merged' | 'closed';
 
 export type PrMergeability = 'mergeable' | 'conflicting' | 'unknown';
 
-export type PrReviewDecision = 'approved' | 'changes_requested' | 'review_required' | 'none';
+export type PrReviewDecision =
+  'approved' | 'changes_requested' | 'review_required' | 'none';
 
 export interface CardPrStatus {
   number: number;
@@ -106,7 +123,8 @@ export interface CardPrStatus {
   checkedAt: string;
 }
 
-export type AgentStatus = 'idle' | 'queued' | 'running' | 'error' | 'out_of_credit';
+export type AgentStatus =
+  'idle' | 'queued' | 'running' | 'error' | 'out_of_credit';
 
 export type RunMode = 'run' | 'continue';
 
@@ -187,9 +205,12 @@ export interface PickupToggleResponse {
   config: RepoConfig;
 }
 
-export type AgentTaskMode = 'plan' | 'implement' | 'update' | 'resolve_conflict' | 'continue';
+export type AgentTaskMode =
+  'plan' | 'implement' | 'update' | 'resolve_conflict' | 'continue';
 
-export function canResolveConflict(card: Pick<Card, 'column' | 'prUrl'>): boolean {
+export function canResolveConflict(
+  card: Pick<Card, 'column' | 'prUrl'>,
+): boolean {
   if (card.column === 'cancelled') return false;
   return (
     card.column === 'pr_review' ||

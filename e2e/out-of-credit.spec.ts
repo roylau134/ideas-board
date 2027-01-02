@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -44,10 +45,16 @@ async function waitForServer(baseUrl: string): Promise<void> {
 async function startTestServer(options?: {
   initialState?: Record<string, unknown>;
 }): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-credit-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-credit-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   if (options?.initialState) {
-    fs.writeFileSync(dataFile, JSON.stringify(options.initialState, null, 2), 'utf8');
+    fs.writeFileSync(
+      dataFile,
+      JSON.stringify(options.initialState, null, 2),
+      'utf8',
+    );
   }
 
   const port = await getFreePort();
@@ -166,7 +173,9 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
     const columnByTitle = (title: string) =>
       page.locator('section[data-testid="column"]').filter({
@@ -178,30 +187,46 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
     const prReviewCol = columnByTitle('PR Review');
 
     // Start run from modal -> hits quota error
-    await todoCol.locator('[data-testid="card"]', { hasText: 'Quota-limited feature' }).click();
+    await todoCol
+      .locator('[data-testid="card"]', { hasText: 'Quota-limited feature' })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
 
     // Wait for out_of_credit UI state inside modal
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Out of credit', {
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Out of credit', {
       timeout: 10_000,
     });
     await expect(modal.locator('[data-testid="credit-alert"]')).toBeVisible();
-    await expect(modal.locator('[data-testid="credit-alert"]')).toContainText('Out of credit');
-    await expect(modal.locator('[data-testid="credit-alert"]')).toContainText('Resets in 3h34m52s.');
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('Out of credit');
+    await expect(modal.locator('[data-testid="credit-alert"]')).toContainText(
+      'Out of credit',
+    );
+    await expect(modal.locator('[data-testid="credit-alert"]')).toContainText(
+      'Resets in 3h34m52s.',
+    );
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'Out of credit',
+    );
 
     // Primary button must be Continue (not Retry)
     const continueBtn = modal.getByRole('button', { name: 'Continue' });
     await expect(continueBtn).toBeVisible();
     await expect(continueBtn).toBeEnabled();
-    await expect(continueBtn).toHaveAttribute("data-variant", "continue");
+    await expect(continueBtn).toHaveAttribute('data-variant', 'continue');
     await expect(modal.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 
     // Board card in In Progress also shows Out of credit pill
-    const boardCard = inProgressCol.locator('[data-testid="card"]', { hasText: 'Quota-limited feature' });
+    const boardCard = inProgressCol.locator('[data-testid="card"]', {
+      hasText: 'Quota-limited feature',
+    });
     await expect(boardCard).toBeVisible();
-    await expect(boardCard.locator('[data-testid="card-status-pill"]')).toHaveText('Out of credit');
+    await expect(
+      boardCard.locator('[data-testid="card-status-pill"]'),
+    ).toHaveText('Out of credit');
 
     // Switch to working agent and click Continue
     await fetch(`${srv.baseUrl}/api/config`, {
@@ -217,23 +242,36 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
     });
 
     const continueRespPromise = page.waitForResponse(
-      (res) => res.url().includes('/continue') && res.request().method() === 'POST',
+      (res) =>
+        res.url().includes('/continue') && res.request().method() === 'POST',
     );
     await continueBtn.click();
     const continueResp = await continueRespPromise;
     expect(continueResp.status()).toBe(202);
 
     // Credit alert disappears and card finishes into PR Review
-    await expect(modal.locator('[data-testid="credit-alert"]')).toHaveCount(0, { timeout: 10_000 });
-    await expect(prReviewCol.locator('[data-testid="card"]', { hasText: 'Quota-limited feature' })).toBeVisible({
+    await expect(modal.locator('[data-testid="credit-alert"]')).toHaveCount(0, {
       timeout: 10_000,
     });
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Continuing task');
-    await expect(modal.getByRole('button', { name: 'Run Agent Now' })).toBeVisible();
+    await expect(
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Quota-limited feature',
+      }),
+    ).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'Continuing task',
+    );
+    await expect(
+      modal.getByRole('button', { name: 'Run Agent Now' }),
+    ).toBeVisible();
 
     const capturedPrompt = fs.readFileSync(promptFile, 'utf8');
     expect(capturedPrompt).toContain('ran out of credit/quota');
-    expect(capturedPrompt).toContain('continue from where the previous run stopped');
+    expect(capturedPrompt).toContain(
+      'continue from where the previous run stopped',
+    );
     expect(pageErrors).toEqual([]);
   });
 
@@ -298,30 +336,53 @@ test.describe('Out-of-credit handling & Continue button (Playwright E2E)', () =>
       await page.goto(seeded.baseUrl);
 
       // 1) Legacy quota-exhausted error card renders Out of credit + Continue
-      const legacyCard = page.locator('[data-testid="card"]', { hasText: 'Legacy Quota Error Card' });
-      await expect(legacyCard.locator('[data-testid="card-status-pill"]')).toHaveText('Out of credit');
+      const legacyCard = page.locator('[data-testid="card"]', {
+        hasText: 'Legacy Quota Error Card',
+      });
+      await expect(
+        legacyCard.locator('[data-testid="card-status-pill"]'),
+      ).toHaveText('Out of credit');
       await legacyCard.click();
 
       const modal = page.locator('[data-testid="modal"]');
-      await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Out of credit');
-      await expect(modal.locator('[data-testid="credit-alert"]')).toContainText('Resets in 4h57m30s.');
-      await expect(modal.getByRole('button', { name: 'Continue' })).toBeVisible();
+      await expect(
+        modal.locator(
+          '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+        ),
+      ).toHaveText('Out of credit');
+      await expect(modal.locator('[data-testid="credit-alert"]')).toContainText(
+        'Resets in 4h57m30s.',
+      );
+      await expect(
+        modal.getByRole('button', { name: 'Continue' }),
+      ).toBeVisible();
       await expect(modal.getByRole('button', { name: 'Retry' })).toHaveCount(0);
       await modal.getByRole('button', { name: 'Close card modal' }).click();
 
       // 2) Generic error card renders Error + Retry (not Continue)
-      await page.locator('[data-testid="card"]', { hasText: 'Regular Error Card' }).click();
+      await page
+        .locator('[data-testid="card"]', { hasText: 'Regular Error Card' })
+        .click();
       await modal.getByRole('button', { name: 'Run Agent Now' }).click();
 
-      await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Error', {
+      await expect(
+        modal.locator(
+          '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+        ),
+      ).toHaveText('Error', {
         timeout: 10_000,
       });
-      await expect(modal.locator('[data-testid="credit-alert"]')).toHaveCount(0);
+      await expect(modal.locator('[data-testid="credit-alert"]')).toHaveCount(
+        0,
+      );
       await expect(modal.getByRole('button', { name: 'Retry' })).toBeVisible();
-      await expect(modal.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+      await expect(modal.getByRole('button', { name: 'Continue' })).toHaveCount(
+        0,
+      );
 
       const retryRespPromise = page.waitForResponse(
-        (res) => res.url().includes('/run') && res.request().method() === 'POST',
+        (res) =>
+          res.url().includes('/run') && res.request().method() === 'POST',
       );
       await modal.getByRole('button', { name: 'Retry' }).click();
       const retryResp = await retryRespPromise;

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Box,
   Button,
@@ -10,16 +9,24 @@ import {
   TextField,
 } from 'braid-design-system';
 import { X } from 'lucide-react';
-import { COLUMNS, type ColumnId, DEFAULT_NEW_CARD_COLUMN } from '../../shared/types';
+import { useState } from 'react';
+
+import {
+  COLUMNS,
+  type ColumnId,
+  DEFAULT_NEW_CARD_COLUMN,
+} from '../../shared/types';
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useModals } from '../context/ModalContext/ModalContext';
+
 import * as baseStyles from '../styles/base.css';
 import * as modalStyles from '../styles/modal.css';
 
 export function NewCardModal() {
   const { repos, defaultRepoId, selectedRepoFilter } = useBoard();
   const { closeNewCard: onClose } = useModals();
-  const initialRepoId = selectedRepoFilter !== 'all' ? selectedRepoFilter : defaultRepoId;
+  const initialRepoId =
+    selectedRepoFilter !== 'all' ? selectedRepoFilter : defaultRepoId;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [column, setColumn] = useState<ColumnId>(DEFAULT_NEW_CARD_COLUMN);
@@ -31,7 +38,12 @@ export function NewCardModal() {
     await fetch('/api/cards', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, description, column, ...(repoId ? { repoId } : {}) }),
+      body: JSON.stringify({
+        title,
+        description,
+        column,
+        ...(repoId ? { repoId } : {}),
+      }),
     });
     onClose();
   }
@@ -108,7 +120,12 @@ export function NewCardModal() {
         <div className={modalStyles.modalFooter}>
           <Box width="full">
             <Inline space="small" align="right">
-              <Button type="button" size="small" variant="soft" onClick={onClose}>
+              <Button
+                type="button"
+                size="small"
+                variant="soft"
+                onClick={onClose}
+              >
                 Cancel
               </Button>
               <Button type="submit" size="small" variant="solid">

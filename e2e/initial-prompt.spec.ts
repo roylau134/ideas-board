@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -41,8 +42,12 @@ async function waitForServer(baseUrl: string): Promise<void> {
   throw new Error(`Ideas Board server did not become ready at ${baseUrl}`);
 }
 
-async function startTestServer(initialState: Record<string, unknown>): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-initial-prompt-e2e-'));
+async function startTestServer(
+  initialState: Record<string, unknown>,
+): Promise<TestServer> {
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-initial-prompt-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   fs.writeFileSync(dataFile, JSON.stringify(initialState, null, 2), 'utf8');
 
@@ -135,7 +140,9 @@ test('opens and closes the Initial LLM Prompt popup under the progress panel', a
           currentActivity: 'Running tests',
           eventCount: 5,
           outputBytes: 1024,
-          recentSteps: ['[11:00:00] 🚀 Starting implementation using agy -p...'],
+          recentSteps: [
+            '[11:00:00] 🚀 Starting implementation using agy -p...',
+          ],
         },
         comments: [],
         createdAt: now,
@@ -172,21 +179,31 @@ test('opens and closes the Initial LLM Prompt popup under the progress panel', a
     await page.goto(server.baseUrl);
 
     // 1. Card with initialPrompt shows the button and opens the popup
-    await page.locator('[data-testid="card-title"]', { hasText: 'Card with initial prompt' }).click();
-    const viewPromptBtn = page.getByRole('button', { name: 'View Initial Prompt' });
+    await page
+      .locator('[data-testid="card-title"]', {
+        hasText: 'Card with initial prompt',
+      })
+      .click();
+    const viewPromptBtn = page.getByRole('button', {
+      name: 'View Initial Prompt',
+    });
     await expect(viewPromptBtn).toBeVisible();
 
     await viewPromptBtn.click();
 
-    const promptDialog = page.getByRole('dialog', { name: 'Initial LLM Prompt' });
+    const promptDialog = page.getByRole('dialog', {
+      name: 'Initial LLM Prompt',
+    });
     await expect(promptDialog).toBeVisible();
-    await expect(promptDialog.locator('[data-testid="prompt-modal-content"]')).toContainText(
-      'Repository Context:',
-    );
-    await expect(promptDialog.locator('[data-testid="prompt-modal-content"]')).toContainText(
-      'Task Title: card LLM log',
-    );
-    await expect(promptDialog.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(
+      promptDialog.locator('[data-testid="prompt-modal-content"]'),
+    ).toContainText('Repository Context:');
+    await expect(
+      promptDialog.locator('[data-testid="prompt-modal-content"]'),
+    ).toContainText('Task Title: card LLM log');
+    await expect(
+      promptDialog.getByRole('button', { name: 'Copy' }),
+    ).toBeVisible();
 
     // Closing with Escape closes only the prompt modal, keeping the card modal open
     await page.keyboard.press('Escape');
@@ -197,8 +214,14 @@ test('opens and closes the Initial LLM Prompt popup under the progress panel', a
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
     // 2. Legacy card without initialPrompt does not show the button
-    await page.locator('[data-testid="card-title"]', { hasText: 'Legacy card without prompt' }).click();
-    await expect(page.getByRole('button', { name: 'View Initial Prompt' })).toHaveCount(0);
+    await page
+      .locator('[data-testid="card-title"]', {
+        hasText: 'Legacy card without prompt',
+      })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'View Initial Prompt' }),
+    ).toHaveCount(0);
   } finally {
     await server.close();
   }

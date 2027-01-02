@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
 import { cx } from './cx.js';
 
 const stylesDir = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +33,10 @@ describe('cx helper', () => {
 describe('Vanilla Extract scoped styles guard', () => {
   it('forbids raw global class selectors in globalStyle() calls across src/app/**/*.css.ts', () => {
     const files = collectCssTsFiles(appDir);
-    assert.ok(files.length > 0, 'Expected at least one *.css.ts file under src/app');
+    assert.ok(
+      files.length > 0,
+      'Expected at least one *.css.ts file under src/app',
+    );
 
     // Matches globalStyle( '...' or `...` ) where the selector contains a raw `.class-name`
     // (not an interpolated `${scopedClass}` reference).
@@ -48,7 +52,9 @@ describe('Vanilla Extract scoped styles guard', () => {
         const withoutInterpolations = selector.replace(/\$\{[^}]+\}/g, '');
         if (rawClassSelectorPattern.test(withoutInterpolations)) {
           const relPath = path.relative(appDir, filePath);
-          violations.push(`${relPath}: globalStyle(${match[1]}${selector}${match[1]})`);
+          violations.push(
+            `${relPath}: globalStyle(${match[1]}${selector}${match[1]})`,
+          );
         }
       }
     }

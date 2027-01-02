@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -44,7 +45,9 @@ async function waitForServer(baseUrl: string): Promise<void> {
 }
 
 async function startTestServer(): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-multi-repo-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-multi-repo-e2e-'),
+  );
   const repoAlphaDir = path.join(tempDir, 'frontend-app');
   const repoBetaDir = path.join(tempDir, 'backend-api');
   fs.mkdirSync(repoAlphaDir, { recursive: true });
@@ -115,7 +118,9 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
   const server = await startTestServer();
   try {
     await page.goto(server.baseUrl);
-    await expect(page.getByRole('heading', { name: 'Ideas Board' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Ideas Board' }),
+    ).toBeVisible();
 
     // Open Repo Settings and add a second repository.
     await page.getByRole('button', { name: 'Repo Settings' }).click();
@@ -149,28 +154,46 @@ test('configure multiple repos, create & filter cards by repo, and reassign card
     await page.getByRole('button', { name: 'Create Card' }).click();
 
     // Both cards should be visible with their repo badges.
-    await expect(page.locator('[data-testid="card"]', { hasText: 'Build navbar' })).toBeVisible();
     await expect(
-      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }).locator('[data-testid="card-repo-badge"]'),
+      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('frontend-app');
-    await expect(page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' })).toBeVisible();
     await expect(
-      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }).locator('[data-testid="card-repo-badge"]'),
+      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator('[data-testid="card"]', { hasText: 'Add health endpoint' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('Backend API');
 
     // Filter board to Backend API only.
     await repoFilter.selectOption({ label: 'Backend API' });
-    await expect(page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' })).toBeVisible();
-    await expect(page.locator('[data-testid="card"]', { hasText: 'Build navbar' })).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="card"]', { hasText: 'Add health endpoint' }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }),
+    ).toHaveCount(0);
 
     // Switch back to All Repos and reassign "Build navbar" to Backend API in CardModal.
     await repoFilter.selectOption('all');
-    await page.locator('[data-testid="card"]', { hasText: 'Build navbar' }).click();
-    await page.locator('#card-detail-repo').selectOption({ label: 'Backend API' });
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+      .click();
+    await page
+      .locator('#card-detail-repo')
+      .selectOption({ label: 'Backend API' });
     await page.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      page.locator('[data-testid="card"]', { hasText: 'Build navbar' }).locator('[data-testid="card-repo-badge"]'),
+      page
+        .locator('[data-testid="card"]', { hasText: 'Build navbar' })
+        .locator('[data-testid="card-repo-badge"]'),
     ).toHaveText('Backend API');
   } finally {
     await server.close();

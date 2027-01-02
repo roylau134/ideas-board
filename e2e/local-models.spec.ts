@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface ModelTestServer {
@@ -44,7 +45,9 @@ async function waitForServer(baseUrl: string): Promise<void> {
 }
 
 async function startModelTestServer(): Promise<ModelTestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-models-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-models-e2e-'),
+  );
   const mockBinDir = path.join(tempDir, 'bin');
   fs.mkdirSync(mockBinDir, { recursive: true });
 
@@ -177,7 +180,9 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await page.goto(srv.baseUrl);
 
     const headerModelSelect = page.getByLabel('Available LLM model');
-    const headerScanBtn = page.getByRole('button', { name: 'Scan local models' });
+    const headerScanBtn = page.getByRole('button', {
+      name: 'Scan local models',
+    });
 
     await expect(headerModelSelect).toBeVisible();
     await expect(headerModelSelect).toHaveValue('');
@@ -186,12 +191,12 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     // Click Scan in header -> populates dropdown from mock agy models
     await headerScanBtn.click();
     await expect(headerModelSelect.locator('option')).toHaveCount(4); // Default + 3 scanned
-    await expect(headerModelSelect.locator('option[value="gemini-4-neon-high"]')).toHaveText(
-      'Gemini Neon (High)',
-    );
-    await expect(headerModelSelect.locator('option[value="claude-sonnet-5-5-high"]')).toHaveText(
-      'Claude Sonnet 5.5 (High)',
-    );
+    await expect(
+      headerModelSelect.locator('option[value="gemini-4-neon-high"]'),
+    ).toHaveText('Gemini Neon (High)');
+    await expect(
+      headerModelSelect.locator('option[value="claude-sonnet-5-5-high"]'),
+    ).toHaveText('Claude Sonnet 5.5 (High)');
 
     // Select a model directly in header and verify persistence across reload
     await headerModelSelect.selectOption('gemini-4-neon-high');
@@ -208,9 +213,9 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
 
     const settingsModelSelect = modal.getByLabel('Settings LLM model');
     await expect(settingsModelSelect).toHaveValue('gemini-4-neon-high');
-    await expect(modal.locator('[data-testid="model-scan-status"][data-tone="success"]')).toContainText(
-      'Found 3 local models via agy models.',
-    );
+    await expect(
+      modal.locator('[data-testid="model-scan-status"][data-tone="success"]'),
+    ).toContainText('Found 3 local models via agy models.');
 
     // Simulate a newly available local model and click "Scan Models" inside Settings
     fs.writeFileSync(
@@ -225,12 +230,12 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     );
 
     await modal.getByRole('button', { name: 'Scan Models' }).click();
-    await expect(modal.locator('[data-testid="model-scan-status"][data-tone="success"]')).toContainText(
-      'Found 4 local models via agy models.',
-    );
-    await expect(settingsModelSelect.locator('option[value="claude-opus-5-5-high"]')).toHaveText(
-      'Claude Opus 5.5 (High)',
-    );
+    await expect(
+      modal.locator('[data-testid="model-scan-status"][data-tone="success"]'),
+    ).toContainText('Found 4 local models via agy models.');
+    await expect(
+      settingsModelSelect.locator('option[value="claude-opus-5-5-high"]'),
+    ).toHaveText('Claude Opus 5.5 (High)');
 
     // Select the newly discovered model and save settings
     await settingsModelSelect.selectOption('claude-opus-5-5-high');
@@ -245,20 +250,32 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
       has: page.locator('[data-testid="column-title"]', { hasText: 'TODO' }),
     });
     const prReviewCol = page.locator('section[data-testid="column"]').filter({
-      has: page.locator('[data-testid="column-title"]', { hasText: 'PR Review' }),
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
 
-    await todoCol.locator('[data-testid="card"]', { hasText: 'Run with selected local model' }).click();
+    await todoCol
+      .locator('[data-testid="card"]', {
+        hasText: 'Run with selected local model',
+      })
+      .click();
     const cardModal = page.locator('[data-testid="modal"]');
     await cardModal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(cardModal.locator('[data-testid="comments-list"]')).toContainText('model: claude-opus-5-5-high');
+    await expect(
+      cardModal.locator('[data-testid="comments-list"]'),
+    ).toContainText('model: claude-opus-5-5-high');
     await cardModal.getByRole('button', { name: 'Close card modal' }).click();
 
     await expect(
-      prReviewCol.locator('[data-testid="card"]', { hasText: 'Run with selected local model' }),
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Run with selected local model',
+      }),
     ).toBeVisible();
 
-    const invocation = JSON.parse(fs.readFileSync(srv.invocationLogFile, 'utf8')) as {
+    const invocation = JSON.parse(
+      fs.readFileSync(srv.invocationLogFile, 'utf8'),
+    ) as {
       args: string[];
       modelEnv: string;
     };
@@ -281,8 +298,8 @@ test.describe('Local LLM available models dropdown & scan (Playwright E2E)', () 
     await cmdInput.fill('/nonexistent/bin/agy -p');
 
     await modal.getByRole('button', { name: 'Scan Models' }).click();
-    await expect(modal.locator('[data-testid="model-scan-status"][data-tone="error"]')).toContainText(
-      'was not found on this machine',
-    );
+    await expect(
+      modal.locator('[data-testid="model-scan-status"][data-tone="error"]'),
+    ).toContainText('was not found on this machine');
   });
 });

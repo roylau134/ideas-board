@@ -8,7 +8,7 @@ This document defines the testing strategy for `ideas-board` and serves as **dir
 
 1. **Always build on top of `main` and preserve full git history.** Start every card/task on a fresh branch created from the latest `origin/main`. Keep every follow-up edit, fix, or extra change pushed to the branch as a **new commit** (do NOT amend, squash, or rewrite commits). **No rebase at all** — never run `git rebase` or force-push; when catching up with `main`/`master`, always use `git merge`.
 2. **Cover every behavioral change with tests.** Do not open a PR for a feature, bug fix, or state-transition change without adding or updating automated tests for happy paths, error paths, and edge cases.
-3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App.test.ts`) and run `pnpm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
+3. **Verify UI changes in a real browser (Playwright).** Whenever you modify `src/app/App/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/index.css`, `src/app/styles/*`, or any user-facing UI flow, add or update Playwright browser tests (`e2e/*.spec.ts` and/or `src/app/App/App.test.ts`) and run `pnpm run test:e2e` against the freshly built `dist/` bundle in addition to unit-testing extracted pure helpers.
 4. **Keep production modules modular and focused.** Keep production source files under `src/` modular and under 400 lines (enforced by [src/server/server.test.ts](../src/server/server.test.ts)) so tests stay colocated, reviewable, and low-conflict.
 5. **Keep the system diagram and testing docs in sync.** Whenever work updates system design, testing approach, workflows, or adds/renames a test suite (`src/**/*.test.ts` or `e2e/*.spec.ts`), update [docs/system-diagram.md](system-diagram.md) (Mermaid diagrams and Test Coverage Map) and the **Test Suite Inventory** below in the same PR.
 6. **Verify before opening a PR.** Run `pnpm run test:all` (or `pnpm run build` + `pnpm test`, plus `pnpm run test:e2e` whenever UI, API, or browser flows are touched) and confirm every suite passes. Never weaken assertions, delete valid tests, or skip failing tests just to turn a run green.
@@ -62,6 +62,8 @@ All test and build commands live in [package.json](../package.json):
 
 | Command | Trophy Layer(s) | What It Runs |
 | --- | --- | --- |
+| `pnpm lint` | **Base** | `eslint .` — ESLint flat config (`eslint.config.js`) across `src/**/*.{ts,tsx}` and `e2e/**/*.ts` (TypeScript, import order, React hooks & refresh) |
+| `pnpm run format:check` | **Base** | `prettier --check "src/**/*.{ts,tsx}" "e2e/**/*.ts"` — verifies Prettier formatting against `.prettierrc` (`pnpm run format` to auto-format) |
 | `pnpm run build` | **Base** | `tsc -b && vite build` — strict TypeScript checks across `src/` (including colocated `*.test.ts`) + production frontend bundle into `dist/` |
 | `pnpm test` | **Stem + Body** (+ embedded UI check) | `tsx --test "src/**/*.test.ts"` — Node's built-in test runner across all unit, integration, contract, and doc-integrity suites under `src/` |
 | `pnpm run test:e2e` | **Base + Top** | `pnpm run build && playwright test` — builds `dist/` and runs all real-browser Playwright specs under `e2e/` |
@@ -71,7 +73,7 @@ Targeted runs while iterating (always run the full relevant scripts before openi
 
 ```bash
 # Run a single colocated test file
-pnpm exec tsx --test src/server/agent/executor.test.ts
+pnpm exec tsx --test src/server/agent/executor/executor.test.ts
 
 # Run a single Playwright E2E spec
 pnpm run build && pnpm exec playwright test e2e/resolve-conflict.spec.ts
@@ -85,12 +87,12 @@ Use this table to determine which Testing Trophy layers and files **must** be up
 
 | Area Changed | Required Trophy Layers | Where to Add / Update Tests |
 | --- | --- | --- |
-| Pure UI state / formatting helpers (`src/app/pr-status.ts`, `src/app/refresh-state.ts`, `src/app/pickup-state.ts`, `src/app/resolve-conflict.ts`, `src/app/date.ts`) | **Base + Stem** | Colocated unit test (`src/app/<module>.test.ts`) |
-| Shared types & progress health/formatting (`src/shared/types.ts`, `src/shared/progress.ts`) | **Base + Stem** (+ Body if contracts change) | `src/shared/progress.test.ts` (and affected `src/server/**/*.test.ts`) |
-| React UI components, hooks, API client, modals, buttons, badges, styles (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/api/*`, `src/app/index.css`, `src/app/styles/*`) | **Base + Stem + Top** | Extract pure derivation into `src/app/*.ts` + colocated unit test **and** add/update Playwright test in `e2e/*.spec.ts` (or `src/app/App.test.ts`) |
+| Pure UI state / formatting helpers (`src/app/pr-status/pr-status.ts`, `src/app/refresh-state/refresh-state.ts`, `src/app/pickup-state/pickup-state.ts`, `src/app/resolve-conflict/resolve-conflict.ts`, `src/app/date/date.ts`) | **Base + Stem** | Colocated unit test (`src/app/<module>.test.ts`) |
+| Shared types & progress health/formatting (`src/shared/types.ts`, `src/shared/progress/progress.ts`) | **Base + Stem** (+ Body if contracts change) | `src/shared/progress/progress.test.ts` (and affected `src/server/**/*.test.ts`) |
+| React UI components, hooks, API client, modals, buttons, badges, styles (`src/app/App/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/api/*`, `src/app/index.css`, `src/app/styles/*`) | **Base + Stem + Top** | Extract pure derivation into `src/app/*.ts` + colocated unit test **and** add/update Playwright test in `e2e/*.spec.ts` (or `src/app/App/App.test.ts`) |
 | HTTP API routes, WebSocket events, store persistence (`src/server/server.ts`, `src/server/http/*`, `src/server/store.ts`) | **Base + Body** (+ Top if UI consumes new contract) | `src/server/server.test.ts`, `src/server/http/sync-and-pickup.test.ts`, `src/server/server-hot-reload.test.ts` (real HTTP/WS server on ephemeral port) |
-| Agent scheduler, prompt builder, stream-json parser, detached runner, hot-reload recovery (`src/server/agent/*`, `src/server/agent-progress/*`, `src/server/agent-runner.mjs`) | **Base + Stem + Body** (+ Top for UI progress/recovery) | `src/server/agent-progress.test.ts`, `src/server/agent.test.ts`, `src/server/agent/{scheduler,executor,recovery}.test.ts`, `src/server/server-hot-reload.test.ts`, and `e2e/hot-reload.spec.ts` / `e2e/resolve-conflict.spec.ts` |
-| PR discovery, `gh` status/conflict parsing, auto-move, local git fallback, sync tracker, conflict guard (`src/server/pr-sync/*`) | **Base + Stem + Body** | `src/server/pr-sync/parsers.test.ts`, `src/server/pr-sync.test.ts`, `src/server/pr-sync/tracker.test.ts`, `src/server/pr-sync/conflict-guard.test.ts` (and `src/server/http/sync-and-pickup.test.ts` / `src/app/App.test.ts` for API/UI sync) |
+| Agent scheduler, prompt builder, stream-json parser, detached runner, hot-reload recovery (`src/server/agent/*`, `src/server/agent-progress/*`, `src/server/agent-runner.mjs`) | **Base + Stem + Body** (+ Top for UI progress/recovery) | `src/server/agent-progress/agent-progress.test.ts`, `src/server/agent/agent.test.ts`, `src/server/agent/{scheduler,executor,recovery}.test.ts`, `src/server/server-hot-reload.test.ts`, and `e2e/hot-reload.spec.ts` / `e2e/resolve-conflict.spec.ts` |
+| PR discovery, `gh` status/conflict parsing, auto-move, local git fallback, sync tracker, conflict guard (`src/server/pr-sync/*`) | **Base + Stem + Body** | `src/server/pr-sync/parsers/parsers.test.ts`, `src/server/pr-sync/pr-sync.test.ts`, `src/server/pr-sync/tracker/tracker.test.ts`, `src/server/pr-sync/conflict-guard/conflict-guard.test.ts` (and `src/server/http/sync-and-pickup.test.ts` / `src/app/App/App.test.ts` for API/UI sync) |
 | Architecture, testing strategy, or LLM docs (`docs/testing.md`, `AGENTS.md`, `docs/system-diagram.md`, `README.md`) | **Base + Body (Doc Integrity)** | `src/server/testing-doc.test.ts` + update [docs/system-diagram.md](system-diagram.md) |
 
 ---
@@ -104,47 +106,47 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - Production Vite bundle check (`pnpm run build`).
 
 ### Layer 2 — Stem (Focused Colocated Unit Tests)
-- `src/app/comment-action.test.ts` — Post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply).
-- `src/app/comment-format.test.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`).
+- `src/app/comment-action/comment-action.test.ts` — Post-comment **Continue with comment** visibility rules (direct user comments only, card scoping, cancelled & running guards, pre/post-WS sync, hiding after agent reply).
+- `src/app/comment-format/comment-format.test.ts` — JIRA-style comment segmentation (`segmentAgentComment`, `isStructuredLogLine`) separating structured agent log lines from Markdown blocks (respecting fenced code blocks), plus activity filtering & counts (`filterComments`, `getCommentCounts`).
 - `src/app/context/BoardContext/BoardContext.test.tsx` — `BoardProvider` / `useBoard` guard error, default board state, derived counts, repo filter, and mutation callbacks.
 - `src/app/context/CardDragContext/CardDragContext.test.tsx` — `CardDragProvider` / `useCardDrag` guard errors (outside `CardDragProvider` and outside `BoardProvider`) and initial drag state/handlers.
 - `src/app/context/LocalModelsContext/LocalModelsContext.test.tsx` — `LocalModelsProvider` / `useLocalModelsContext` guard errors and initial local models state/actions.
 - `src/app/context/ModalContext/ModalContext.test.tsx` — `ModalProvider` / `useModals` guard errors, initial modal state/callbacks, and URL query parameter initialization (`?card=...`).
-- `src/app/date.test.ts` — Relative & full timestamp formatting (`Today`, `Yesterday`, calendar dates).
-- `src/app/log-format.test.ts` — Human-readable log line & activity formatting (translating `step_update`, snake_case events, and tool calls into plain English for non-dev users).
-- `src/app/markdown.test.ts` — Pure Markdown AST parser (`parseMarkdownBlocks`, `parseInlineMarkdown`, `sanitizeUrl`) covering headings, lists, code blocks, `mermaid` diagrams, tables, blockquotes, inline formatting, images, and unsafe URL rejection.
-- `src/app/model-state.test.ts` — Local LLM model dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`).
-- `src/app/pickup-state.test.ts` — Waiting/queued/running card counts, header & TODO pickup labels, paused banner copy.
-- `src/app/plan-review-state.test.ts` — `Plan Review` column header toggle (`Plan First` / `Manual`), tooltips, and contextual empty-state guidance copy.
-- `src/app/pr-status.test.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback`.
-- `src/app/refresh-state.test.ts` — Header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), 30s countdown/progress clamping, diagnostic tooltips, and compact merged RHS RefreshControl layout.
-- `src/app/resolve-conflict.test.ts` — Task mode labels, active conflict-resolution detection, modal & compact card Resolve Conflict button states (hidden for `done`/`cancelled`), pinned feedback banners, and board/header card status badges.
-- `src/app/styles/tokens.test.ts` — Braid `vars` `vanilla-extract` color token mappings (surfaces, text, borders, semantic tones, distinct critical vs positive tones, and modal backdrop scrim).
+- `src/app/date/date.test.ts` — Relative & full timestamp formatting (`Today`, `Yesterday`, calendar dates).
+- `src/app/log-format/log-format.test.ts` — Human-readable log line & activity formatting (translating `step_update`, snake_case events, and tool calls into plain English for non-dev users).
+- `src/app/markdown/markdown.test.ts` — Pure Markdown AST parser (`parseMarkdownBlocks`, `parseInlineMarkdown`, `sanitizeUrl`) covering headings, lists, code blocks, `mermaid` diagrams, tables, blockquotes, inline formatting, images, and unsafe URL rejection.
+- `src/app/model-state/model-state.test.ts` — Local LLM model dropdown option building (including configured fallback preservation) and scan status display tones (`idle`, `scanning`, `success`, `warning`, `error`).
+- `src/app/pickup-state/pickup-state.test.ts` — Waiting/queued/running card counts, header & TODO pickup labels, paused banner copy.
+- `src/app/plan-review-state/plan-review-state.test.ts` — `Plan Review` column header toggle (`Plan First` / `Manual`), tooltips, and contextual empty-state guidance copy.
+- `src/app/pr-status/pr-status.test.ts` — PR number extraction, missing PR link detection, `isPrConflicting` / `hasPrConflict` (excluding `done`/`cancelled`), `getPrStatusBadge` tones/labels, `formatSyncNotice`, and `formatCardSyncFeedback`.
+- `src/app/refresh-state/refresh-state.test.ts` — Header refresh phases (`syncing`, `active`, `paused`, `error`, `offline`), 30s countdown/progress clamping, diagnostic tooltips, and compact merged RHS RefreshControl layout.
+- `src/app/resolve-conflict/resolve-conflict.test.ts` — Task mode labels, active conflict-resolution detection, modal & compact card Resolve Conflict button states (hidden for `done`/`cancelled`), pinned feedback banners, and board/header card status badges.
+- `src/app/styles/tokens/tokens.test.ts` — Braid `vars` `vanilla-extract` color token mappings (surfaces, text, borders, semantic tones, distinct critical vs positive tones, and modal backdrop scrim).
 - `src/app/styles/styles.test.ts` — `cx(...)` class-name joiner helper and static guard forbidding raw global class selectors (`globalStyle('.class', ...)`) across `src/app/**/*.css.ts`.
-- `src/shared/card-key.test.ts` — JIRA-style card ID prefix normalization, key formatting/parsing, case-insensitive `id`/`key` lookup (`findCardByRef`), URL deep-link parsing (`/?card=IDEA-1`, `/card/IDEA-1`), and share URL building.
-- `src/shared/cli-args.test.ts` — Default `agy -p` agent command, CLI binary extraction, `--help` output parsing (`parseCliHelpOutput`) with alias merging, alias-aware flag detection, and flag toggling while keeping `-p` at the end.
-- `src/shared/credit-error.test.ts` — Out-of-credit detection (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError` / `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS`.
-- `src/shared/plan.test.ts` — `extractPlanFromOutput` (`PLAN_START`/`PLAN_END` markers, ANSI stripping, fallback), `isCardAwaitingPlanApproval`, and `canDraftPlanForCard`.
-- `src/shared/progress.test.ts` — Duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text (including `out_of_credit`).
-- `src/shared/repos.test.ts` — Multi-repo config normalization & legacy single-repo migration (`normalizeRepoConfig`), friendly repo name derivation (`deriveRepoName`), per-card repo resolution with default fallback (`resolveCardRepo`), and board card filtering (`filterCardsByRepo`).
-- `src/server/agent-progress.test.ts` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` capture (`tracker.ts`).
-- `src/server/pr-sync/parsers.test.ts` — GitHub PR URL & remote URL parsing, reference-PR extraction & exclusion (`extractReferencePrs`), `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts (skipping terminal & pre-implementation columns).
+- `src/shared/card-key/card-key.test.ts` — JIRA-style card ID prefix normalization, key formatting/parsing, case-insensitive `id`/`key` lookup (`findCardByRef`), URL deep-link parsing (`/?card=IDEA-1`, `/card/IDEA-1`), and share URL building.
+- `src/shared/cli-args/cli-args.test.ts` — Default `agy -p` agent command, CLI binary extraction, `--help` output parsing (`parseCliHelpOutput`) with alias merging, alias-aware flag detection, and flag toggling while keeping `-p` at the end.
+- `src/shared/credit-error/credit-error.test.ts` — Out-of-credit detection (`AGY_ERROR` JSON, `stream-json` errors, plain-text/ANSI quota messages), `getCardCreditError` / `isCardOutOfCredit` (including legacy `error` backwards compatibility and superseded-error exclusion), `getCardAction` (`Continue` vs `Retry` vs `Run Agent Now` vs `cancelled`), and `STATUS_LABELS`.
+- `src/shared/plan/plan.test.ts` — `extractPlanFromOutput` (`PLAN_START`/`PLAN_END` markers, ANSI stripping, fallback), `isCardAwaitingPlanApproval`, and `canDraftPlanForCard`.
+- `src/shared/progress/progress.test.ts` — Duration/byte formatting, running health thresholds (`active`, `quiet`, `possibly_stuck`), and progress summary text (including `out_of_credit`).
+- `src/shared/repos/repos.test.ts` — Multi-repo config normalization & legacy single-repo migration (`normalizeRepoConfig`), friendly repo name derivation (`deriveRepoName`), per-card repo resolution with default fallback (`resolveCardRepo`), and board card filtering (`filterCardsByRepo`).
+- `src/server/agent-progress/agent-progress.test.ts` — `buildAgentInvocation` stream-json & `--model`/`-m`/`ollama run` auto-injection, NDJSON (`json-events.ts`) & plain-text (`parser.ts`) parsing, ANSI stripping, split-chunk reassembly, heartbeat footers, and `PR_URL` capture (`tracker.ts`).
+- `src/server/pr-sync/parsers/parsers.test.ts` — GitHub PR URL & remote URL parsing, reference-PR extraction & exclusion (`extractReferencePrs`), `parseRemotePrItem` conflict detection (`CONFLICTING` + `DIRTY`), git log merged-PR extraction, branch mentions, and tracked/untracked counts (skipping terminal & pre-implementation columns).
 
 ### Layer 3 — Body (Isolated Local Integration & Contract Tests)
 - `src/server/card-key.test.ts` — JIRA-style card ID legacy migration, sequential numbering, custom `cardKeyPrefix`, `GET`/`PATCH`/`DELETE /api/cards/:key` lookup, and `Task ID:` injection in agent prompts.
-- `src/server/cli-args.test.ts` — Server-side auto-fetching of CLI arguments and descriptions via `<binary> --help` (`fetchCliArgs`), stderr fallback, missing-binary error handling, and blank command guard.
-- `src/server/agent.test.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, comment PR URL fallback, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment.
+- `src/server/cli-args/cli-args.test.ts` — Server-side auto-fetching of CLI arguments and descriptions via `<binary> --help` (`fetchCliArgs`), stderr fallback, missing-binary error handling, and blank command guard.
+- `src/server/agent/agent.test.ts` — `canResolveConflict`, terminal `Cancelled` column guards (`isTerminalColumn`, skipping scheduling/runs), `resolveAgentTaskMode`, `buildPrompt`, `validateAgentCommand`, comment PR URL fallback, conflict-resolution execution, and `continue` mode prompt building & execution from a direct user comment.
 - `src/server/agent/concurrency.test.ts` — `DEFAULT_MAX_CONCURRENT_CARDS` (2), `normalizeMaxConcurrentCards`, FIFO waiting queue ordering, preserving queue position & `resolve_conflict` mode, auto-pickup queueing, dynamic limit raise/lower, queue removal on cancel/stop/column move/pause, and slot release on spawn failure.
-- `src/server/agent/scheduler.test.ts` — Triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards).
-- `src/server/agent/executor.test.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard.
+- `src/server/agent/scheduler/scheduler.test.ts` — Triage auto-promotion, delay timers, and auto-pickup pause/resume (skipping terminal `Done` & `Cancelled` cards).
+- `src/server/agent/executor/executor.test.ts` — `stopAgentForCard` SIGTERM/SIGKILL escalation, live `stream-json` progress updates, silent-process heartbeats, `PR_URL` capture across truncation, and headless permission-denial guard.
 - `src/server/agent/plan-workflow.test.ts` — Plan Review lifecycle (`requirePlanApproval`, `POST /api/cards/:id/plan`, `PUT /api/cards/:id/plan`, `POST /api/cards/:id/approve-plan`), screenshot attachment upload/serving (`POST /api/cards/:id/attachments`, `GET /api/attachments/:cardId/:filename`), Markdown + Mermaid prompt guidance, and cancelled card guards.
-- `src/server/agent/recovery.test.ts` — Stale running/queued state reconciliation, detached hot-reload reattachment (`detachAllActiveAgents`, `recoverAgentsOnStartup`), mid-restart finalization, kill after reload, and dead `runDir` cleanup.
-- `src/server/models.test.ts` — Local LLM model output parsers (`parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`), configured binary scanning, error reporting, and multi-CLI fallback probing.
+- `src/server/agent/recovery/recovery.test.ts` — Stale running/queued state reconciliation, detached hot-reload reattachment (`detachAllActiveAgents`, `recoverAgentsOnStartup`), mid-restart finalization, kill after reload, and dead `runDir` cleanup.
+- `src/server/models/models.test.ts` — Local LLM model output parsers (`parseAgyModelsOutput`, `parseOllamaListOutput`, `parseLlmModelsOutput`, `parseGenericModelsOutput`), configured binary scanning, error reporting, and multi-CLI fallback probing.
 - `src/server/multi-repo.test.ts` — Multi-repo server integration: legacy single-repo migration, backward-compatible `PUT /api/config`, `POST /api/cards` & `PATCH /api/cards/:id` with `repoId`, running agents in distinct repo `cwd`s with per-repo prompts, and independent multi-repo PR sync & local git fallback.
 - `src/server/http/models-api.test.ts` — `GET /api/models`, `POST /api/models/scan` (with WS broadcast & error handling), `PUT /api/config { agentModel }`, and end-to-end verification that running a card passes `--model` and `IDEAS_BOARD_AGENT_MODEL` to the CLI.
-- `src/server/pr-sync.test.ts` — Repo batching, shorthand `PR #N` & branch-name discovery, reference-PR exclusion, merged->`Done` and closed->`Triage` auto-moves, skipping terminal (`Done`, `Cancelled`) & pre-implementation (`Triage`, `TODO`, `Plan Review`) cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync.
-- `src/server/pr-sync/tracker.test.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle.
-- `src/server/pr-sync/conflict-guard.test.ts` — `createPrConflictGuard` post-run PR conflict check, automatic `resolve_conflict` agent re-trigger, infinite-loop retry cap, and clean reset.
+- `src/server/pr-sync/pr-sync.test.ts` — Repo batching, shorthand `PR #N` & branch-name discovery, reference-PR exclusion, merged->`Done` and closed->`Triage` auto-moves, skipping terminal (`Done`, `Cancelled`) & pre-implementation (`Triage`, `TODO`, `Plan Review`) cards, live `prStatus` persistence, local git fallback on `gh` failure, and targeted single-card sync.
+- `src/server/pr-sync/tracker/tracker.test.ts` — `SyncStateTracker` transitions, concurrent run deduplication, error handling, and `createSyncScheduler` lifecycle.
+- `src/server/pr-sync/conflict-guard/conflict-guard.test.ts` — `createPrConflictGuard` post-run PR conflict check, automatic `resolve_conflict` agent re-trigger, infinite-loop retry cap, and clean reset.
 - `src/server/http/concurrency.test.ts` — Default `maxConcurrentCards: 2`, invalid config normalization, `202 { queued: true }` on `/run`, `/resolve-conflict`, and `/continue` at capacity, preserving `resolve_conflict` & `continue` (`triggerCommentId`) across queueing, and draining queued cards via `PUT /api/config`.
 - `src/server/http/sync-and-pickup.test.ts` — `POST /api/sync`, `GET /api/sync/status`, `POST /api/cards/:id/sync`, `POST /api/cards/:id/comments` explicit `PR_URL:` capture, `POST /api/pickup`, and `PUT /api/config` pause/resume.
 - `src/server/server-hot-reload.test.ts` — Server restart & real `tsx watch` hot-reload agent catch-back integration (live WS streaming, duplicate `409` guard, post-reload stop, `PR_URL` completion).
@@ -170,7 +172,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 - `e2e/readable-logs.spec.ts` — Real-browser Playwright suite verifying human-readable progress steps & agent logs (replacing raw `step_update`/`stream-json`/tool jargon with plain English and supporting the **Raw** / **Readable** toggle).
 - `e2e/resolve-conflict.spec.ts` — Real-browser Playwright suite covering Resolve Conflict flows (with and without `prUrl`), immediate spinning UI/header pill/pinned feedback banner, live `stream-json` progress, modal close & re-open mid-run, retry after failure or **Kill Agent**, `400` validation banners, stale-running recovery, manual runs while paused, and narrow-viewport layout.
 - `e2e/full-lifecycle.spec.ts` — Real-browser Playwright suite covering full end-to-end journeys from an uninitialized board: cold-start **Repo Settings** setup, card creation in **Triage**, moving to **TODO**, **Plan Review** (draft, Markdown + Mermaid, edit & approve), live WebSocket **In Progress** execution, **PR Review** (`PR_URL` capture), mocked `gh` **MERGED** → **Done** auto-move, browser reload & deep-link (`/?card=IDEA-1`) persistence, and direct **Plan First** OFF → **CLOSED** PR → **Triage** re-triage.
-- `src/app/App.test.ts` — Embedded Playwright browser test (run under `pnpm test` when `dist/index.html` and Chromium/Chrome are available) verifying `PR Review` **Sync** auto-moves with a mocked `gh` CLI, conflict-colored badges/cards, compact card-level Resolve Conflict button, and `CardModal` **Check Status** feedback.
+- `src/app/App/App.test.ts` — Embedded Playwright browser test (run under `pnpm test` when `dist/index.html` and Chromium/Chrome are available) verifying `PR Review` **Sync** auto-moves with a mocked `gh` CLI, conflict-colored badges/cards, compact card-level Resolve Conflict button, and `CardModal` **Check Status** feedback.
 
 ---
 
@@ -179,7 +181,7 @@ Every test file in the repository belongs to a Testing Trophy layer and must sta
 Follow these exact conventions when writing or extending tests in `ideas-board`.
 
 ### 1. Stem: Colocated Pure Unit Tests (`node:test` + `node:assert/strict`)
-- Keep React components (`src/app/components/*`, `src/app/App.tsx`) and server handlers (`src/server/http/routes.ts`) thin by moving branching UI/domain logic into pure helper modules.
+- Keep React components (`src/app/components/*`, `src/app/App/App.tsx`) and server handlers (`src/server/http/routes.ts`) thin by moving branching UI/domain logic into pure helper modules.
 - Colocate `<name>.test.ts` next to `<name>.ts` using ESM `.js` import specifiers (required by Node/tsx ESM resolution):
 
 ```ts
@@ -225,7 +227,7 @@ When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/ser
 ### 4. Top: Playwright Browser E2E Tests
 - Place dedicated browser E2E specs under `e2e/*.spec.ts` (configured by [playwright.config.ts](../playwright.config.ts)) and execute them with `pnpm run test:e2e` (which automatically builds `dist/` first via `pnpm run build && playwright test`).
 - **Browser binary resolution:** [playwright.config.ts](../playwright.config.ts) uses Playwright's bundled Chromium when installed, automatically falls back to system Google Chrome on macOS (`/Applications/Google Chrome.app`), and supports overriding via `PLAYWRIGHT_CHANNEL`.
-- **Embedded browser check:** [src/app/App.test.ts](../src/app/App.test.ts) runs under `pnpm test` with a mocked `gh` script prepended to `PATH` and skips gracefully only if `dist/index.html` or a browser binary is absent. For new UI features, prefer adding/updating specs in `e2e/*.spec.ts` so `pnpm run test:e2e` and `pnpm run test:all` fail loudly on any browser regression.
+- **Embedded browser check:** [src/app/App/App.test.ts](../src/app/App/App.test.ts) runs under `pnpm test` with a mocked `gh` script prepended to `PATH` and skips gracefully only if `dist/index.html` or a browser binary is absent. For new UI features, prefer adding/updating specs in `e2e/*.spec.ts` so `pnpm run test:e2e` and `pnpm run test:all` fail loudly on any browser regression.
 - **What to assert in Playwright:**
   - Critical end-to-end user journeys (card creation, 7-column layout, modal open/close/re-open mid-run, action buttons, immediate pending/spinner feedback, live WebSocket updates without manual refresh).
   - Real-time recovery and error UX (server hot-reload reconnection, `400`/`409` error banners, PR status badges, auto-moves to **Done** / **Triage**, **Cancel Card** & reopen, **Kill Agent** and retry flows).
@@ -245,7 +247,7 @@ When testing `src/server/server.ts` over real HTTP and WebSocket (as in [src/ser
 | Importing `./store.js` before setting `IDEAS_BOARD_DATA_FILE` | Mutates the developer's real `.ideas-board.json` and causes cross-test pollution | Create `tempDir`, assign `process.env.IDEAS_BOARD_DATA_FILE`, then dynamically `await import('./store.js')` |
 | Leaving the 5s background PR sync active in server/E2E tests | Triggers unexpected `gh` invocations and flaky WebSocket timing | Always set `IDEAS_BOARD_SYNC_INTERVAL_MS=0` (or use `startTestServer` from `src/server/test-helpers.ts`) |
 | Calling live `agy`, `claude`, or `gh` CLIs in automated tests | Slow, non-deterministic, burns quota, fails offline | Use `node -e ...` stub commands, injected fake fetchers, or a temporary mock `gh` binary first on `PATH` |
-| Relying only on unit tests for UI/CSS changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/styles/*`) | Misses broken DOM wiring, modal state bugs, CSS overflow, and WebSocket UI updates | Unit-test pure helpers in `src/app/*.test.ts` **and** verify in Playwright (`pnpm run test:e2e`) against fresh `dist/` |
+| Relying only on unit tests for UI/CSS changes (`src/app/App/App.tsx`, `src/app/components/*`, `src/app/styles/*`) | Misses broken DOM wiring, modal state bugs, CSS overflow, and WebSocket UI updates | Unit-test pure helpers in `src/app/*.test.ts` **and** verify in Playwright (`pnpm run test:e2e`) against fresh `dist/` |
 | Using fixed `waitForTimeout` / arbitrary sleep loops | Produces slow, timing-dependent flakes under load | Use `mock.timers` for unit/module timers and event/condition waits (`expect(locator)`, WS message promises) |
 | Weakening assertions, deleting valid tests, or skipping failures | Hides regressions behind a false green run | Fix the root cause, or update assertions only when the specification intentionally changed |
 | Letting production files bloat past 400 lines | Increases review friction, merge conflicts, and test coupling | Split responsibilities into cohesive submodules under `src/app/` or `src/server/` and colocate their tests |
@@ -259,7 +261,7 @@ Before committing and opening a PR, every LLM/contributor must verify:
 
 - [ ] Branch was created cleanly from the latest `origin/main` (no stale base or unrelated untracked files committed), and any follow-up edits or base-branch catch-ups used **new commits** and **`git merge`** (never `git rebase`, amend, or force-push).
 - [ ] Every behavioral change is covered at the appropriate Testing Trophy layers (Base + Stem + Body + Top as applicable).
-- [ ] UI changes (`src/app/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/styles/*`, user-facing flows) are verified in Playwright against a freshly built `dist/`.
+- [ ] UI changes (`src/app/App/App.tsx`, `src/app/components/*`, `src/app/hooks/*`, `src/app/styles/*`, user-facing flows) are verified in Playwright against a freshly built `dist/`.
 - [ ] `pnpm run build` passes with zero TypeScript or Vite errors.
 - [ ] `pnpm test` passes with zero failing suites and no leaked processes, timers, or temp directories.
 - [ ] `pnpm run test:e2e` (or `pnpm run test:all`) passes whenever UI, API, or browser flows were touched.

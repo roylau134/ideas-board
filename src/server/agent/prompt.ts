@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+
 import type { AgentTaskMode, Card, RunMode } from '../../shared/types.js';
-import { extractPrUrl } from '../pr-sync/parsers.js';
+import { extractPrUrl } from '../pr-sync/parsers/parsers.js';
 
 export function resolveAgentTaskMode(
   card: Pick<Card, 'column' | 'agentProgress' | 'plan'>,
@@ -16,14 +17,19 @@ export function resolveAgentTaskMode(
   if (
     requirePlanApproval &&
     card.plan?.status !== 'approved' &&
-    (card.column === 'triage' || card.column === 'todo' || card.column === 'plan_review')
+    (card.column === 'triage' ||
+      card.column === 'todo' ||
+      card.column === 'plan_review')
   ) {
     return 'plan';
   }
   return 'implement';
 }
 
-export function getStartActionLabel(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
+export function getStartActionLabel(
+  mode: AgentTaskMode,
+  runMode: RunMode = 'run',
+): string {
   if (runMode === 'continue') {
     switch (mode) {
       case 'plan':
@@ -71,7 +77,7 @@ function getInstruction(mode: AgentTaskMode, runMode: RunMode = 'run'): string {
     case 'plan':
       return 'Instruction: Inspect the repository and analyze this task, but do NOT modify any files, create branches, commit changes, or open a PR yet. Draft a clear, structured implementation plan in Markdown covering: (1) approach & design decisions, (2) a `mermaid` fenced code block illustrating the system flow or architecture when helpful, (3) files to add/modify, (4) edge cases & any relevant screenshot/image links (`![caption](url)`), and (5) testing plan. Wrap the final Markdown plan between `PLAN_START` and `PLAN_END` on their own lines, then stop so the user can review, edit, and approve it before any code changes.';
     case 'resolve_conflict':
-      return 'Instruction: Resolve any merge conflicts on this task\'s PR/branch. Fetch the latest base branch and merge it into the task branch (do NOT rebase or force-push — always use `git merge` so all extra changes and commit history are preserved), resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.';
+      return "Instruction: Resolve any merge conflicts on this task's PR/branch. Fetch the latest base branch and merge it into the task branch (do NOT rebase or force-push — always use `git merge` so all extra changes and commit history are preserved), resolve all conflict markers cleanly preserving intended behavior from both sides, run the relevant tests/build to verify, commit and push the resolved branch, output the PR URL on its own line as `PR_URL: <url>`, and stop once the PR has no conflicts and is ready for review.";
     case 'continue':
       return 'Instruction: Continue working on this task by addressing the user comment above. If a branch or PR already exists for this task, push the new commits to that existing branch/PR (do NOT rebase or force-push so all commits and history are preserved); otherwise implement on a new branch and prepare/open a PR. Output the PR URL on its own line as `PR_URL: <url>`, and stop once the requested changes are applied and the PR is ready for review.';
     case 'update':
@@ -112,10 +118,19 @@ export function buildPrompt(
       ? runModeOrOptions
       : (runModeOrOptions.runMode ?? 'run');
   const triggerCommentId =
-    typeof runModeOrOptions === 'string' ? undefined : runModeOrOptions.triggerCommentId;
+    typeof runModeOrOptions === 'string'
+      ? undefined
+      : runModeOrOptions.triggerCommentId;
   const requirePlanApproval =
-    typeof runModeOrOptions === 'string' ? false : Boolean(runModeOrOptions.requirePlanApproval);
-  const mode = resolveAgentTaskMode(card, explicitMode, runMode, requirePlanApproval);
+    typeof runModeOrOptions === 'string'
+      ? false
+      : Boolean(runModeOrOptions.requirePlanApproval);
+  const mode = resolveAgentTaskMode(
+    card,
+    explicitMode,
+    runMode,
+    requirePlanApproval,
+  );
   const prUrl = card.prUrl?.trim() || extractPrUrl(card);
   const commentsText = card.comments
     .map((c) => `[${c.author.toUpperCase()} @ ${c.createdAt}]: ${c.text}`)
@@ -124,7 +139,9 @@ export function buildPrompt(
   let triggerCommentText = '';
   if (mode === 'continue') {
     const triggerComment = triggerCommentId
-      ? card.comments.find((c) => c.id === triggerCommentId && c.author === 'user')
+      ? card.comments.find(
+          (c) => c.id === triggerCommentId && c.author === 'user',
+        )
       : [...card.comments].reverse().find((c) => c.author === 'user');
     if (triggerComment) {
       triggerCommentText = `User Comment to Continue From:\n${triggerComment.text}`;
@@ -152,7 +169,9 @@ export function buildPrompt(
     commentsText ? `Comment History:\n${commentsText}` : '',
     triggerCommentText,
     mode !== 'plan' ? GIT_HISTORY_GUIDANCE : '',
-    mode !== 'resolve_conflict' && mode !== 'plan' ? PR_SCREENSHOT_GUIDANCE : '',
+    mode !== 'resolve_conflict' && mode !== 'plan'
+      ? PR_SCREENSHOT_GUIDANCE
+      : '',
     getInstruction(mode, runMode),
   ]
     .filter(Boolean)

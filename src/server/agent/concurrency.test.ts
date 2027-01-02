@@ -3,13 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it, mock } from 'node:test';
+
 import {
   DEFAULT_MAX_CONCURRENT_CARDS,
   normalizeMaxConcurrentCards,
   type ColumnId,
 } from '../../shared/types.js';
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-concurrency-test-'));
+const tempDir = fs.mkdtempSync(
+  path.join(os.tmpdir(), 'ideas-board-concurrency-test-'),
+);
 process.env.IDEAS_BOARD_DATA_FILE = path.join(tempDir, 'state.json');
 
 const { store } = await import('../store.js');
@@ -23,7 +26,7 @@ const {
   scheduleCardIfEligible,
   stopAgentForCard,
   waitForActiveRun,
-} = await import('../agent.js');
+} = await import('./agent.js');
 
 const createdCardIds: string[] = [];
 const workerScript = path.join(tempDir, 'worker.cjs');
@@ -35,7 +38,11 @@ function createTestCard(column: ColumnId = 'todo', title = 'Test card') {
   return store.getCard(card.id)!;
 }
 
-async function waitFor(predicate: () => boolean, label: string, timeoutMs = 6000): Promise<void> {
+async function waitFor(
+  predicate: () => boolean,
+  label: string,
+  timeoutMs = 6000,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
@@ -128,12 +135,18 @@ const timer = setInterval(() => {
     assert.equal(normalizeMaxConcurrentCards(3.9), 3);
     assert.equal(normalizeMaxConcurrentCards('4'), 4);
 
-    assert.equal(store.updateConfig({ maxConcurrentCards: 0 }).maxConcurrentCards, 1);
+    assert.equal(
+      store.updateConfig({ maxConcurrentCards: 0 }).maxConcurrentCards,
+      1,
+    );
     assert.equal(
       store.updateConfig({ maxConcurrentCards: Number.NaN }).maxConcurrentCards,
       2,
     );
-    assert.equal(store.updateConfig({ maxConcurrentCards: 3.7 }).maxConcurrentCards, 3);
+    assert.equal(
+      store.updateConfig({ maxConcurrentCards: 3.7 }).maxConcurrentCards,
+      3,
+    );
   });
 
   it('limits running agents to maxConcurrentCards (default 2) and drains waiting cards in FIFO order', async () => {
@@ -159,17 +172,29 @@ const timer = setInterval(() => {
     assert.equal(store.getCard(c3.id)?.agentStatus, 'queued');
     assert.equal(store.getCard(c4.id)?.agentStatus, 'queued');
 
-    await waitFor(() => readStartedOrder().length === 2, 'first two cards started');
-    assert.deepEqual(new Set(readStartedOrder()), new Set(['fifo-1', 'fifo-2']));
+    await waitFor(
+      () => readStartedOrder().length === 2,
+      'first two cards started',
+    );
+    assert.deepEqual(
+      new Set(readStartedOrder()),
+      new Set(['fifo-1', 'fifo-2']),
+    );
 
     releaseCard('fifo-1');
     await p1;
-    await waitFor(() => store.getCard(c3.id)?.agentStatus === 'running', 'fifo-3 running');
+    await waitFor(
+      () => store.getCard(c3.id)?.agentStatus === 'running',
+      'fifo-3 running',
+    );
     assert.equal(store.getCard(c4.id)?.agentStatus, 'queued');
 
     releaseCard('fifo-2');
     await p2;
-    await waitFor(() => store.getCard(c4.id)?.agentStatus === 'running', 'fifo-4 running');
+    await waitFor(
+      () => store.getCard(c4.id)?.agentStatus === 'running',
+      'fifo-4 running',
+    );
 
     releaseCard('fifo-3');
     releaseCard('fifo-4');
@@ -205,11 +230,20 @@ const timer = setInterval(() => {
     assert.equal(isCardQueued(c2.id), true);
 
     releaseCard('auto-1');
-    await waitFor(() => store.getCard(c1.id)?.column === 'pr_review', 'auto-1 finished');
-    await waitFor(() => store.getCard(c2.id)?.agentStatus === 'running', 'auto-2 running');
+    await waitFor(
+      () => store.getCard(c1.id)?.column === 'pr_review',
+      'auto-1 finished',
+    );
+    await waitFor(
+      () => store.getCard(c2.id)?.agentStatus === 'running',
+      'auto-2 running',
+    );
 
     releaseCard('auto-2');
-    await waitFor(() => store.getCard(c2.id)?.column === 'pr_review', 'auto-2 finished');
+    await waitFor(
+      () => store.getCard(c2.id)?.column === 'pr_review',
+      'auto-2 finished',
+    );
   });
 
   it('drains queued cards when maxConcurrentCards increases and lets running cards finish when decreased', async () => {
@@ -240,19 +274,34 @@ const timer = setInterval(() => {
 
     releaseCard('dyn-1');
     await p1;
-    await waitFor(() => store.getCard(c1.id)?.column === 'pr_review', 'dyn-1 finished');
+    await waitFor(
+      () => store.getCard(c1.id)?.column === 'pr_review',
+      'dyn-1 finished',
+    );
     assert.equal(store.getCard(c4.id)?.agentStatus, 'queued');
 
     releaseCard('dyn-2');
-    await waitFor(() => store.getCard(c2.id)?.column === 'pr_review', 'dyn-2 finished');
+    await waitFor(
+      () => store.getCard(c2.id)?.column === 'pr_review',
+      'dyn-2 finished',
+    );
     assert.equal(store.getCard(c4.id)?.agentStatus, 'queued');
 
     releaseCard('dyn-3');
-    await waitFor(() => store.getCard(c3.id)?.column === 'pr_review', 'dyn-3 finished');
-    await waitFor(() => store.getCard(c4.id)?.agentStatus === 'running', 'dyn-4 running');
+    await waitFor(
+      () => store.getCard(c3.id)?.column === 'pr_review',
+      'dyn-3 finished',
+    );
+    await waitFor(
+      () => store.getCard(c4.id)?.agentStatus === 'running',
+      'dyn-4 running',
+    );
 
     releaseCard('dyn-4');
-    await waitFor(() => store.getCard(c4.id)?.column === 'pr_review', 'dyn-4 finished');
+    await waitFor(
+      () => store.getCard(c4.id)?.column === 'pr_review',
+      'dyn-4 finished',
+    );
   });
 
   it('removes queued cards when moved to an ineligible column, cancelled, stopped, or paused', async () => {
@@ -283,7 +332,10 @@ const timer = setInterval(() => {
 
     releaseCard('keep-1');
     await p1;
-    await waitFor(() => store.getCard(c5.id)?.agentStatus === 'running', 'run-5 running');
+    await waitFor(
+      () => store.getCard(c5.id)?.agentStatus === 'running',
+      'run-5 running',
+    );
     assert.equal(store.getCard(c2.id)?.column, 'done');
     assert.equal(store.getCard(c3.id)?.column, 'todo');
     assert.equal(store.getCard(c4.id)?.column, 'todo');
@@ -298,7 +350,10 @@ const timer = setInterval(() => {
     assert.equal(store.getCard(c6.id)?.agentStatus, 'idle');
 
     releaseCard('run-5');
-    await waitFor(() => store.getCard(c5.id)?.column === 'pr_review', 'run-5 finished');
+    await waitFor(
+      () => store.getCard(c5.id)?.column === 'pr_review',
+      'run-5 finished',
+    );
     assert.equal(store.getCard(c6.id)?.column, 'todo');
     assert.equal(store.getCard(c6.id)?.agentStatus, 'idle');
   });
@@ -309,14 +364,20 @@ const timer = setInterval(() => {
     const c2 = createTestCard('pr_review', 'queued-conflict');
 
     const p1 = runAgentForCard(c1.id, { heartbeatIntervalMs: 0 });
-    await runAgentForCard(c2.id, { mode: 'resolve_conflict', heartbeatIntervalMs: 0 });
+    await runAgentForCard(c2.id, {
+      mode: 'resolve_conflict',
+      heartbeatIntervalMs: 0,
+    });
 
     assert.equal(store.getCard(c2.id)?.agentStatus, 'queued');
     assert.equal(isCardQueued(c2.id), true);
 
     releaseCard('slot-holder');
     await p1;
-    await waitFor(() => store.getCard(c2.id)?.agentStatus === 'running', 'conflict card running');
+    await waitFor(
+      () => store.getCard(c2.id)?.agentStatus === 'running',
+      'conflict card running',
+    );
     assert.equal(store.getCard(c2.id)?.agentProgress?.mode, 'resolve_conflict');
 
     releaseCard('queued-conflict');

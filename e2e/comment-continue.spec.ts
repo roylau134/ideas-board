@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -42,7 +43,9 @@ async function waitForServer(baseUrl: string): Promise<void> {
 }
 
 async function startTestServer(): Promise<TestServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-comment-continue-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-comment-continue-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -109,7 +112,12 @@ async function configureBoard(
 
 async function createCard(
   baseUrl: string,
-  input: { title: string; column?: string; prUrl?: string; comments?: string[] },
+  input: {
+    title: string;
+    column?: string;
+    prUrl?: string;
+    comments?: string[];
+  },
 ): Promise<{ id: string }> {
   const createRes = await fetch(`${baseUrl}/api/cards`, {
     method: 'POST',
@@ -193,16 +201,24 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
     const prReviewCol = page.locator('[data-testid="column"]', {
-      has: page.locator('[data-testid="column-title"]', { hasText: 'PR Review' }),
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
     const inProgressCol = page.locator('[data-testid="column"]', {
-      has: page.locator('[data-testid="column-title"]', { hasText: 'In Progress' }),
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
     });
 
-    await prReviewCol.locator('[data-testid="card"]', { hasText: 'Post-comment action card' }).click();
+    await prReviewCol
+      .locator('[data-testid="card"]', { hasText: 'Post-comment action card' })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
 
@@ -211,15 +227,21 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     await expect(continueBar).toHaveCount(0);
 
     // Leave a direct comment -> bar appears right below the comment form
-    const commentInput = modal.getByPlaceholder('Leave a comment or feedback for the AI...');
+    const commentInput = modal.getByPlaceholder(
+      'Leave a comment or feedback for the AI...',
+    );
     await commentInput.fill('First direct comment to dismiss');
     await modal.getByRole('button', { name: 'Send' }).click();
 
     await expect(continueBar).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Continue with comment' })).toBeVisible();
+    await expect(
+      modal.getByRole('button', { name: 'Continue with comment' }),
+    ).toBeVisible();
 
     // Dismissing hides the bar
-    await modal.getByRole('button', { name: 'Dismiss continue prompt' }).click();
+    await modal
+      .getByRole('button', { name: 'Dismiss continue prompt' })
+      .click();
     await expect(continueBar).toHaveCount(0);
 
     // Leave another direct comment -> bar reappears; clicking Continue with comment triggers agent
@@ -228,7 +250,8 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     await expect(continueBar).toBeVisible();
 
     const continueResPromise = page.waitForResponse(
-      (res) => res.url().includes('/continue') && res.request().method() === 'POST',
+      (res) =>
+        res.url().includes('/continue') && res.request().method() === 'POST',
     );
     await modal.getByRole('button', { name: 'Continue with comment' }).click();
     const continueRes = await continueResPromise;
@@ -236,15 +259,31 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
 
     // Continue bar hides immediately and live progress runs in In Progress
     await expect(continueBar).toHaveCount(0);
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Continuing');
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('Continuing from Comment');
-    await expect(inProgressCol.locator('[data-testid="card"]', { hasText: 'Post-comment action card' })).toBeVisible();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Continuing');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'Continuing from Comment',
+    );
+    await expect(
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Post-comment action card',
+      }),
+    ).toBeVisible();
 
     // Completion moves back to PR Review and keeps continue bar hidden
-    await expect(prReviewCol.locator('[data-testid="card"]', { hasText: 'Post-comment action card' })).toBeVisible({
+    await expect(
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Post-comment action card',
+      }),
+    ).toBeVisible({
       timeout: 10_000,
     });
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Continued work from comment (exit 0)');
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'Continued work from comment (exit 0)',
+    );
     await expect(continueBar).toHaveCount(0);
 
     // Verify captured prompt highlights the exact direct user comment
@@ -252,7 +291,9 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     expect(capturedPrompt).toContain(
       'User Comment to Continue From:\nPlease add keyboard shortcuts and re-run tests',
     );
-    expect(capturedPrompt).toContain('PR URL: https://github.com/roylau134/ideas-board/pull/14');
+    expect(capturedPrompt).toContain(
+      'PR URL: https://github.com/roylau134/ideas-board/pull/14',
+    );
     expect(pageErrors).toEqual([]);
   });
 
@@ -277,32 +318,50 @@ test.describe('Post-Comment Continue with comment Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
     // 1) Cancelled card: submitting a comment does NOT show Continue with comment
-    await page.locator('[data-testid="card"]', { hasText: 'Cancelled Comment Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Cancelled Comment Card' })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await modal
       .getByPlaceholder('Leave a comment or feedback for the AI...')
       .fill('Note on cancelled task');
     await modal.getByRole('button', { name: 'Send' }).click();
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Note on cancelled task');
-    await expect(modal.locator('[data-testid="comment-continue-bar"]')).toHaveCount(0);
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'Note on cancelled task',
+    );
+    await expect(
+      modal.locator('[data-testid="comment-continue-bar"]'),
+    ).toHaveCount(0);
     await modal.getByRole('button', { name: 'Close card modal' }).click();
 
     // 2) Running card: submitting a comment while running does NOT show Continue with comment
-    await page.locator('[data-testid="card"]', { hasText: 'Running Comment Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Running Comment Card' })
+      .click();
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toBeVisible();
+    await expect(
+      modal.getByRole('button', { name: 'Kill Agent' }),
+    ).toBeVisible();
 
     await modal
       .getByPlaceholder('Leave a comment or feedback for the AI...')
       .fill('Comment while running');
     await modal.getByRole('button', { name: 'Send' }).click();
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Comment while running');
-    await expect(modal.locator('[data-testid="comment-continue-bar"]')).toHaveCount(0);
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'Comment while running',
+    );
+    await expect(
+      modal.locator('[data-testid="comment-continue-bar"]'),
+    ).toHaveCount(0);
 
     await modal.getByRole('button', { name: 'Kill Agent' }).click();
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(0);
+    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
+      0,
+    );
   });
 });

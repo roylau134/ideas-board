@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface ReloadableServer {
@@ -64,7 +65,9 @@ async function stopProcess(child: ChildProcess | undefined): Promise<void> {
 }
 
 async function startReloadableServer(): Promise<ReloadableServer> {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-hotreload-e2e-'));
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'ideas-board-hotreload-e2e-'),
+  );
   const dataFile = path.join(tempDir, 'state.json');
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -167,49 +170,88 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
     const inProgressCol = page.locator('[data-testid="column"]', {
-      has: page.locator('[data-testid="column-title"]', { hasText: 'In Progress' }),
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
     });
     const prReviewCol = page.locator('[data-testid="column"]', {
-      has: page.locator('[data-testid="column-title"]', { hasText: 'PR Review' }),
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
     });
 
     // Open card modal and start the agent manually.
-    await page.locator('[data-testid="card"]', { hasText: 'Hot Reload Live Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Hot Reload Live Card' })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
 
     // Confirm live progress before server reload.
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Running');
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('server/server.ts');
-    await expect(inProgressCol.locator('[data-testid="card"]', { hasText: 'Hot Reload Live Card' })).toBeVisible();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Running');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'server/server.ts',
+    );
+    await expect(
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Hot Reload Live Card',
+      }),
+    ).toBeVisible();
 
     // Hot-reload the server process without refreshing the browser page.
     await srv.reload();
 
     // Browser automatically reconnects WebSocket and receives reattached running state.
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible({ timeout: 8_000 });
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Running');
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('reattached');
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('Reattached after server reload');
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible({ timeout: 8_000 });
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Running');
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'reattached',
+    );
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'Reattached after server reload',
+    );
+    await expect(
+      modal.getByRole('button', { name: 'Kill Agent' }),
+    ).toBeVisible();
 
     // Release the detached agent so it emits post-reload step + PR_URL and completes.
     fs.writeFileSync(gateFile, 'continue', 'utf8');
 
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('npm run test:all', {
-      timeout: 8_000,
-    });
-    await expect(prReviewCol.locator('[data-testid="card"]', { hasText: 'Hot Reload Live Card' })).toBeVisible({
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'npm run test:all',
+      {
+        timeout: 8_000,
+      },
+    );
+    await expect(
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Hot Reload Live Card',
+      }),
+    ).toBeVisible({
       timeout: 8_000,
     });
     await expect(modal.locator('[data-testid="pr-link"]')).toContainText(
       'https://github.com/roylau134/ideas-board/pull/404',
     );
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(0);
+    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
+      0,
+    );
     expect(pageErrors).toEqual([]);
   });
 
@@ -245,24 +287,37 @@ test.describe('Server Hot Reload Agent Recovery Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('[data-testid="card"]', { hasText: 'Killable Reattached Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Killable Reattached Card' })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Run Agent Now' }).click();
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('LONG_RUNNING_BEFORE_RELOAD');
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'LONG_RUNNING_BEFORE_RELOAD',
+    );
 
     // Hot-reload the server mid-run.
     await srv.reload();
 
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible({ timeout: 8_000 });
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('reattached');
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible({ timeout: 8_000 });
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'reattached',
+    );
 
     const killBtn = modal.getByRole('button', { name: 'Kill Agent' });
     await expect(killBtn).toBeVisible();
     await killBtn.click();
 
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(0, {
-      timeout: 8_000,
-    });
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Agent stopped by user.');
+    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
+      0,
+      {
+        timeout: 8_000,
+      },
+    );
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'Agent stopped by user.',
+    );
   });
 });

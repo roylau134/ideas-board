@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 interface TestServer {
@@ -48,7 +49,11 @@ async function startTestServer(options?: {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ideas-board-e2e-'));
   const dataFile = path.join(tempDir, 'state.json');
   if (options?.initialState) {
-    fs.writeFileSync(dataFile, JSON.stringify(options.initialState, null, 2), 'utf8');
+    fs.writeFileSync(
+      dataFile,
+      JSON.stringify(options.initialState, null, 2),
+      'utf8',
+    );
   }
 
   const port = await getFreePort();
@@ -214,12 +219,24 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('[data-testid="connection-badge"]', { hasText: 'Live' })).toBeVisible();
+    await expect(
+      page.locator('[data-testid="connection-badge"]', { hasText: 'Live' }),
+    ).toBeVisible();
 
-    const prReviewCol = page.locator('[data-testid="column"]', { has: page.locator('[data-testid="column-title"]', { hasText: 'PR Review' }) });
-    const inProgressCol = page.locator('[data-testid="column"]', { has: page.locator('[data-testid="column-title"]', { hasText: 'In Progress' }) });
+    const prReviewCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'PR Review',
+      }),
+    });
+    const inProgressCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
+    });
 
-    const cardTile = prReviewCol.locator('[data-testid="card"]', { hasText: 'Conflicted Feature PR' });
+    const cardTile = prReviewCol.locator('[data-testid="card"]', {
+      hasText: 'Conflicted Feature PR',
+    });
     await expect(cardTile).toBeVisible();
     await cardTile.locator('[data-testid="card-title"]').click();
 
@@ -231,21 +248,31 @@ test.describe('Resolve Conflict Web UI', () => {
     await expect(resolveBtn).toBeEnabled();
 
     const responsePromise = page.waitForResponse(
-      (res) => res.url().includes('/resolve-conflict') && res.request().method() === 'POST',
+      (res) =>
+        res.url().includes('/resolve-conflict') &&
+        res.request().method() === 'POST',
     );
     await resolveBtn.click();
     const resolveRes = await responsePromise;
     expect(resolveRes.status()).toBe(202);
 
     // Immediate running feedback inside modal
-    const warningBtn = modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]');
+    const warningBtn = modal.locator(
+      '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+    );
     await expect(warningBtn).toBeVisible();
     await expect(warningBtn).toBeDisabled();
     await expect(warningBtn).toHaveAttribute('aria-busy', 'true');
     await expect(warningBtn).toHaveText('Resolving Conflicts...');
 
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Resolving conflicts');
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toBeVisible();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Resolving conflicts');
+    await expect(
+      modal.getByRole('button', { name: 'Kill Agent' }),
+    ).toBeVisible();
 
     const banner = modal.locator('[data-testid="modal-feedback-banner"]');
     await expect(banner).toBeVisible();
@@ -253,24 +280,46 @@ test.describe('Resolve Conflict Web UI', () => {
     await expect(banner).toContainText('Moved to In Progress');
 
     // Live progress panel and board column update
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('Resolving Merge Conflicts');
-    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText('git rebase origin/main');
-    await expect(inProgressCol.locator('[data-testid="card"]', { hasText: 'Conflicted Feature PR' })).toBeVisible();
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'Resolving Merge Conflicts',
+    );
+    await expect(modal.locator('[data-testid="progress-panel"]')).toContainText(
+      'git rebase origin/main',
+    );
     await expect(
-      inProgressCol.locator('[data-testid="card"]', { hasText: 'Conflicted Feature PR' }).locator('[data-testid="card-status-pill"]'),
+      inProgressCol.locator('[data-testid="card"]', {
+        hasText: 'Conflicted Feature PR',
+      }),
+    ).toBeVisible();
+    await expect(
+      inProgressCol
+        .locator('[data-testid="card"]', { hasText: 'Conflicted Feature PR' })
+        .locator('[data-testid="card-status-pill"]'),
     ).toHaveText('Resolving conflicts');
 
     // Completion transition
-    await expect(banner).toContainText('Merge conflicts resolved', { timeout: 10_000 });
-    await expect(prReviewCol.locator('[data-testid="card"]', { hasText: 'Conflicted Feature PR' })).toBeVisible();
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(0);
+    await expect(banner).toContainText('Merge conflicts resolved', {
+      timeout: 10_000,
+    });
+    await expect(
+      prReviewCol.locator('[data-testid="card"]', {
+        hasText: 'Conflicted Feature PR',
+      }),
+    ).toBeVisible();
+    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
+      0,
+    );
     await expect(warningBtn).toHaveText('Resolve Conflict');
     await expect(warningBtn).toBeEnabled();
-    await expect(modal.locator('[data-testid="comments-list"]')).toContainText('Merge conflicts resolved (exit 0)');
+    await expect(modal.locator('[data-testid="comments-list"]')).toContainText(
+      'Merge conflicts resolved (exit 0)',
+    );
 
     // Verify conflict prompt sent to agent included PR URL and conflict instruction
     const capturedPrompt = fs.readFileSync(promptFile, 'utf8');
-    expect(capturedPrompt).toContain('PR URL: https://github.com/roylau134/ideas-board/pull/99');
+    expect(capturedPrompt).toContain(
+      'PR URL: https://github.com/roylau134/ideas-board/pull/99',
+    );
     expect(capturedPrompt).toContain('Resolve any merge conflicts');
     expect(pageErrors).toEqual([]);
   });
@@ -299,27 +348,49 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('[data-testid="card"]', { hasText: 'No PR Link Conflict Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'No PR Link Conflict Card' })
+      .click();
 
     const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Resolve Conflict' }).click();
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toHaveText('Resolving Conflicts...');
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toHaveText('Resolving Conflicts...');
 
     // Close modal mid-run and inspect board card in In Progress
     await modal.getByRole('button', { name: 'Close card modal' }).click();
     await expect(modal).toHaveCount(0);
 
-    const inProgressCol = page.locator('[data-testid="column"]', { has: page.locator('[data-testid="column-title"]', { hasText: 'In Progress' }) });
-    const runningCard = inProgressCol.locator('[data-testid="card"]', { hasText: 'No PR Link Conflict Card' });
+    const inProgressCol = page.locator('[data-testid="column"]', {
+      has: page.locator('[data-testid="column-title"]', {
+        hasText: 'In Progress',
+      }),
+    });
+    const runningCard = inProgressCol.locator('[data-testid="card"]', {
+      hasText: 'No PR Link Conflict Card',
+    });
     await expect(runningCard).toBeVisible();
-    await expect(runningCard.locator('[data-testid="card-status-pill"]')).toHaveText('Resolving conflicts');
-    await expect(runningCard.locator('[data-testid="card-mode-tag"]')).toHaveText('Resolve Conflict');
+    await expect(
+      runningCard.locator('[data-testid="card-status-pill"]'),
+    ).toHaveText('Resolving conflicts');
+    await expect(
+      runningCard.locator('[data-testid="card-mode-tag"]'),
+    ).toHaveText('Resolve Conflict');
 
     // Re-open while still running -> button remains visible and completion banner still shows on finish
     await runningCard.click();
     await expect(modal).toBeVisible();
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toHaveText('Resolving Conflicts...');
-    await expect(modal.locator('[data-testid="modal-feedback-banner"]')).toContainText('Merge conflicts resolved', {
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toHaveText('Resolving Conflicts...');
+    await expect(
+      modal.locator('[data-testid="modal-feedback-banner"]'),
+    ).toContainText('Merge conflicts resolved', {
       timeout: 10_000,
     });
   });
@@ -334,7 +405,11 @@ test.describe('Resolve Conflict Web UI', () => {
       'utf8',
     );
     const passingAgent = path.join(srv.tempDir, 'resolve-pass-nopr.mjs');
-    fs.writeFileSync(passingAgent, 'setTimeout(() => process.exit(0), 250);\n', 'utf8');
+    fs.writeFileSync(
+      passingAgent,
+      'setTimeout(() => process.exit(0), 250);\n',
+      'utf8',
+    );
 
     await configureBoard(srv.baseUrl, {
       repoPath: srv.tempDir,
@@ -347,15 +422,25 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('[data-testid="card"]', { hasText: 'Retryable No-PR Conflict Card' }).click();
+    await page
+      .locator('[data-testid="card"]', {
+        hasText: 'Retryable No-PR Conflict Card',
+      })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
 
     // First attempt fails and leaves card in In Progress without prUrl
     await modal.getByRole('button', { name: 'Resolve Conflict' }).click();
     const banner = modal.locator('[data-testid="modal-feedback-banner"]');
-    await expect(banner).toContainText('Conflict resolution failed', { timeout: 10_000 });
+    await expect(banner).toContainText('Conflict resolution failed', {
+      timeout: 10_000,
+    });
     await expect(banner).toContainText('Exited with code 2');
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Error');
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Error');
 
     // Resolve Conflict button must stay visible & enabled so user can actually retry!
     const retryBtn = modal.getByRole('button', { name: 'Resolve Conflict' });
@@ -368,7 +453,9 @@ test.describe('Resolve Conflict Web UI', () => {
       agentCommand: `node ${passingAgent}`,
     });
     await retryBtn.click();
-    await expect(banner).toContainText('Merge conflicts resolved', { timeout: 10_000 });
+    await expect(banner).toContainText('Merge conflicts resolved', {
+      timeout: 10_000,
+    });
   });
 
   test('stops an active conflict resolution cleanly via Kill Agent and allows retry', async ({
@@ -388,22 +475,41 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('[data-testid="card"]', { hasText: 'Killable Conflict Card' }).click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Killable Conflict Card' })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
 
     await modal.getByRole('button', { name: 'Resolve Conflict' }).click();
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toHaveText('Resolving Conflicts...');
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toHaveText('Resolving Conflicts...');
 
     await modal.getByRole('button', { name: 'Kill Agent' }).click();
 
-    await expect(modal.locator('[data-testid="modal-feedback-banner"]')).toContainText(
-      'Conflict resolution stopped',
-      { timeout: 10_000 },
+    await expect(
+      modal.locator('[data-testid="modal-feedback-banner"]'),
+    ).toContainText('Conflict resolution stopped', { timeout: 10_000 });
+    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(
+      0,
     );
-    await expect(modal.getByRole('button', { name: 'Kill Agent' })).toHaveCount(0);
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toBeVisible();
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toHaveText('Resolve Conflict');
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toBeEnabled();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toBeVisible();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toHaveText('Resolve Conflict');
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toBeEnabled();
   });
 
   test('shows pinned error banners for invalid repoPath and empty agentCommand without wedging', async ({
@@ -421,7 +527,10 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('[data-testid="card"]', { hasText: 'Error Feedback Card' }).locator('[data-testid="card-title"]').click();
+    await page
+      .locator('[data-testid="card"]', { hasText: 'Error Feedback Card' })
+      .locator('[data-testid="card-title"]')
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     const banner = modal.locator('[data-testid="modal-feedback-banner"]');
 
@@ -430,8 +539,16 @@ test.describe('Resolve Conflict Web UI', () => {
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Action failed');
     await expect(banner).toContainText(/invalid or missing local repo path/i);
-    await expect(modal.locator('[data-testid="modal-header"] [data-testid="card-status-pill"]')).toHaveText('Error');
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toBeEnabled();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-header"] [data-testid="card-status-pill"]',
+      ),
+    ).toHaveText('Error');
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toBeEnabled();
 
     // 2) Empty agentCommand -> immediate 400 + pinned error banner (never wedges in running)
     await configureBoard(srv.baseUrl, {
@@ -441,14 +558,22 @@ test.describe('Resolve Conflict Web UI', () => {
     await modal.getByRole('button', { name: 'Resolve Conflict' }).click();
     await expect(banner).toContainText('Action failed');
     await expect(banner).toContainText(/local agent CLI command is empty/i);
-    await expect(modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]')).toBeEnabled();
+    await expect(
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
+    ).toBeEnabled();
   });
 
   test('reconciles stale persisted running state on server restart so Resolve Conflict works', async ({
     page,
   }) => {
     const quickAgent = path.join(srv.tempDir, 'resolve-after-restart.mjs');
-    fs.writeFileSync(quickAgent, 'setTimeout(() => process.exit(0), 300);\n', 'utf8');
+    fs.writeFileSync(
+      quickAgent,
+      'setTimeout(() => process.exit(0), 300);\n',
+      'utf8',
+    );
 
     const restarted = await startTestServer({
       initialState: {
@@ -491,26 +616,36 @@ test.describe('Resolve Conflict Web UI', () => {
 
     try {
       await page.goto(restarted.baseUrl);
-      await page.locator('[data-testid="card"]', { hasText: 'Stale Running Card' }).locator('[data-testid="card-title"]').click();
+      await page
+        .locator('[data-testid="card"]', { hasText: 'Stale Running Card' })
+        .locator('[data-testid="card-title"]')
+        .click();
       const modal = page.locator('[data-testid="modal"]');
 
-      const resolveBtn = modal.getByRole('button', { name: 'Resolve Conflict' });
+      const resolveBtn = modal.getByRole('button', {
+        name: 'Resolve Conflict',
+      });
       await expect(resolveBtn).toBeVisible();
       await expect(resolveBtn).toBeEnabled();
 
       await resolveBtn.click();
-      await expect(modal.locator('[data-testid="modal-feedback-banner"]')).toContainText(
-        'Merge conflicts resolved',
-        { timeout: 10_000 },
-      );
+      await expect(
+        modal.locator('[data-testid="modal-feedback-banner"]'),
+      ).toContainText('Merge conflicts resolved', { timeout: 10_000 });
     } finally {
       await restarted.close();
     }
   });
 
-  test('allows manual Resolve Conflict while LLM auto-pickup is paused', async ({ page }) => {
+  test('allows manual Resolve Conflict while LLM auto-pickup is paused', async ({
+    page,
+  }) => {
     const mockAgent = path.join(srv.tempDir, 'resolve-paused.mjs');
-    fs.writeFileSync(mockAgent, 'setTimeout(() => process.exit(0), 400);\n', 'utf8');
+    fs.writeFileSync(
+      mockAgent,
+      'setTimeout(() => process.exit(0), 400);\n',
+      'utf8',
+    );
 
     await configureBoard(srv.baseUrl, {
       repoPath: srv.tempDir,
@@ -525,14 +660,24 @@ test.describe('Resolve Conflict Web UI', () => {
     });
 
     await page.goto(srv.baseUrl);
-    await expect(page.locator('[data-testid="sync-banner-warning"]')).toContainText('LLM auto-pickup paused');
+    await expect(
+      page.locator('[data-testid="sync-banner-warning"]'),
+    ).toContainText('LLM auto-pickup paused');
 
-    await page.locator('[data-testid="card"]', { hasText: 'Manual Resolve While Paused' }).click();
+    await page
+      .locator('[data-testid="card"]', {
+        hasText: 'Manual Resolve While Paused',
+      })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Resolve Conflict' }).click();
 
-    await expect(modal.locator('[data-testid="modal-feedback-banner"]')).toContainText('Resolving merge conflicts');
-    await expect(modal.locator('[data-testid="modal-feedback-banner"]')).toContainText('Merge conflicts resolved', {
+    await expect(
+      modal.locator('[data-testid="modal-feedback-banner"]'),
+    ).toContainText('Resolving merge conflicts');
+    await expect(
+      modal.locator('[data-testid="modal-feedback-banner"]'),
+    ).toContainText('Merge conflicts resolved', {
       timeout: 10_000,
     });
   });
@@ -554,11 +699,18 @@ test.describe('Resolve Conflict Web UI', () => {
       title: 'Narrow Viewport Conflict Card',
       column: 'pr_review',
       prUrl: 'https://github.com/roylau134/ideas-board/pull/66',
-      comments: Array.from({ length: 8 }, (_, i) => `Comment history entry #${i + 1}\nLine 2`),
+      comments: Array.from(
+        { length: 8 },
+        (_, i) => `Comment history entry #${i + 1}\nLine 2`,
+      ),
     });
 
     await page.goto(srv.baseUrl);
-    await page.locator('[data-testid="card"]', { hasText: 'Narrow Viewport Conflict Card' }).click();
+    await page
+      .locator('[data-testid="card"]', {
+        hasText: 'Narrow Viewport Conflict Card',
+      })
+      .click();
     const modal = page.locator('[data-testid="modal"]');
     await modal.getByRole('button', { name: 'Resolve Conflict' }).click();
 
@@ -568,7 +720,9 @@ test.describe('Resolve Conflict Web UI', () => {
     const footerButtons = [
       modal.getByRole('button', { name: 'Delete' }),
       modal.getByRole('button', { name: 'Kill Agent' }),
-      modal.locator('[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]'),
+      modal.locator(
+        '[data-testid="modal-footer"] [data-testid="resolve-conflict-btn"]',
+      ),
       modal.getByRole('button', { name: 'Run Agent Now' }),
     ];
 
@@ -580,11 +734,15 @@ test.describe('Resolve Conflict Web UI', () => {
       const box = await btn.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(modalBox!.x - 1);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(modalBox!.x + modalBox!.width + 1);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(
+        modalBox!.x + modalBox!.width + 1,
+      );
       expect(box!.y + box!.height).toBeLessThanOrEqual(640);
     }
 
     await modal.getByRole('button', { name: 'Kill Agent' }).click();
-    await expect(banner).toContainText('Conflict resolution stopped', { timeout: 10_000 });
+    await expect(banner).toContainText('Conflict resolution stopped', {
+      timeout: 10_000,
+    });
   });
 });

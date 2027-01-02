@@ -1,5 +1,8 @@
 import { globalStyle, style } from '@vanilla-extract/css';
-import { borders, fonts, scrim, surfaces, text, tones } from './tokens';
+
+import { borders, fonts, scrim, surfaces, text, tones } from './tokens/tokens';
+
+import { btn } from './base.css';
 
 export const modalBackdrop = style({
   position: 'fixed',
@@ -66,6 +69,15 @@ export const modalFooterActions = style({
   alignItems: 'center',
   flexWrap: 'wrap',
   gap: '8px',
+});
+
+globalStyle(`${modalFooter} ${btn}`, {
+  minHeight: '40px',
+  whiteSpace: 'nowrap',
+});
+
+globalStyle(`${modalFooter} > button, ${modalFooterActions} > button`, {
+  width: 'auto',
 });
 
 export const field = style({
