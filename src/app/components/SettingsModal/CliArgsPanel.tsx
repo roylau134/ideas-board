@@ -1,4 +1,4 @@
-import { Box } from 'braid-design-system';
+import { Box, Button, Stack, Text } from 'braid-design-system';
 import { RefreshCw } from 'lucide-react';
 
 import {
@@ -6,7 +6,6 @@ import {
   toggleCliArg,
   type CliArgOption,
 } from '../../../shared/cli-args/cli-args';
-import { cx } from '../../styles/cx';
 
 import * as baseStyles from '../../styles/base.css';
 import * as cliArgsStyles from './SettingsModal.css';
@@ -40,7 +39,7 @@ export function CliArgsPanel({
       aria-label={`Available ${cliBinaryName} CLI arguments`}
     >
       <Box className={cliArgsStyles.cliArgsHeader}>
-        <Box component="span">
+        <Text size="small">
           Available{' '}
           <Box component="code" className={cliArgsStyles.cliArgsCode}>
             {cliBinaryName}
@@ -50,24 +49,25 @@ export function CliArgsPanel({
             --help
           </Box>
           )
-        </Box>
-        <Box
-          component="button"
+        </Text>
+        <Button
           type="button"
-          className={cx(baseStyles.btn, cliArgsStyles.cliArgsRefreshBtn)}
+          size="small"
+          variant="soft"
           onClick={onRefresh}
-          disabled={loadingCliArgs}
-          title={`Refresh ${cliBinaryName} --help arguments`}
+          loading={loadingCliArgs}
         >
-          <RefreshCw
-            size={12}
-            className={loadingCliArgs ? baseStyles.spin : undefined}
-          />
-          {loadingCliArgs ? 'Fetching...' : 'Refresh'}
-        </Box>
+          <Box component="span" className={baseStyles.braidBtnInner}>
+            <RefreshCw
+              size={12}
+              className={loadingCliArgs ? baseStyles.spin : undefined}
+            />
+            {loadingCliArgs ? 'Fetching...' : 'Refresh'}
+          </Box>
+        </Button>
       </Box>
       {cliArgOptions.length > 0 && (
-        <Box className={cliArgsStyles.cliArgsList}>
+        <Stack space="xxsmall">
           {cliArgOptions.map((option) => {
             const checked = isCliArgEnabled(agentCommand, option);
             return (
@@ -103,7 +103,7 @@ export function CliArgsPanel({
               </Box>
             );
           })}
-        </Box>
+        </Stack>
       )}
     </Box>
   );

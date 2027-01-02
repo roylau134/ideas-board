@@ -1,4 +1,12 @@
-import { Box } from 'braid-design-system';
+import {
+  Box,
+  Button,
+  Inline,
+  Stack,
+  Text,
+  TextField,
+  TextLink,
+} from 'braid-design-system';
 import { AlertTriangle, ExternalLink, RefreshCw } from 'lucide-react';
 
 import { isTerminalColumn, type Card } from '../../../shared/types';
@@ -38,66 +46,63 @@ export function CardPrSection({
   const prStatusBadge = getPrStatusBadge(card.prStatus);
 
   return (
-    <Box className={modalStyles.field}>
-      <Box component="label" className={modalStyles.fieldLabel}>
-        Pull Request URL (tracked by auto-refresh for merged → Done &amp; closed
-        → Triage)
-      </Box>
+    <Stack space="xsmall">
       <Box
         component="form"
         onSubmit={onSavePrUrl}
         className={modalStyles.inputRow}
       >
-        <Box
-          component="input"
-          className={modalStyles.input}
-          placeholder="https://github.com/owner/repo/pull/123"
-          value={prUrlDraft}
-          onChange={(e) =>
-            onChangePrUrlDraft((e.currentTarget as HTMLInputElement).value)
-          }
-        />
+        <Box flexGrow={1}>
+          <TextField
+            id="card-pr-url"
+            label="Pull Request URL (tracked by auto-refresh for merged → Done & closed → Triage)"
+            placeholder="https://github.com/owner/repo/pull/123"
+            value={prUrlDraft}
+            onChange={(e) => onChangePrUrlDraft(e.currentTarget.value)}
+          />
+        </Box>
         {prUrlDirty && (
-          <Box
-            component="button"
+          <Button
             type="submit"
-            className={cx(baseStyles.btn, baseStyles.btnPrimary)}
-            disabled={savingPrUrl}
+            size="small"
+            variant="solid"
+            loading={savingPrUrl}
           >
             {savingPrUrl ? 'Saving...' : 'Save'}
-          </Box>
+          </Button>
         )}
         {!isTerminalColumn(card.column) && (
-          <Box
-            component="button"
+          <Button
             type="button"
-            className={baseStyles.btn}
+            size="small"
+            variant="soft"
             onClick={onCheckPrStatus}
-            disabled={checkingPrStatus}
-            title="Check GitHub PR status and auto-move card if merged or closed"
+            loading={checkingPrStatus}
           >
-            <RefreshCw
-              size={13}
-              className={checkingPrStatus ? baseStyles.spin : undefined}
-            />
-            {checkingPrStatus ? 'Checking...' : 'Check Status'}
-          </Box>
+            <Box component="span" className={baseStyles.braidBtnInner}>
+              <RefreshCw
+                size={13}
+                className={checkingPrStatus ? baseStyles.spin : undefined}
+              />
+              {checkingPrStatus ? 'Checking...' : 'Check Status'}
+            </Box>
+          </Button>
         )}
       </Box>
-      {(card.prUrl || (prStatusBadge && card.column !== 'cancelled')) && (
-        <Box className={prStyles.prLinkRow}>
-          {card.prUrl && (
-            <Box
-              component="a"
-              className={prStyles.prLink}
-              data-testid="pr-link"
-              href={card.prUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink size={14} />
-              {card.prUrl}
-            </Box>
+      {(Boolean(card.prUrl) ||
+        (Boolean(prStatusBadge) && card.column !== 'cancelled')) && (
+        <Inline space="small" alignY="center">
+          {Boolean(card.prUrl) && (
+            <Text size="small">
+              <TextLink
+                data={{ testid: 'pr-link' }}
+                href={card.prUrl!}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={14} /> {card.prUrl}
+              </TextLink>
+            </Text>
           )}
           {prStatusBadge && card.column !== 'cancelled' && (
             <Box
@@ -116,7 +121,7 @@ export function CardPrSection({
               {prStatusBadge.label}
             </Box>
           )}
-        </Box>
+        </Inline>
       )}
       {prSyncFeedback && (
         <Box
@@ -131,6 +136,6 @@ export function CardPrSection({
           {prSyncFeedback.message}
         </Box>
       )}
-    </Box>
+    </Stack>
   );
 }

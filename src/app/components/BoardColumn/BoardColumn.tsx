@@ -183,7 +183,9 @@ export function BoardColumn({ column }: BoardColumnProps) {
             className={boardStyles.columnEmptyHint}
             data-testid="column-empty-hint"
           >
-            {planReviewDisplay.emptyHint}
+            <Text size="xsmall" tone="secondary">
+              {planReviewDisplay.emptyHint}
+            </Text>
           </Box>
         )}
         {cards.map((card) => (

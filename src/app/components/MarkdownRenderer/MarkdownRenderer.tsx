@@ -1,4 +1,4 @@
-import { Box, Strong } from 'braid-design-system';
+import { Box, Divider, Strong, Text, TextLink } from 'braid-design-system';
 import { Fragment } from 'react';
 
 import {
@@ -56,16 +56,14 @@ function renderInline(text: string) {
         );
       case 'link':
         return (
-          <Box
-            component="a"
+          <TextLink
             key={idx}
             href={token.href}
             target="_blank"
             rel="noreferrer"
-            className={planStyles.mdLink}
           >
             {token.text}
-          </Box>
+          </TextLink>
         );
       case 'image':
         return (
@@ -116,9 +114,9 @@ export function MarkdownRenderer({
           }
           case 'paragraph':
             return (
-              <Box component="p" key={idx} className={planStyles.mdP}>
+              <Text key={idx} size="small">
                 {renderInline(block.text)}
-              </Box>
+              </Text>
             );
           case 'code':
             return (
@@ -206,7 +204,7 @@ export function MarkdownRenderer({
               </Box>
             );
           case 'hr':
-            return <Box component="hr" key={idx} className={planStyles.mdHr} />;
+            return <Divider key={idx} />;
         }
       })}
     </Box>

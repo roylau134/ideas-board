@@ -1,4 +1,13 @@
-import { Box, Heading, Strong } from 'braid-design-system';
+import {
+  Box,
+  Button,
+  Dropdown,
+  Heading,
+  Inline,
+  Stack,
+  Strong,
+  Text,
+} from 'braid-design-system';
 import { Ban, RefreshCw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -137,7 +146,7 @@ export function CardModal({ card }: { card: Card }) {
         onClick={(e) => e.stopPropagation()}
       >
         <Box className={modalStyles.modalHeader} data-testid="modal-header">
-          <Box className={modalStyles.modalHeaderTitle}>
+          <Inline space="small" alignY="center">
             <CardKeyBadge card={card} showCopyLink />
             <Heading level="4">{card.title}</Heading>
             {headerStatusBadge && (
@@ -156,16 +165,16 @@ export function CardModal({ card }: { card: Card }) {
                 {headerStatusBadge.label}
               </Box>
             )}
-          </Box>
-          <Box
-            component="button"
+          </Inline>
+          <Button
             type="button"
-            className={baseStyles.btn}
+            size="small"
+            variant="transparent"
             onClick={onClose}
             aria-label="Close card modal"
           >
             <X size={15} />
-          </Box>
+          </Button>
         </Box>
 
         <Box
@@ -179,20 +188,16 @@ export function CardModal({ card }: { card: Card }) {
               className={detailStyles.cardDetailMain}
               data-testid="card-detail-main"
             >
-              <Box className={modalStyles.field}>
-                <Box component="label" className={modalStyles.fieldLabel}>
-                  Status Column
-                </Box>
-                <Box className={detailStyles.statusSelectRow}>
-                  <Box
-                    component="select"
-                    className={modalStyles.select}
-                    data-testid="status-select"
+              <Stack space="xsmall">
+                <Inline space="small" alignY="bottom">
+                  <Dropdown
+                    id="card-status-column"
+                    label="Status Column"
+                    data={{ testid: 'status-select' }}
                     value={card.column}
                     onChange={(e) =>
                       void updateField({
-                        column: (e.currentTarget as HTMLSelectElement)
-                          .value as ColumnId,
+                        column: e.currentTarget.value as ColumnId,
                       })
                     }
                   >
@@ -201,34 +206,41 @@ export function CardModal({ card }: { card: Card }) {
                         {c.title}
                       </Box>
                     ))}
-                  </Box>
+                  </Dropdown>
                   {!isTerminalColumn(card.column) && (
-                    <Box
-                      component="button"
+                    <Button
                       type="button"
-                      className={cx(baseStyles.btn, baseStyles.btnMuted)}
+                      size="small"
+                      variant="soft"
                       onClick={() => void updateField({ column: 'cancelled' })}
-                      title="Mark this card as Cancelled so it will not move forward"
                     >
-                      <Ban size={14} />
-                      Cancel Card
-                    </Box>
+                      <Box
+                        component="span"
+                        className={baseStyles.braidBtnInner}
+                      >
+                        <Ban size={14} />
+                        Cancel Card
+                      </Box>
+                    </Button>
                   )}
-                </Box>
+                </Inline>
                 {card.column === 'cancelled' && (
                   <Box
                     className={detailStyles.cancelledNotice}
                     data-testid="cancelled-notice"
                     role="status"
                   >
-                    <Ban size={14} />
-                    <Box component="span">
-                      This card is <Strong>Cancelled</Strong> and will not move
-                      forward. Change its status column above to reopen it.
-                    </Box>
+                    <Inline space="xsmall" alignY="center">
+                      <Ban size={14} />
+                      <Text size="small">
+                        This card is <Strong>Cancelled</Strong> and will not
+                        move forward. Change its status column above to reopen
+                        it.
+                      </Text>
+                    </Inline>
                   </Box>
                 )}
-              </Box>
+              </Stack>
 
               <CardRepoField
                 repos={repos}
@@ -253,14 +265,14 @@ export function CardModal({ card }: { card: Card }) {
               />
 
               {card.description && (
-                <Box className={modalStyles.field}>
-                  <Box component="label" className={modalStyles.fieldLabel}>
+                <Stack space="xsmall">
+                  <Text size="small" weight="medium">
                     Description
-                  </Box>
+                  </Text>
                   <Box className={detailStyles.cardDetailDescription}>
                     <MarkdownRenderer content={card.description} />
                   </Box>
-                </Box>
+                </Stack>
               )}
 
               <CardPlanSection

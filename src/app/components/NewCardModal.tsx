@@ -19,7 +19,6 @@ import {
 import { useBoard } from '../context/BoardContext/BoardContext';
 import { useModals } from '../context/ModalContext/ModalContext';
 
-import * as baseStyles from '../styles/base.css';
 import * as modalStyles from '../styles/modal.css';
 
 export function NewCardModal() {
@@ -62,15 +61,15 @@ export function NewCardModal() {
       >
         <Box className={modalStyles.modalHeader}>
           <Heading level="4">New Card</Heading>
-          <Box
-            component="button"
+          <Button
             type="button"
-            className={baseStyles.btn}
+            size="small"
+            variant="transparent"
             onClick={onClose}
             aria-label="Close new card modal"
           >
             <X size={15} />
-          </Box>
+          </Button>
         </Box>
         <Box className={modalStyles.modalBody}>
           <Stack space="medium">

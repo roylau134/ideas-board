@@ -1,4 +1,4 @@
-import { Box, Strong } from 'braid-design-system';
+import { Box, Button, Inline, Stack, Strong, Text } from 'braid-design-system';
 import {
   CheckCircle2,
   ClipboardList,
@@ -163,23 +163,26 @@ export function CardPlanSection({
       )}
     >
       <Box className={planStyles.planSectionHeader}>
-        <Box component="label" className={planStyles.planSectionTitle}>
+        <Inline space="xsmall" alignY="center">
           <ClipboardList size={14} aria-hidden="true" />
-          Implementation Plan
-        </Box>
-        <Box className={planStyles.planHeaderRight}>
+          <Text size="small" weight="strong">
+            Implementation Plan
+          </Text>
+        </Inline>
+        <Inline space="xsmall" alignY="center">
           {!isTerminal && !isEditing && (
-            <Box
-              component="button"
+            <Button
               type="button"
-              className={cx(baseStyles.btn, baseStyles.btnSm)}
+              size="small"
+              variant="soft"
               onClick={startEditing}
-              disabled={isBusy}
-              title="Edit plan Markdown, Mermaid diagrams, or attach screenshots"
+              loading={isBusy}
             >
-              <Pencil size={12} />
-              Edit
-            </Box>
+              <Box component="span" className={baseStyles.braidBtnInner}>
+                <Pencil size={12} />
+                Edit
+              </Box>
+            </Button>
           )}
           <Box
             component="span"
@@ -193,13 +196,13 @@ export function CardPlanSection({
           >
             {isApproved ? 'Approved' : 'Awaiting Approval'}
           </Box>
-        </Box>
+        </Inline>
       </Box>
 
       {isEditing ? (
-        <Box className={planStyles.planEditor}>
+        <Stack space="small">
           <Box className={planStyles.planEditorToolbar}>
-            <Box className={planStyles.planEditorTabs} role="tablist">
+            <Inline space="xsmall" alignY="center">
               <Box
                 component="button"
                 type="button"
@@ -230,22 +233,23 @@ export function CardPlanSection({
                 <Eye size={12} />
                 Preview
               </Box>
-            </Box>
-            <Box
-              component="button"
+            </Inline>
+            <Button
               type="button"
-              className={cx(baseStyles.btn, baseStyles.btnSm)}
+              size="small"
+              variant="soft"
               onClick={() => fileInputRef.current?.click()}
-              disabled={uploadingImage || savingPlan}
-              title="Attach a screenshot image to the plan"
+              loading={uploadingImage || savingPlan}
             >
-              {uploadingImage ? (
-                <RefreshCw size={12} className={baseStyles.spin} />
-              ) : (
-                <ImagePlus size={12} />
-              )}
-              {uploadingImage ? 'Uploading...' : 'Attach Screenshot'}
-            </Box>
+              <Box component="span" className={baseStyles.braidBtnInner}>
+                {uploadingImage ? (
+                  <RefreshCw size={12} className={baseStyles.spin} />
+                ) : (
+                  <ImagePlus size={12} />
+                )}
+                {uploadingImage ? 'Uploading...' : 'Attach Screenshot'}
+              </Box>
+            </Button>
             <Box
               component="input"
               ref={fileInputRef}
@@ -297,40 +301,42 @@ export function CardPlanSection({
               dataTestId="plan-content"
             />
           ) : (
-            <Box className={planStyles.planEmpty}>Nothing to preview yet.</Box>
+            <Text size="small" tone="secondary">
+              Nothing to preview yet.
+            </Text>
           )}
 
-          <Box className={planStyles.planActions}>
-            <Box
-              component="button"
+          <Inline space="small" alignY="center">
+            <Button
               type="button"
-              className={cx(
-                baseStyles.btn,
-                baseStyles.btnPrimary,
-                baseStyles.btnSm,
-              )}
+              size="small"
+              variant="solid"
               onClick={() => void handleSavePlan()}
-              disabled={savingPlan || uploadingImage}
+              loading={savingPlan || uploadingImage}
             >
-              {savingPlan ? (
-                <RefreshCw size={13} className={baseStyles.spin} />
-              ) : (
-                <Save size={13} />
-              )}
-              {savingPlan ? 'Saving...' : 'Save Plan'}
-            </Box>
-            <Box
-              component="button"
+              <Box component="span" className={baseStyles.braidBtnInner}>
+                {savingPlan ? (
+                  <RefreshCw size={13} className={baseStyles.spin} />
+                ) : (
+                  <Save size={13} />
+                )}
+                {savingPlan ? 'Saving...' : 'Save Plan'}
+              </Box>
+            </Button>
+            <Button
               type="button"
-              className={cx(baseStyles.btn, baseStyles.btnSm)}
+              size="small"
+              variant="soft"
               onClick={cancelEditing}
-              disabled={savingPlan}
+              loading={savingPlan}
             >
-              <X size={13} />
-              Cancel
-            </Box>
-          </Box>
-        </Box>
+              <Box component="span" className={baseStyles.braidBtnInner}>
+                <X size={13} />
+                Cancel
+              </Box>
+            </Button>
+          </Inline>
+        </Stack>
       ) : normalizedPlanContent ? (
         <MarkdownRenderer
           content={normalizedPlanContent}
@@ -338,46 +344,53 @@ export function CardPlanSection({
           dataTestId="plan-content"
         />
       ) : (
-        <Box className={planStyles.planEmpty}>
+        <Text size="small" tone="secondary">
           No plan drafted yet. Click <Strong>Draft Plan</Strong> to ask the LLM
           to propose an implementation plan, or click <Strong>Edit</Strong> to
           write one yourself.
-        </Box>
+        </Text>
       )}
 
       {!isTerminal && !isApproved && !isEditing && (
-        <Box className={planStyles.planActions}>
-          <Box
-            component="button"
+        <Inline space="small" alignY="center">
+          <Button
             type="button"
-            className={cx(baseStyles.btn, planStyles.btnApprove)}
+            size="small"
+            variant="solid"
+            tone="formAccent"
             onClick={() => void handlePlanAction('approve')}
-            disabled={isBusy}
-            title="Approve this plan and start implementing code changes"
+            loading={isBusy}
           >
-            {approvingPlan ? (
-              <RefreshCw size={14} className={baseStyles.spin} />
-            ) : (
-              <CheckCircle2 size={14} />
-            )}
-            {approvingPlan ? 'Starting...' : 'Approve & Implement'}
-          </Box>
-          <Box
-            component="button"
+            <Box component="span" className={baseStyles.braidBtnInner}>
+              {approvingPlan ? (
+                <RefreshCw size={14} className={baseStyles.spin} />
+              ) : (
+                <CheckCircle2 size={14} />
+              )}
+              {approvingPlan ? 'Starting...' : 'Approve & Implement'}
+            </Box>
+          </Button>
+          <Button
             type="button"
-            className={baseStyles.btn}
+            size="small"
+            variant="soft"
             onClick={() => void handlePlanAction('draft')}
-            disabled={isBusy}
-            title="Re-draft the plan (incorporating any new comments above)"
+            loading={isBusy}
           >
-            {draftingPlan ? (
-              <RefreshCw size={14} className={baseStyles.spin} />
-            ) : (
-              <ClipboardList size={14} />
-            )}
-            {draftingPlan ? 'Planning...' : plan ? 'Revise Plan' : 'Draft Plan'}
-          </Box>
-        </Box>
+            <Box component="span" className={baseStyles.braidBtnInner}>
+              {draftingPlan ? (
+                <RefreshCw size={14} className={baseStyles.spin} />
+              ) : (
+                <ClipboardList size={14} />
+              )}
+              {draftingPlan
+                ? 'Planning...'
+                : plan
+                  ? 'Revise Plan'
+                  : 'Draft Plan'}
+            </Box>
+          </Button>
+        </Inline>
       )}
     </Box>
   );

@@ -1,4 +1,4 @@
-import { Box, Strong, Text } from 'braid-design-system';
+import { Box, Stack, Strong, Text } from 'braid-design-system';
 import { Play, RefreshCw, X } from 'lucide-react';
 
 import { useBoard } from '../../context/BoardContext/BoardContext';
@@ -36,16 +36,17 @@ export function StatusBanners() {
 
   return (
     <Box paddingX="medium" paddingTop="xxsmall" className={styles.braidBanners}>
-      {pickupDisplay.paused && pickupDisplay.bannerText && (
-        <Box
-          className={[styles.syncBanner, styles.syncBannerTone.caution]}
-          data-testid="sync-banner-warning"
-          role="status"
-        >
-          <Text size="small">
-            <Strong>LLM auto-pickup paused:</Strong> {pickupDisplay.bannerText}
-          </Text>
-          <Box flexShrink={0}>
+      <Stack space="xsmall">
+        {pickupDisplay.paused && Boolean(pickupDisplay.bannerText) && (
+          <Box
+            className={[styles.syncBanner, styles.syncBannerTone.caution]}
+            data-testid="sync-banner-warning"
+            role="status"
+          >
+            <Text size="small">
+              <Strong>LLM auto-pickup paused:</Strong>{' '}
+              {pickupDisplay.bannerText}
+            </Text>
             <Box
               component="button"
               type="button"
@@ -57,19 +58,17 @@ export function StatusBanners() {
               Resume Pickup
             </Box>
           </Box>
-        </Box>
-      )}
+        )}
 
-      {refreshDisplay.errorSummary && (
-        <Box
-          className={[styles.syncBanner, styles.syncBannerTone.critical]}
-          data-testid="sync-banner-error"
-          role="alert"
-        >
-          <Text size="small">
-            <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
-          </Text>
-          <Box flexShrink={0}>
+        {Boolean(refreshDisplay.errorSummary) && (
+          <Box
+            className={[styles.syncBanner, styles.syncBannerTone.critical]}
+            data-testid="sync-banner-error"
+            role="alert"
+          >
+            <Text size="small">
+              <Strong>PR auto-sync error:</Strong> {refreshDisplay.errorSummary}
+            </Text>
             <Box
               component="button"
               type="button"
@@ -84,48 +83,48 @@ export function StatusBanners() {
               Retry Sync
             </Box>
           </Box>
-        </Box>
-      )}
+        )}
 
-      {cardActionError && (
-        <Box
-          className={[styles.syncBanner, styles.syncBannerTone.critical]}
-          data-testid="sync-banner-error"
-          role="alert"
-        >
-          <Text size="small">
-            <Strong>Resolve conflict failed:</Strong> {cardActionError}
-          </Text>
+        {Boolean(cardActionError) && (
           <Box
-            component="button"
-            type="button"
-            className={styles.syncBannerDismiss}
-            aria-label="Dismiss resolve conflict error"
-            onClick={() => setCardActionError(null)}
+            className={[styles.syncBanner, styles.syncBannerTone.critical]}
+            data-testid="sync-banner-error"
+            role="alert"
           >
-            <X size={14} />
+            <Text size="small">
+              <Strong>Resolve conflict failed:</Strong> {cardActionError}
+            </Text>
+            <Box
+              component="button"
+              type="button"
+              className={styles.syncBannerDismiss}
+              aria-label="Dismiss resolve conflict error"
+              onClick={() => setCardActionError(null)}
+            >
+              <X size={14} />
+            </Box>
           </Box>
-        </Box>
-      )}
+        )}
 
-      {recentSyncNotice && (
-        <Box
-          className={[styles.syncBanner, styles.syncBannerTone.positive]}
-          data-testid="sync-banner-success"
-          role="status"
-        >
-          <Text size="small">{recentSyncNotice}</Text>
+        {Boolean(recentSyncNotice) && (
           <Box
-            component="button"
-            type="button"
-            className={styles.syncBannerDismiss}
-            aria-label="Dismiss sync notice"
-            onClick={() => setRecentSyncNotice(null)}
+            className={[styles.syncBanner, styles.syncBannerTone.positive]}
+            data-testid="sync-banner-success"
+            role="status"
           >
-            <X size={14} />
+            <Text size="small">{recentSyncNotice}</Text>
+            <Box
+              component="button"
+              type="button"
+              className={styles.syncBannerDismiss}
+              aria-label="Dismiss sync notice"
+              onClick={() => setRecentSyncNotice(null)}
+            >
+              <X size={14} />
+            </Box>
           </Box>
-        </Box>
-      )}
+        )}
+      </Stack>
     </Box>
   );
 }

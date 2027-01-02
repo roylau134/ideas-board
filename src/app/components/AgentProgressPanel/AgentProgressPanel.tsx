@@ -1,4 +1,4 @@
-import { Box, Strong } from 'braid-design-system';
+import { Box, Button, Inline, Stack, Strong, Text } from 'braid-design-system';
 import { Activity, FileText } from 'lucide-react';
 import { useState, type RefObject } from 'react';
 
@@ -63,9 +63,11 @@ export function AgentProgressPanel({
       data-testid="progress-panel"
     >
       <Box className={progressStyles.progressPanelHeader}>
-        <Box component="span" className={progressStyles.progressPanelTitle}>
+        <Inline space="xsmall" alignY="center">
           <Activity size={14} />
-          <Strong>{progressTitle}</Strong>
+          <Text size="small">
+            <Strong>{progressTitle}</Strong>
+          </Text>
           <Box
             component="span"
             className={cx(
@@ -88,8 +90,8 @@ export function AgentProgressPanel({
             )}
             {summary.healthLabel}
           </Box>
-        </Box>
-        <Box component="span" className={progressStyles.progressPanelTags}>
+        </Inline>
+        <Inline space="xxsmall" alignY="center">
           {progress.mode !== 'implement' && (
             <Box
               component="span"
@@ -109,49 +111,54 @@ export function AgentProgressPanel({
               Live stream
             </Box>
           )}
-          {progress.reattachedAt && (
+          {Boolean(progress.reattachedAt) && (
             <Box
               component="span"
               className={progressStyles.progressTag}
-              title={`Reattached to detached agent after server reload at ${new Date(progress.reattachedAt).toLocaleString()}`}
+              title={`Reattached to detached agent after server reload at ${new Date(progress.reattachedAt!).toLocaleString()}`}
             >
               reattached
             </Box>
           )}
-        </Box>
+        </Inline>
       </Box>
 
       <Box className={progressStyles.progressMetrics}>
-        <Box className={progressStyles.progressMetric}>
-          <Box component="span" className={progressStyles.progressMetricLabel}>
+        <Stack space="xxsmall">
+          <Text size="xsmall" tone="secondary">
             Elapsed
-          </Box>
-          <Strong>{summary.elapsedLabel}</Strong>
-        </Box>
-        <Box className={progressStyles.progressMetric}>
-          <Box component="span" className={progressStyles.progressMetricLabel}>
+          </Text>
+          <Text size="small">
+            <Strong>{summary.elapsedLabel}</Strong>
+          </Text>
+        </Stack>
+        <Stack space="xxsmall">
+          <Text size="xsmall" tone="secondary">
             Activity
-          </Box>
-          <Strong>{summary.activityStatusText}</Strong>
-        </Box>
-        <Box className={progressStyles.progressMetric}>
-          <Box component="span" className={progressStyles.progressMetricLabel}>
+          </Text>
+          <Text size="small">
+            <Strong>{summary.activityStatusText}</Strong>
+          </Text>
+        </Stack>
+        <Stack space="xxsmall">
+          <Text size="xsmall" tone="secondary">
             Output
-          </Box>
-          <Strong>
-            {progress.eventCount} events · {formatBytes(progress.outputBytes)}
-          </Strong>
-        </Box>
+          </Text>
+          <Text size="small">
+            <Strong>
+              {progress.eventCount} events · {formatBytes(progress.outputBytes)}
+            </Strong>
+          </Text>
+        </Stack>
         {progress.pid !== undefined && (
-          <Box className={progressStyles.progressMetric}>
-            <Box
-              component="span"
-              className={progressStyles.progressMetricLabel}
-            >
+          <Stack space="xxsmall">
+            <Text size="xsmall" tone="secondary">
               Process
-            </Box>
-            <Strong>PID {progress.pid}</Strong>
-          </Box>
+            </Text>
+            <Text size="small">
+              <Strong>PID {progress.pid}</Strong>
+            </Text>
+          </Stack>
         )}
       </Box>
 
@@ -223,19 +230,17 @@ export function AgentProgressPanel({
 
       {hasInitialPrompt && (
         <Box className={progressStyles.progressPanelFooter}>
-          <Box
-            component="button"
+          <Button
             type="button"
-            className={cx(
-              baseStyles.btn,
-              baseStyles.btnSm,
-              progressStyles.progressPromptBtn,
-            )}
+            size="small"
+            variant="soft"
             onClick={() => setShowPromptModal(true)}
           >
-            <FileText size={13} />
-            View Initial Prompt
-          </Box>
+            <Box component="span" className={baseStyles.braidBtnInner}>
+              <FileText size={13} />
+              View Initial Prompt
+            </Box>
+          </Button>
         </Box>
       )}
 
