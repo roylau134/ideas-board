@@ -4,10 +4,12 @@ import { Ban, RefreshCw, X } from 'lucide-react';
 import { getCardAction, getCardCreditError } from '../../shared/credit-error';
 import { canDraftPlanForCard } from '../../shared/plan';
 import { getAgentProgressSummary } from '../../shared/progress';
-import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type RepoEntry, type SyncStatus } from '../../shared/types';
+import { COLUMNS, isTerminalColumn, type Card, type ColumnId, type SyncStatus } from '../../shared/types';
 import { draftCardPlanApi, resolveCardConflictApi, triggerCardAgentApi } from '../api/boardApi';
 import { formatCardSyncFeedback, hasPrConflict, type CardSyncFeedback, type CardSyncResultSummary } from '../pr-status';
 import { getCardStatusBadge, getResolveConflictButtonState, getResolveConflictFeedbackState, isResolvingConflict } from '../resolve-conflict';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useModals } from '../context/ModalContext/ModalContext';
 import { AgentProgressPanel } from './AgentProgressPanel';
 import { CardCommentsSection } from './CardCommentsSection';
 import { CardKeyBadge } from './CardKeyBadge';
@@ -17,16 +19,14 @@ import { CardPrSection } from './CardPrSection';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { CardRepoField } from './RepoListEditor';
 
-interface CardModalProps {
-  card: Card;
-  repos: RepoEntry[];
-  defaultRepoId: string;
-  onCardUpdated: (updated: Card) => void;
-  onSyncStatusUpdated: (next: SyncStatus | undefined) => void;
-  onClose: () => void;
-}
-
-export function CardModal({ card, repos, defaultRepoId, onCardUpdated, onSyncStatusUpdated, onClose }: CardModalProps) {
+export function CardModal({ card }: { card: Card }) {
+  const {
+    repos,
+    defaultRepoId,
+    applyCardUpdate: onCardUpdated,
+    applySyncStatus: onSyncStatusUpdated,
+  } = useBoard();
+  const { closeCard: onClose } = useModals();
   const [prUrlDraft, setPrUrlDraft] = useState(card.prUrl ?? '');
   const [savingPrUrl, setSavingPrUrl] = useState(false);
   const [checkingPrStatus, setCheckingPrStatus] = useState(false);

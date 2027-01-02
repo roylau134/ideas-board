@@ -1,61 +1,38 @@
 import { Badge, Box, Text } from 'braid-design-system';
 import { Ban, FileText, Pause, Play, RefreshCw } from 'lucide-react';
 import { resolveCardRepo } from '../../shared/repos';
-import type { Card, ColumnId, RepoConfig, SyncStatus } from '../../shared/types';
-import type { PickupDisplayState } from '../pickup-state';
+import type { ColumnId } from '../../shared/types';
+import { useBoard } from '../context/BoardContext/BoardContext';
+import { useCardDrag } from '../context/CardDragContext/CardDragContext';
 import { computePlanReviewDisplayState } from '../plan-review-state';
 import { isCardMissingPrLink } from '../pr-status';
 import { BoardCard } from './BoardCard';
 
 interface BoardColumnProps {
   column: { id: ColumnId; title: string; description: string };
-  cards: Card[];
-  config: RepoConfig;
-  showRepoBadge: boolean;
-  runningCount: number;
-  maxConcurrentCards: number;
-  nowMs: number;
-  pickupDisplay: PickupDisplayState;
-  togglingPickup: boolean;
-  onTogglePickup: (nextPaused: boolean) => void;
-  requirePlanApproval: boolean;
-  togglingPlanApproval: boolean;
-  onTogglePlanApproval: (nextValue: boolean) => void;
-  syncing: boolean;
-  syncStatus: SyncStatus | null;
-  onSyncNow: () => void;
-  resolvingCardIds: Record<string, boolean>;
-  onDragStartCard: (cardId: string) => void;
-  onDropCard: (columnId: ColumnId) => void;
-  onSelectCard: (cardId: string) => void;
-  onResolveConflictCard: (cardId: string) => void;
-  onStopAgentCard: (cardId: string) => void;
 }
 
-export function BoardColumn({
-  column,
-  cards,
-  config,
-  showRepoBadge,
-  runningCount,
-  maxConcurrentCards,
-  nowMs,
-  pickupDisplay,
-  togglingPickup,
-  onTogglePickup,
-  requirePlanApproval,
-  togglingPlanApproval,
-  onTogglePlanApproval,
-  syncing,
-  syncStatus,
-  onSyncNow,
-  resolvingCardIds,
-  onDragStartCard,
-  onDropCard,
-  onSelectCard,
-  onResolveConflictCard,
-  onStopAgentCard,
-}: BoardColumnProps) {
+export function BoardColumn({ column }: BoardColumnProps) {
+  const {
+    state,
+    repos,
+    visibleCards,
+    runningCount,
+    maxConcurrentCards,
+    pickupDisplay,
+    togglingPickup,
+    toggleAutoPickup,
+    togglingPlanApproval,
+    togglePlanApproval,
+    syncing,
+    syncStatus,
+    syncNow,
+  } = useBoard();
+  const { dropCardOnColumn } = useCardDrag();
+
+  const cards = visibleCards.filter((c) => c.column === column.id);
+  const showRepoBadge = repos.length > 1;
+  const requirePlanApproval = Boolean(state.config.requirePlanApproval);
   const untrackedCount =
     column.id === 'pr_review' ? cards.filter((c) => isCardMissingPrLink(c)).length : 0;
   const isTodoPaused = column.id === 'todo' && pickupDisplay.paused;
@@ -73,7 +50,7 @@ export function BoardColumn({
       borderRadius="large"
       className={`column ${isTodoPaused ? 'column-pickup-paused' : ''} ${isCancelledCol ? 'column-cancelled' : ''}`}
       onDragOver={(e) => e.preventDefault()}
-      onDrop={() => onDropCard(column.id)}
+      onDrop={() => dropCardOnColumn(column.id)}
     >
       <div className="column-header" title={column.description}>
         <span className="column-title">
@@ -87,7 +64,7 @@ export function BoardColumn({
             <button
               type="button"
               className={`column-pickup-btn ${pickupDisplay.paused ? 'paused' : ''}`}
-              onClick={() => onTogglePickup(!pickupDisplay.paused)}
+              onClick={() => void toggleAutoPickup(!pickupDisplay.paused)}
               disabled={togglingPickup}
               title={pickupDisplay.todoColumnTitle}
               aria-pressed={pickupDisplay.paused}
@@ -100,7 +77,7 @@ export function BoardColumn({
             <button
               type="button"
               className={`column-plan-btn ${planReviewDisplay.enabled ? 'active' : ''}`}
-              onClick={() => onTogglePlanApproval(!planReviewDisplay.enabled)}
+              onClick={() => void togglePlanApproval(!planReviewDisplay.enabled)}
               disabled={togglingPlanApproval}
               title={planReviewDisplay.headerButtonTitle}
               aria-pressed={planReviewDisplay.enabled}
@@ -113,7 +90,7 @@ export function BoardColumn({
             <button
               type="button"
               className="column-sync-btn"
-              onClick={onSyncNow}
+              onClick={() => void syncNow()}
               disabled={isSyncBusy}
               title="Check PR status and auto-move merged/closed cards"
             >
@@ -153,13 +130,7 @@ export function BoardColumn({
           <BoardCard
             key={card.id}
             card={card}
-            repoName={showRepoBadge ? resolveCardRepo(card, config).name : undefined}
-            nowMs={nowMs}
-            resolvingFromCard={Boolean(resolvingCardIds[card.id])}
-            onDragStart={() => onDragStartCard(card.id)}
-            onSelect={() => onSelectCard(card.id)}
-            onResolveConflict={() => onResolveConflictCard(card.id)}
-            onStopAgent={() => onStopAgentCard(card.id)}
+            repoName={showRepoBadge ? resolveCardRepo(card, state.config).name : undefined}
           />
         ))}
       </div>
